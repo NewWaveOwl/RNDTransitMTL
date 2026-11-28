@@ -1,14 +1,17 @@
 package com.example.rnd_transit_mtl.View.compass
 
+import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.SystemClock
+import android.view.Surface
 import android.view.View
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.geo.normalizeBearing
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -77,14 +80,36 @@ internal fun androidCompassHeadings(
  * @param measuredAtMillis Heading measurement time in UTC milliseconds.
  * @return Heading clockwise from true north in [0, 360), or null if unavailable.
  */
-@Suppress("UNUSED_PARAMETER")
 private fun trueNorthHeadingDegrees(
     rotationMatrix: FloatArray,
     displayRotation: Int,
     location: GeoPoint,
     measuredAtMillis: Long,
 ): Double? {
-    // TODO: Remap for display rotation, extract magnetic azimuth, then add local declination.
-    // See docs/CompassBehavior.md for the axis pairs and expected result.
-    return null
+    val (xAxis, yAxis) = when (displayRotation) {
+        Surface.ROTATION_0 -> SensorManager.AXIS_X to SensorManager.AXIS_Y
+        Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
+        Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
+        Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
+        else -> return null
+    }
+
+    val remappedMatrix = FloatArray(9)
+    if (!SensorManager.remapCoordinateSystem(rotationMatrix, xAxis, yAxis, remappedMatrix)) {
+        return null
+    }
+
+    val azimuthRadians = SensorManager.getOrientation(remappedMatrix, FloatArray(3))[0]
+    val magneticHeading = Math.toDegrees(azimuthRadians.toDouble())
+    val declination = GeomagneticField(
+        location.latitude.toFloat(),
+        location.longitude.toFloat(),
+        0f,
+        measuredAtMillis,
+    ).declination
+
+    val trueHeading = magneticHeading + declination
+    if (!trueHeading.isFinite()) return null
+
+    return normalizeBearing(trueHeading)
 }
