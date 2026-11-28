@@ -23,6 +23,17 @@ internal data class CompassHeading(
     val reliable: Boolean,
 )
 
+internal fun CompassHeading?.freshDegrees(now: Long): Double? = this?.takeIf {
+    it.reliable && it.degrees.isFinite() && now - it.timestampEpochMillis in 0L..HeadingMaxAgeMillis
+}?.degrees
+
+internal fun compassFreshnessTicks(): Flow<Unit> = flow {
+    while (true) {
+        emit(Unit)
+        delay(FreshnessCheckIntervalMillis)
+    }
+}
+
 /** Compass presentation for one active destination. */
 internal sealed interface CompassState {
     data object NoActiveTrip : CompassState
@@ -60,13 +71,7 @@ internal class CompassViewModel(
         locations: Flow<LocationUpdate?>,
         headings: Flow<CompassHeading?>,
     ): Flow<CompassState> {
-        val freshnessTicks = flow {
-            while (true) {
-                emit(Unit)
-                delay(FreshnessCheckIntervalMillis)
-            }
-        }
-        return combine(locations, headings, freshnessTicks) { location, heading, _ ->
+        return combine(locations, headings, compassFreshnessTicks()) { location, heading, _ ->
             calculate(destination, location, heading, nowEpochMillis())
         }.distinctUntilChanged()
     }
@@ -89,9 +94,7 @@ internal class CompassViewModel(
         if (locationAge > LOCATION_FIX_MAX_AGE_MILLIS) return CompassState.LocationStale
         if (location.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS) return CompassState.LowAccuracy
 
-        val deviceHeading = heading?.takeIf {
-            it.reliable && it.degrees.isFinite() && now - it.timestampEpochMillis in 0L..HeadingMaxAgeMillis
-        }?.degrees
+        val deviceHeading = heading.freshDegrees(now)
         val distance = location.point.distanceMetersTo(destination)
         val pointer = if (distance == 0.0) null else {
             normalizeBearing(location.point.initialBearingDegreesTo(destination) - (deviceHeading ?: 0.0)).toFloat()

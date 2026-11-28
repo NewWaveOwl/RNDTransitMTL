@@ -14,6 +14,7 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -26,8 +27,11 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
 import com.example.rnd_transit_mtl.View.compass.androidCompassHeadings
+import com.example.rnd_transit_mtl.ViewModels.compass.compassFreshnessTicks
+import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
 import com.example.rnd_transit_mtl.data.assets.SampleMapBounds
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
@@ -42,7 +46,10 @@ import com.example.rnd_transit_mtl.ui.theme.tripLegColor
 import kotlin.math.cos
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.shareIn
 import org.jetbrains.compose.resources.imageResource
 import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
@@ -129,7 +136,11 @@ fun ProvideAndroidTransitMap(
     } else {
         val session = rememberAndroidPlannerMapSession()
         val view = LocalView.current
-        val compassHeadings = remember(view, session) { androidCompassHeadings(view) { session.fix } }
+        val scope = rememberCoroutineScope()
+        val compassHeadings = remember(view, session, scope) {
+            androidCompassHeadings(view) { session.fix }
+                .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
+        }
         val latestMapReady by rememberUpdatedState(onMapReady)
         val tripFlowMap = remember(styleUrl, session) {
             movableContentOf { data: TransitMapData, modifier: Modifier ->
@@ -346,11 +357,19 @@ private fun AndroidTransitMap(
                 interactions = buildMapInteractions(data, offline),
                 overlay = {
                     val selectedOrigin = data.pin.takeIf { data.pickerOpen || data.centerOnPin }
-                    if (browsingPosition != null && browsingPosition != selectedOrigin) {
-                        UserPointer(browsingPosition, session.movementHeading.degrees - map.cameraPosition.bearing.toFloat())
-                    }
-                    data.userPosition?.let {
-                        UserPointer(it, session.movementHeading.degrees - map.cameraPosition.bearing.toFloat())
+                    val liveBrowsingPosition = browsingPosition?.takeUnless { it == selectedOrigin }
+                    if (liveBrowsingPosition != null || data.userPosition != null) {
+                        val headings = LocalCompassHeadings.current
+                        val freshHeadings = remember(headings) {
+                            combine(headings, compassFreshnessTicks()) { heading, _ ->
+                                heading.freshDegrees(System.currentTimeMillis())
+                            }
+                        }
+                        val deviceHeading by freshHeadings.collectAsStateWithLifecycle(initialValue = null)
+                        val heading = deviceHeading?.toFloat() ?: session.movementHeading.degrees
+                        val rotation = heading - map.cameraPosition.bearing.toFloat()
+                        liveBrowsingPosition?.let { UserPointer(it, rotation) }
+                        data.userPosition?.let { UserPointer(it, rotation) }
                     }
                     selectedOrigin?.let { OriginMarker(it) }
                     if (trip != null && map.style.loadState == StyleLoadState.Ready) {

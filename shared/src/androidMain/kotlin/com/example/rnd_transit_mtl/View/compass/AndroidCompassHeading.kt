@@ -17,8 +17,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 
+// Allow at most 30 degrees of estimated heading error.
+private val MaxHeadingErrorRadians = (Math.PI / 6).toFloat()
+
 /**
- * Listens for rotation-vector samples while Compass collects the flow.
+ * Listens for rotation-vector samples while the flow is collected.
  *
  * @param view View used to resolve the sensor service and the current display rotation.
  * @param currentFix Latest accepted fix from the shared Android map session.
@@ -40,7 +43,8 @@ internal fun androidCompassHeadings(
         override fun onSensorChanged(event: SensorEvent) {
             val fix = currentFix()
             val displayRotation = view.display?.rotation
-            if (event.accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM ||
+            val headingError = event.values.getOrNull(4)
+            if (headingError == null || headingError !in 0f..MaxHeadingErrorRadians ||
                 fix == null || displayRotation == null
             ) {
                 trySend(null)
@@ -59,9 +63,7 @@ internal fun androidCompassHeadings(
             trySend(heading?.let { CompassHeading(it, measuredAtMillis, reliable = true) })
         }
 
-        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) {
-            if (accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) trySend(null)
-        }
+        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
     }
 
     if (!manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)) {

@@ -46,7 +46,7 @@ class CompassInteractionTest {
         var activeTrip: Trip? by mutableStateOf(trip)
         val location = object : PlannerLocation {
             override var currentUpdate: LocationUpdate? by mutableStateOf<LocationUpdate?>(null)
-            override val fix get() = currentUpdate as? LocationUpdate.Fix
+            override var fix by mutableStateOf<LocationUpdate.Fix?>(null)
             override val containsPoint: (GeoPoint) -> Boolean = { true }
             override fun request(onResult: ((LocationUpdate.Fix?) -> Unit)?) = Unit
         }
@@ -77,10 +77,10 @@ class CompassInteractionTest {
             }
             fun nodes() = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
             fun texts() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
-            fun hasPointer() = nodes().any { node ->
-                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-                    .any { it.startsWith("Compass direction") }
-            }
+            fun pointerDescription() = nodes()
+                .flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+                .singleOrNull { it.startsWith("Compass direction") }
+            fun hasPointer() = pointerDescription() != null
             fun hasDistance() = texts().any { it.startsWith("Straight-line distance") }
 
             render()
@@ -88,6 +88,7 @@ class CompassInteractionTest {
             assertFalse(hasPointer())
 
             val fix = LocationUpdate.Fix(trip.origin.point, 5.0, Clock.System.now().toEpochMilliseconds())
+            location.fix = fix
             location.currentUpdate = fix
             render()
             assertContains(texts(), "Device heading unavailable")
@@ -96,6 +97,12 @@ class CompassInteractionTest {
             assertTrue(hasDistance())
 
             val firstDistance = texts().single { it.startsWith("Straight-line distance") }
+            val firstPointer = pointerDescription()
+            location.currentUpdate = fix.copy(point = trip.destination.point)
+            render()
+            assertContains(texts(), firstDistance)
+            assertTrue(firstPointer == pointerDescription())
+
             headings.value = CompassHeading(90.0, Clock.System.now().toEpochMilliseconds(), reliable = true)
             render()
             assertFalse("Device heading unavailable" in texts())
@@ -115,7 +122,7 @@ class CompassInteractionTest {
             assertTrue(hasDistance())
             assertFalse(firstDistance in texts())
 
-            location.currentUpdate = fix.copy(timestampEpochMillis = 0L)
+            location.fix = fix.copy(timestampEpochMillis = 0L)
             render()
             assertContains(texts(), "Location out of date")
             assertFalse(hasPointer())

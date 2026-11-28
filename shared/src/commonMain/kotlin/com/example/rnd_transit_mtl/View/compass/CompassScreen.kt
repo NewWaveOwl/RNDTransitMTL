@@ -89,8 +89,14 @@ internal fun CompassScreen(
             val destination = activeTrip.destination.point
             val updates = remember(location) {
                 snapshotFlow {
-                    if (location == null) LocationUpdate.Unavailable
-                    else location.currentUpdate
+                    if (location == null) {
+                        LocationUpdate.Unavailable
+                    } else {
+                        when (val update = location.currentUpdate) {
+                            is LocationUpdate.Fix -> location.fix
+                            else -> update
+                        }
+                    }
                 }
             }
             val states = remember(model, destination, updates, headings) {
