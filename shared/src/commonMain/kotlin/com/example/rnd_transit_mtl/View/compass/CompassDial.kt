@@ -29,25 +29,28 @@ private val CompassDialCardinalPadding = 14.dp
 /**
  * Vector compass dial whose needle rotates independently of the stationary cardinal labels.
  *
- * @param directionDegrees Target bearing in degrees clockwise from north.
+ * @param directionDegrees Pointer angle clockwise from the top of the screen, or null to hide it.
+ * @param northUp Whether the dial uses stationary geographic cardinal labels.
  * @param modifier Size and placement constraints for the square dial container.
  */
 @Composable
 fun CompassDial(
-    directionDegrees: Float,
+    directionDegrees: Float?,
     modifier: Modifier = Modifier,
+    northUp: Boolean = true,
 ) {
-    val angle = if (directionDegrees.isFinite()) ((directionDegrees % 360f) + 360f) % 360f else 0f
+    val angle = directionDegrees?.takeIf { it.isFinite() }
     Box(
-        modifier.semantics {
-            contentDescription = "Compass direction ${angle.toInt()} degrees clockwise from north"
+        if (angle == null) modifier else modifier.semantics {
+            val reference = if (northUp) "north" else "the top of the screen"
+            contentDescription = "Compass direction ${angle.toInt()} degrees clockwise from $reference"
         },
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.minDimension / 2f - CompassDialOuterInset.toPx()
             drawCircle(TransitWhite, radius)
             drawCircle(TransitMain, radius, style = Stroke(CompassDialRingStrokeWidth.toPx()))
-            rotate(angle) {
+            if (angle != null) rotate(angle) {
                 val tip = Offset(center.x, center.y - radius * 0.7f)
                 val tail = Offset(center.x + radius * 0.42f, center.y + radius * 0.32f)
                 drawPath(
@@ -70,6 +73,7 @@ fun CompassDial(
                 )
             }
         }
+        if (!northUp) return@Box
         listOf(
             "N" to Alignment.TopCenter,
             "E" to Alignment.CenterEnd,

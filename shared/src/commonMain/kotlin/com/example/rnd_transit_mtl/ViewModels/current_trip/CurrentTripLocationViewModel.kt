@@ -5,6 +5,7 @@ import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
 import com.example.rnd_transit_mtl.data.location.LOCATION_FIX_MAX_AGE_MILLIS
 import com.example.rnd_transit_mtl.data.location.LOCATION_UPDATE_TIMEOUT_MILLIS
+import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripRouteGeometry
@@ -19,7 +20,6 @@ internal const val TRIP_LOCATION_MAX_AGE_MILLIS = LOCATION_FIX_MAX_AGE_MILLIS
 internal const val TRIP_LOCATION_GRACE_MILLIS = LOCATION_UPDATE_TIMEOUT_MILLIS
 private const val PredictionDelayMillis = 4_000L
 private const val MotionWindowMillis = 10_000L
-private const val TripLocationMaximumAccuracyMeters = 50.0
 private const val TripRouteToleranceMeters = 35.0
 private const val TripArrivalToleranceMeters = 20.0
 
@@ -97,7 +97,7 @@ internal class CurrentTripLocationViewModel(
         if (trackingStartedAt == null) trackingStartedAt = now
         lastReadingAt = measuredAt
         jumpFilter.seed(fix, now)
-        if (fix.accuracyMeters <= TripLocationMaximumAccuracyMeters) lastFixAt = measuredAt
+        if (fix.accuracyMeters <= TRIP_LOCATION_MAX_ACCURACY_METERS) lastFixAt = measuredAt
         mutableState.value = CurrentTripLocationState(fix, TripLocationAvailability.LastKnown)
         refreshFreshness()
     }
@@ -135,14 +135,14 @@ internal class CurrentTripLocationViewModel(
         val decision = jumpFilter.evaluate(fix, now) ?: return
         if (!decision.accepted || decision.stationary) {
             holdPosition(fix, decision.trustedFix?.point)
-            if (decision.stationary && fix.accuracyMeters <= TripLocationMaximumAccuracyMeters) {
+            if (decision.stationary && fix.accuracyMeters <= TRIP_LOCATION_MAX_ACCURACY_METERS) {
                 lastFixAt = measuredAt
                 mutableState.value = mutableState.value.copy(availability = TripLocationAvailability.Available)
             }
             return
         }
         if (decision.relocated) clearMotion()
-        if (fix.accuracyMeters > TripLocationMaximumAccuracyMeters) {
+        if (fix.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS) {
             // Both maps use the shared trusted measurement; weak GPS never pulls the marker onto a route.
             holdPosition(fix, decision.trustedFix?.point)
             return
@@ -195,7 +195,7 @@ internal class CurrentTripLocationViewModel(
         clearMotion()
         mutableState.value = withUncertainty(CurrentTripLocationState(
             fix = fix,
-            availability = if (fix.accuracyMeters > TripLocationMaximumAccuracyMeters)
+            availability = if (fix.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS)
                 TripLocationAvailability.LowAccuracy else TripLocationAvailability.LastKnown,
             offRoute = current.offRoute,
             retainedPosition = trustedPosition ?: jumpFilter.acceptedFix?.point ?: current.displayedPosition,
@@ -226,7 +226,7 @@ internal class CurrentTripLocationViewModel(
         val ageSeconds = ((nowEpochMillis() - (lastReadingAt ?: fix.timestampEpochMillis ?: nowEpochMillis())).coerceAtLeast(0L) / 1_000.0 - 4.0).coerceAtLeast(0.0)
         val retained = state.availability in setOf(TripLocationAvailability.Stale, TripLocationAvailability.LastKnown,
             TripLocationAvailability.PermissionDenied, TripLocationAvailability.Unsupported)
-        val minimum = if (retained || fix.accuracyMeters > TripLocationMaximumAccuracyMeters) 75.0 else 10.0
+        val minimum = if (retained || fix.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS) 75.0 else 10.0
         val growth = (ageSeconds * maximumSpeed(routeGeometry.legIndexAt(previousProgress))).coerceAtMost(2_000.0)
         return state.copy(uncertaintyRadiusMeters = maxOf(minimum, fix.accuracyMeters + fix.point.distanceMetersTo(position) + growth))
     }
@@ -292,7 +292,7 @@ internal class CurrentTripLocationViewModel(
                 readingAge > TRIP_LOCATION_GRACE_MILLIS -> TripLocationAvailability.Stale
                 estimatedProgress != null -> TripLocationAvailability.Estimated
                 current.availability == TripLocationAvailability.LastKnown -> TripLocationAvailability.LastKnown
-                current.fix?.let { it.accuracyMeters > TripLocationMaximumAccuracyMeters } == true -> TripLocationAvailability.LowAccuracy
+                current.fix?.let { it.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS } == true -> TripLocationAvailability.LowAccuracy
                 current.fix != null -> TripLocationAvailability.Available
                 else -> TripLocationAvailability.Waiting
             },

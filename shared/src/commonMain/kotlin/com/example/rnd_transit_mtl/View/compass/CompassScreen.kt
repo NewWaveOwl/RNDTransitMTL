@@ -18,6 +18,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlin.math.roundToInt
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,13 +53,15 @@ private val CompassDialMaximumWidth = 420.dp
 private val CompassControlsPadding = 20.dp
 private val CompassActionRowSpacing = 12.dp
 
+private val NoDeviceHeading = flowOf<CompassHeading?>(null)
+
 internal val LocalCompassControlsVisible = staticCompositionLocalOf { false }
 
 /**
- * Direction-only compass presentation keeping destination names private.
+ * Compass presentation keeping destination names private.
  *
  * @param activeTrip Current active trip when available, or null when browsing without a trip.
- * @param directionDegrees Target bearing clockwise from north (`0` = N, `90` = E).
+ * @param headings Latest true-north heading, or null when unavailable.
  * @param controlsVisible Whether the bottom action drawer and heading copy are revealed.
  * @param onOpenMap Called when the user switches back to the map screen.
  * @param onFinishTrip Optional callback to finish the active trip.
@@ -53,15 +69,46 @@ internal val LocalCompassControlsVisible = staticCompositionLocalOf { false }
  * @param modifier Configuration applied to the root column.
  */
 @Composable
-fun CompassScreen(
+internal fun CompassScreen(
     activeTrip: Trip? = null,
-    directionDegrees: Float = 45f,
+    headings: Flow<CompassHeading?> = NoDeviceHeading,
     controlsVisible: Boolean = LocalCompassControlsVisible.current,
     onOpenMap: () -> Unit = {},
     onFinishTrip: (() -> Unit)? = null,
     onOpenPresets: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val location = LocalPlannerLocation.current
+    val model = viewModel { CompassViewModel() }
+    val state = if (activeTrip == null) {
+        CompassState.NoActiveTrip
+    } else {
+        key(activeTrip.id) {
+            val destination = activeTrip.destination.point
+            val updates = remember(location) {
+                snapshotFlow {
+                    if (location == null) LocationUpdate.Unavailable
+                    else location.currentUpdate
+                }
+            }
+            val states = remember(model, destination, updates, headings) {
+                model.observe(destination, updates, headings)
+            }
+            val state by states.collectAsStateWithLifecycle(CompassState.WaitingForLocation)
+            state
+        }
+    }
+    val direction = state as? CompassState.Direction
+    val status = when (state) {
+        CompassState.NoActiveTrip -> "No active trip"
+        CompassState.WaitingForLocation -> "Waiting for location"
+        CompassState.PermissionRequired -> "Location permission required"
+        CompassState.LocationUnavailable -> "Location unavailable"
+        CompassState.LocationStale -> "Location out of date"
+        CompassState.LowAccuracy -> "Waiting for a more accurate location"
+        is CompassState.Direction -> if (state.northUp) "Device heading unavailable" else null
+    }
+
     Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding()) {
         Column(
             Modifier
@@ -93,12 +140,18 @@ fun CompassScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 CompassDial(
-                    directionDegrees = directionDegrees,
+                    directionDegrees = direction?.pointerDegrees,
+                    northUp = direction?.northUp != false,
                     modifier = Modifier
                         .widthIn(max = CompassDialMaximumWidth)
                         .aspectRatio(1f)
                         .alpha(if (activeTrip == null && controlsVisible) 0.6f else 1f),
                 )
+            }
+            if (status != null) Text(status, color = TransitWhite, fontSize = 14.sp)
+            if (direction != null) {
+                val meters = direction.distanceMeters.roundToInt()
+                Text("Straight-line distance · $meters m", color = TransitWhite, fontSize = 14.sp)
             }
             Text(
                 "Hold the screen to reveal controls",
