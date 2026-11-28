@@ -3,10 +3,14 @@ package transit
 import org.junit.Test
 import org.junit.Assert.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.serialization.json.*
+import java.nio.file.Files
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 class GenerationTest {
@@ -31,6 +35,45 @@ class GenerationTest {
         val before = calls
         assertEquals("success", api.handle("application/json", "guest:b") { body }.second.field("status").text())
         assertTrue(calls > before)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun deadlineDuringQuotaPersistenceStillReturnsTheCommittedProposal() = runTest {
+        val folder = Files.createTempDirectory("generation-timeout")
+        val path = folder.resolve("quota.json")
+        val persisting = CountDownLatch(1)
+        val finishPersistence = CountDownLatch(1)
+        var clockReads = 0
+        val ledger = GenerationLedger(path) {
+            if (++clockReads == 2) {
+                // The first read checks eligibility. The second is inside the quota commit.
+                persisting.countDown()
+                check(finishPersistence.await(5, TimeUnit.SECONDS))
+            }
+            now
+        }
+        val generator = Generator(emptyList(), zones(), { response() }, { now }, { listOf(end) },
+            preparationDispatcher = StandardTestDispatcher(testScheduler))
+        val api = Api(generator, authorize = { "guest:a" }, ledger = ledger)
+        val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
+        try {
+            val pending = async { api.handle("application/json", null) { body } }
+            try {
+                runCurrent()
+                assertTrue("Quota persistence did not start", persisting.await(5, TimeUnit.SECONDS))
+                testScheduler.advanceTimeBy(40_001)
+            } finally {
+                finishPersistence.countDown()
+            }
+            val (status, proposal) = pending.await()
+            assertEquals(200, status)
+            assertEquals("success", proposal.field("status").text())
+            val persisted = json.parseToJsonElement(Files.readString(path))
+            assertEquals(1.0, persisted.field("guest:a").field("count").number()!!, 0.0)
+        } finally {
+            Files.deleteIfExists(path)
+            Files.delete(folder)
+        }
     }
 
     @Test fun eachCandidateFetchRefreshesDepartureAndAcceptedEstimates() = runBlocking {

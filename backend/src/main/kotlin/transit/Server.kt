@@ -107,7 +107,7 @@ internal class Api(private val generator: Generator, private val authorize: susp
             "message" to "Trip planner is busy. Try again.","retryAfterSeconds" to 1)
         var admittedUser: String? = null
         try {
-            return withTimeout(40_000) {
+            val response = withTimeout(40_000) {
                 val user=authorize(authorization) ?: return@withTimeout 401 to obj("status" to "unauthorized")
                 checkInput(contentType?.substringBefore(';')?.trim()=="application/json","Send application/json.")
                 val text=read(); checkInput(text.toByteArray().size<=16_384,"Request is too large.")
@@ -125,9 +125,14 @@ internal class Api(private val generator: Generator, private val authorize: susp
                         else "Too many requests. Try again shortly.",
                     "reason" to rejected.reason,"retryAfterSeconds" to rejected.retryAfterSeconds)
                 val result = generator.generate(ledger.request(user, input),requestId)
-                withContext(Dispatchers.IO) { ledger.accepted(user, result) }
                 200 to result
             }
+            // A proposal that makes it through the deadline can commit and still be returned.
+            // Keep the per-user admission until persistence completes.
+            if (response.first == 200) {
+                withContext(Dispatchers.IO) { ledger.accepted(checkNotNull(admittedUser), response.second) }
+            }
+            return response
         } catch(e: TimeoutCancellationException) { currentCoroutineContext().ensureActive(); return 503 to obj("status" to "unavailable","message" to "Request timed out.") }
         catch(e: CancellationException) { throw e }
         catch(e: InputError) { return 400 to obj("status" to "invalid_input","message" to e.message) }
