@@ -17,6 +17,8 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.example.rnd_transit_mtl.View.compass.CompassScreen
+import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
 import com.example.rnd_transit_mtl.data.generation.oldMontrealSampleTrip
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
@@ -26,6 +28,7 @@ import com.example.rnd_transit_mtl.model.trip.Place
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlin.test.Test
@@ -39,6 +42,7 @@ class CompassInteractionTest {
     @Test
     fun compassRendersFallbackAndHidesExpiredOrUnavailableDirection() = runBlocking(Dispatchers.Main) {
         val trip = oldMontrealSampleTrip()
+        val headings = MutableStateFlow<CompassHeading?>(null)
         var activeTrip: Trip? by mutableStateOf(trip)
         val location = object : PlannerLocation {
             override var currentUpdate: LocationUpdate? by mutableStateOf<LocationUpdate?>(null)
@@ -57,6 +61,7 @@ class CompassInteractionTest {
                 LocalLifecycleOwner provides owner,
                 LocalViewModelStoreOwner provides owner,
                 LocalPlannerLocation provides location,
+                LocalCompassHeadings provides headings,
             ) {
                 RNDTransitTheme { CompassScreen(activeTrip = activeTrip, controlsVisible = true) }
             }
@@ -91,6 +96,16 @@ class CompassInteractionTest {
             assertTrue(hasDistance())
 
             val firstDistance = texts().single { it.startsWith("Straight-line distance") }
+            headings.value = CompassHeading(90.0, Clock.System.now().toEpochMilliseconds(), reliable = true)
+            render()
+            assertFalse("Device heading unavailable" in texts())
+            assertTrue(hasPointer())
+
+            headings.value = null
+            render()
+            assertContains(texts(), "Device heading unavailable")
+            assertContains(texts(), firstDistance)
+            assertTrue(hasPointer())
             val firstLeg = trip.legs.first()
             activeTrip = oldMontrealSampleTrip().copy(
                 destination = Place("Intermediate stop", firstLeg.end),

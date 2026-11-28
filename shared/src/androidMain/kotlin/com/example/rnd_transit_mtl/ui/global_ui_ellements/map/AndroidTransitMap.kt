@@ -23,8 +23,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.View.compass.androidCompassHeadings
 import com.example.rnd_transit_mtl.data.assets.SampleMapBounds
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
@@ -125,6 +128,8 @@ fun ProvideAndroidTransitMap(
         content()
     } else {
         val session = rememberAndroidPlannerMapSession()
+        val view = LocalView.current
+        val compassHeadings = remember(view, session) { androidCompassHeadings(view) { session.fix } }
         val latestMapReady by rememberUpdatedState(onMapReady)
         val tripFlowMap = remember(styleUrl, session) {
             movableContentOf { data: TransitMapData, modifier: Modifier ->
@@ -143,6 +148,7 @@ fun ProvideAndroidTransitMap(
                 )
             },
             LocalPlannerLocation provides session,
+            LocalCompassHeadings provides compassHeadings,
             LocalTransitMap provides { data, modifier ->
                 if (data.sharedTripFlow) {
                     val destination = LocalNavigator.current.current

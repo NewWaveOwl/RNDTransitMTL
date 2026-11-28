@@ -55,6 +55,8 @@ private val CompassActionRowSpacing = 12.dp
 
 private val NoDeviceHeading = flowOf<CompassHeading?>(null)
 
+internal val LocalCompassHeadings = staticCompositionLocalOf { NoDeviceHeading }
+
 internal val LocalCompassControlsVisible = staticCompositionLocalOf { false }
 
 /**
@@ -71,7 +73,7 @@ internal val LocalCompassControlsVisible = staticCompositionLocalOf { false }
 @Composable
 internal fun CompassScreen(
     activeTrip: Trip? = null,
-    headings: Flow<CompassHeading?> = NoDeviceHeading,
+    headings: Flow<CompassHeading?> = LocalCompassHeadings.current,
     controlsVisible: Boolean = LocalCompassControlsVisible.current,
     onOpenMap: () -> Unit = {},
     onFinishTrip: (() -> Unit)? = null,
