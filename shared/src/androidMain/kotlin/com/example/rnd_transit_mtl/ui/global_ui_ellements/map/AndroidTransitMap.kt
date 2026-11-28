@@ -143,8 +143,8 @@ fun ProvideAndroidTransitMap(
         }
         val latestMapReady by rememberUpdatedState(onMapReady)
         val tripFlowMap = remember(styleUrl, session) {
-            movableContentOf { data: TransitMapData, modifier: Modifier ->
-                AndroidTransitMap(data, styleUrl, session, modifier, onFirstFrame = { latestMapReady() })
+            movableContentOf { data: TransitMapData, modifier: Modifier, active: Boolean ->
+                AndroidTransitMap(data, styleUrl, session, modifier, active = active, onFirstFrame = { latestMapReady() })
             }
         }
         var sharedMapData by remember(tripFlowMap) {
@@ -156,6 +156,7 @@ fun ProvideAndroidTransitMap(
                 tripFlowMap(
                     if (active) data else data.copy(interactive = false, onPick = null, followPosition = false),
                     if (active) modifier else modifier.clearAndSetSemantics {},
+                    active,
                 )
             },
             LocalPlannerLocation provides session,
@@ -236,6 +237,7 @@ private fun AndroidTransitMap(
     styleUrl: String,
     session: AndroidPlannerMapSession,
     modifier: Modifier,
+    active: Boolean = true,
     onFirstFrame: (() -> Unit)? = null,
 ) {
     val connectivity = LocalContext.current.getSystemService(ConnectivityManager::class.java)
@@ -359,13 +361,17 @@ private fun AndroidTransitMap(
                     val selectedOrigin = data.pin.takeIf { data.pickerOpen || data.centerOnPin }
                     val liveBrowsingPosition = browsingPosition?.takeUnless { it == selectedOrigin }
                     if (liveBrowsingPosition != null || data.userPosition != null) {
-                        val headings = LocalCompassHeadings.current
-                        val freshHeadings = remember(headings) {
-                            combine(headings, compassFreshnessTicks()) { heading, _ ->
-                                heading.freshDegrees(System.currentTimeMillis())
+                        val deviceHeading = if (active) {
+                            val headings = LocalCompassHeadings.current
+                            val freshHeadings = remember(headings) {
+                                combine(headings, compassFreshnessTicks()) { heading, _ ->
+                                    heading.freshDegrees(System.currentTimeMillis())
+                                }
                             }
+                            freshHeadings.collectAsStateWithLifecycle(initialValue = null).value
+                        } else {
+                            null
                         }
-                        val deviceHeading by freshHeadings.collectAsStateWithLifecycle(initialValue = null)
                         val heading = deviceHeading?.toFloat() ?: session.movementHeading.degrees
                         val rotation = heading - map.cameraPosition.bearing.toFloat()
                         liveBrowsingPosition?.let { UserPointer(it, rotation) }
