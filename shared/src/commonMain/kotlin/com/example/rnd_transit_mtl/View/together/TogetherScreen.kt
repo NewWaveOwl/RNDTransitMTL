@@ -40,7 +40,7 @@ internal fun TogetherScreen(
     }
 
     val tripAction = if (state != null && currentUserId != null) {
-        togetherTripAction(state, currentUserId, activeTrip)
+        togetherTripAction(state, currentUserId, activeTrip, trips.completedTrips + trips.cancelledTrips)
     } else {
         TogetherTripAction.None
     }

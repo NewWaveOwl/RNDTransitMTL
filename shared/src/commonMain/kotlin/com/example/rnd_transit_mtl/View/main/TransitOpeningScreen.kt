@@ -213,12 +213,15 @@ internal fun TransitOpeningScreen(
             "You're in ${groupGate.hostName}'s group. Waiting for ${groupGate.hostName} to start the trip."
         is PlannerGroupGate.JoinSharedTrip ->
             "${groupGate.hostName} started a group trip. Tap Join trip to go with them."
+        PlannerGroupGate.WaitForOthersToFinish ->
+            "You finished the group trip. Waiting for everyone else to finish."
     }
 
     val actionLabel = when {
         activeState != null -> "Resume trip"
         pendingReviewId != null -> "100%"
-        groupGate is PlannerGroupGate.WaitForHost -> GROUP_WAITING_LABEL
+        groupGate is PlannerGroupGate.WaitForHost || groupGate == PlannerGroupGate.WaitForOthersToFinish ->
+            GROUP_WAITING_LABEL
         groupGate is PlannerGroupGate.JoinSharedTrip -> GROUP_JOIN_LABEL
         else -> "GO"
     }
@@ -311,7 +314,7 @@ internal fun TransitOpeningScreen(
         }
         when (groupGate) {
             PlannerGroupGate.Open -> Unit
-            is PlannerGroupGate.WaitForHost -> return
+            is PlannerGroupGate.WaitForHost, PlannerGroupGate.WaitForOthersToFinish -> return
             is PlannerGroupGate.JoinSharedTrip -> {
                 if (navigator.current == MainScreenKey) navigator.open(TogetherScreenKey)
                 return

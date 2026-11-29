@@ -7,6 +7,7 @@ import com.example.rnd_transit_mtl.data.group.GroupRepository
 import com.example.rnd_transit_mtl.data.group.GroupSync
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
+import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
@@ -42,12 +43,17 @@ internal enum class TogetherTripAction {
 
     /** No trip shared yet; members wait for the host. */
     WaitForHost,
+
+    /** The user finished the group trip; the group ends once everyone has. */
+    WaitForOthersToFinish,
 }
 
 /**
  * Together screen state.
  *
  * @property loading True until the first check for an existing group finishes.
+ * @property loadFailed True when the last check for an existing group failed, so the user
+ * may be in a group that isn't shown; the screen offers a retry.
  * @property group The open group the user is in, or null.
  * @property joinFormOpen Whether the join-by-code field is shown.
  * @property codeInput Code typed so far, normalized to upper case without spaces.
@@ -59,6 +65,7 @@ internal enum class TogetherTripAction {
  */
 internal data class TogetherUiState(
     val loading: Boolean = true,
+    val loadFailed: Boolean = false,
     val group: Group? = null,
     val joinFormOpen: Boolean = false,
     val codeInput: String = "",
@@ -78,11 +85,20 @@ internal data class TogetherUiState(
  * @param state Current Together state.
  * @param userId The signed-in user.
  * @param activeTrip The user's active trip, or null.
+ * @param pastTrips The user's completed and cancelled trips.
  */
-internal fun togetherTripAction(state: TogetherUiState, userId: UserId, activeTrip: Trip?): TogetherTripAction {
+internal fun togetherTripAction(
+    state: TogetherUiState,
+    userId: UserId,
+    activeTrip: Trip?,
+    pastTrips: List<Trip> = emptyList(),
+): TogetherTripAction {
     val group = state.group ?: return TogetherTripAction.None
     val sharedId = group.currentTripId
     if (sharedId != null && activeTrip?.groupTripId == sharedId) return TogetherTripAction.OnGroupTrip
+    if (sharedId != null && pastTrips.any { it.groupTripId == sharedId }) {
+        return TogetherTripAction.WaitForOthersToFinish
+    }
     return if (group.isHost(userId)) {
         val shareable = activeTrip != null && activeTrip.groupTripId == null &&
             activeTrip.journey?.kind != TripJourneyKind.Return
@@ -112,11 +128,15 @@ internal sealed interface PlannerGroupGate {
      * @property hostName The host's display name.
      */
     data class JoinSharedTrip(val hostName: String) : PlannerGroupGate
+
+    /** The user finished the group trip; nobody starts another until everyone has finished. */
+    data object WaitForOthersToFinish : PlannerGroupGate
 }
 
 /**
  * Decides whether the planner may start a trip. Only the host plans trips for a group;
- * members follow the trip the host shares.
+ * members follow the trip the host shares, and once someone finishes it they wait for
+ * the rest of the group (the host can end the group by leaving).
  *
  * @param group The open group the user is in, or null.
  * @param userId The signed-in user, or null for a guest.
@@ -124,11 +144,14 @@ internal sealed interface PlannerGroupGate {
  * took isn't offered again.
  */
 internal fun plannerGroupGate(group: Group?, userId: UserId?, pastTrips: List<Trip>): PlannerGroupGate {
-    if (group == null || userId == null || group.isHost(userId)) return PlannerGroupGate.Open
-    val hostName = group.host?.displayName ?: "the host"
+    if (group == null || userId == null) return PlannerGroupGate.Open
     val sharedId = group.currentTripId
-    val alreadyTaken = sharedId != null && pastTrips.any { it.groupTripId == sharedId }
-    return if (sharedId == null || alreadyTaken) {
+    if (sharedId != null && pastTrips.any { it.groupTripId == sharedId }) {
+        return PlannerGroupGate.WaitForOthersToFinish
+    }
+    if (group.isHost(userId)) return PlannerGroupGate.Open
+    val hostName = group.host?.displayName ?: "the host"
+    return if (sharedId == null) {
         PlannerGroupGate.WaitForHost(hostName)
     } else {
         PlannerGroupGate.JoinSharedTrip(hostName)
@@ -136,8 +159,9 @@ internal fun plannerGroupGate(group: Group?, userId: UserId?, pastTrips: List<Tr
 }
 
 /**
- * Owns the Together screen: finding, creating, joining and leaving a group, following it
- * live, and sharing or starting the group trip.
+ * Owns the signed-in user's group: finding, creating, joining and leaving it, following it
+ * live, sharing or starting the group trip, and reporting when the user finishes that trip
+ * (the server ends the group once everyone has).
  *
  * @param repository Server access for groups.
  * @param tripsStore The app's trip store; group trips start and link here.
@@ -149,6 +173,11 @@ internal class TogetherViewModel(
     private val mutableState = MutableStateFlow(TogetherUiState())
     val state: StateFlow<TogetherUiState> = mutableState.asStateFlow()
     private var following: Job? = null
+    private var finishing = false
+    /** The group trip this user was last seen on, so cancelling it without saving counts as finishing. */
+    private var onSharedTrip: GroupTripId? = null
+    /** The group trip whose finish the server has recorded. */
+    private var reportedFinish: GroupTripId? = null
 
     init {
         reload()
@@ -157,9 +186,10 @@ internal class TogetherViewModel(
     /** Looks for the user's open group again, for example after a failed first load. */
     fun reload() {
         viewModelScope.launch {
-            mutableState.update { it.copy(loading = true) }
-            val group = attempt { repository.currentGroup() }
-            mutableState.update { it.copy(loading = false) }
+            mutableState.update { it.copy(loading = true, loadFailed = false) }
+            var failed = true
+            val group = attempt { repository.currentGroup().also { failed = false } }
+            mutableState.update { it.copy(loading = false, loadFailed = failed) }
             group?.let(::follow)
         }
     }
@@ -214,6 +244,7 @@ internal class TogetherViewModel(
         runAction {
             val sharedId = repository.shareTrip(group.id, trip)
             val linked = tripsStore.attachGroupTrip(trip.id, sharedId)
+            if (linked == TripActionResult.Applied) onSharedTrip = sharedId
             if (linked != TripActionResult.Applied) {
                 mutableState.update { it.copy(message = "Shared, but this trip ended before it could be linked.") }
             }
@@ -229,9 +260,42 @@ internal class TogetherViewModel(
         runAction {
             val trip = repository.startGroupTrip(sharedId)
             when (val result = tripsStore.start(trip)) {
-                TripActionResult.Applied -> mutableState.update { it.copy(openTrip = trip) }
+                TripActionResult.Applied -> {
+                    onSharedTrip = sharedId
+                    mutableState.update { it.copy(openTrip = trip) }
+                }
                 is TripActionResult.InvalidInput -> mutableState.update { it.copy(message = result.message) }
                 else -> mutableState.update { it.copy(message = "Finish your current trip before starting the group trip.") }
+            }
+        }
+    }
+
+    /**
+     * Tells the server when the user has finished (completed or cancelled) their copy of the
+     * group's current trip; the server ends the group once everyone has. Call whenever the
+     * user's trips change. It also runs on every group update, so a finish made offline is
+     * reported when the app next reaches the server.
+     */
+    fun onTripsChanged() {
+        val group = mutableState.value.group ?: return
+        val sharedId = group.currentTripId ?: return
+        val trips = tripsStore.snapshot()
+        if (trips.activeTrip?.trip?.groupTripId == sharedId) {
+            onSharedTrip = sharedId
+            return
+        }
+        val finished = onSharedTrip == sharedId ||
+            (trips.completedTrips + trips.cancelledTrips).any { it.groupTripId == sharedId }
+        if (!finished || finishing || reportedFinish == sharedId) return
+        finishing = true
+        viewModelScope.launch {
+            try {
+                attempt {
+                    repository.finishGroupTrip(sharedId)
+                    reportedFinish = sharedId
+                }
+            } finally {
+                finishing = false
             }
         }
     }
@@ -248,20 +312,24 @@ internal class TogetherViewModel(
         following = viewModelScope.launch {
             repository.observeGroup(group.id).collect { sync ->
                 when (sync) {
-                    is GroupSync.Live -> mutableState.update {
-                        it.copy(group = sync.group, connection = GroupConnection.Live)
+                    is GroupSync.Live -> {
+                        mutableState.update { it.copy(group = sync.group, connection = GroupConnection.Live) }
+                        onTripsChanged()
                     }
                     GroupSync.Reconnecting -> mutableState.update { it.copy(connection = GroupConnection.Reconnecting) }
-                    GroupSync.Closed -> {
-                        // Trips already started keep going; only the group is gone.
-                        mutableState.update {
-                            it.copy(group = null, connection = GroupConnection.Live, message = GROUP_ENDED_MESSAGE)
-                        }
-                        following?.cancel()
-                    }
+                    // Trips already started keep going; only the group is gone.
+                    GroupSync.Closed -> endGroup(GROUP_ENDED_MESSAGE)
+                    GroupSync.TripDone -> endGroup(GROUP_TRIP_DONE_MESSAGE)
                 }
             }
         }
+        onTripsChanged()
+    }
+
+    /** Clears the group and stops following it, then shows why it ended. */
+    private fun endGroup(message: String) {
+        stopFollowing()
+        mutableState.update { it.copy(group = null, connection = GroupConnection.Live, message = message) }
     }
 
     private fun stopFollowing() {
@@ -289,6 +357,9 @@ internal class TogetherViewModel(
         throw cancelled
     } catch (failure: GroupFailure) {
         mutableState.update { it.copy(message = failure.message) }
+        // The server knows a group this screen doesn't show (for example after a failed
+        // first load), so look for it again instead of leaving the user stuck outside it.
+        if (failure is GroupFailure.AlreadyInGroup) reload()
         null
     } catch (_: Exception) {
         mutableState.update { it.copy(message = GroupFailure.Unexpected().message) }
@@ -297,5 +368,7 @@ internal class TogetherViewModel(
 
     internal companion object {
         const val GROUP_ENDED_MESSAGE = "The host left, so the group has ended. Your trip continues."
+        const val GROUP_TRIP_DONE_MESSAGE =
+            "Everyone finished the group trip, so the group has ended. Your trip is in your History."
     }
 }

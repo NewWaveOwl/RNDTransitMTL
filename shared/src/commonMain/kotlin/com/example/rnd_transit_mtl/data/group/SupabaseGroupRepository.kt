@@ -30,6 +30,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
@@ -100,13 +101,21 @@ internal class SupabaseGroupRepository(
         memberTripFrom(row, id)
     }
 
+    override suspend fun finishGroupTrip(id: GroupTripId) = guarded {
+        client.postgrest.rpc(
+            "finish_group_trip",
+            JsonObject(mapOf("p_group_trip_id" to JsonPrimitive(id.value))),
+        )
+        Unit
+    }
+
     override fun observeGroup(id: GroupId): Flow<GroupSync> = flow {
         changes.changes(id).collect { change ->
             when (change) {
                 GroupChange.Disconnected -> emit(GroupSync.Reconnecting)
                 GroupChange.Connected, GroupChange.Changed -> {
-                    val group = try {
-                        readGroups(id).firstOrNull()
+                    val sync = try {
+                        readGroups(id).firstOrNull()?.let(GroupSync::Live) ?: endedSync(id)
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
@@ -114,7 +123,7 @@ internal class SupabaseGroupRepository(
                         emit(GroupSync.Reconnecting)
                         return@collect
                     }
-                    emit(if (group == null) GroupSync.Closed else GroupSync.Live(group))
+                    emit(sync)
                 }
             }
         }
@@ -151,6 +160,19 @@ internal class SupabaseGroupRepository(
         }
     }
 
+    /**
+     * Tells why an open group disappeared. A group that ended with its trip stays readable
+     * to its members; after the host leaves, it no longer is.
+     */
+    private suspend fun endedSync(id: GroupId): GroupSync {
+        val body = client.from("groups").select(Columns.raw("closed_reason")) {
+            filter { eq("id", id.value) }
+        }.data
+        val reason = json.parseToJsonElement(body).jsonArray.firstOrNull()
+            ?.jsonObject?.get("closed_reason")?.let { (it as? JsonPrimitive)?.contentOrNull }
+        return if (reason == TRIP_DONE_REASON) GroupSync.TripDone else GroupSync.Closed
+    }
+
     private suspend fun requireGroup(id: GroupId): Group =
         readGroups(id).firstOrNull() ?: throw GroupFailure.NotMember()
 
@@ -170,6 +192,9 @@ internal class SupabaseGroupRepository(
     }
 
     internal companion object {
+        /** groups.closed_reason when the host finished the group trip. */
+        private const val TRIP_DONE_REASON = "trip_done"
+
         private const val GROUP_COLUMNS =
             "id,join_code,host_id,current_group_trip_id,members:group_members(user_id,display_name,joined_at)"
 

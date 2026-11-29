@@ -21,11 +21,17 @@ import com.example.rnd_transit_mtl.ViewModels.current_trip.CurrentTripLocationVi
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnPhase
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnTransportCatalogue
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnTripViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.PlannerGroupGate
+import com.example.rnd_transit_mtl.ViewModels.together.plannerGroupGate
+import com.example.rnd_transit_mtl.data.authentication.AccountSession
+import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
 import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
 import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
 import com.example.rnd_transit_mtl.model.ids.TripId
+import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
@@ -93,6 +99,16 @@ fun CurrentTripScreen(
         })
     }
     val returnState by returnModel.state.collectAsStateWithLifecycle()
+    // Only the group's host starts trips, and a group trip ends with the group.
+    val togetherState = LocalTogetherViewModel.current?.state?.collectAsStateWithLifecycle()?.value
+    val signedInUser = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
+    val returnUnavailableMessage = when {
+        completedTrip?.groupTripId != null ->
+            "Group trips have no return trip. The group ends when everyone has finished."
+        plannerGroupGate(togetherState?.group, signedInUser, emptyList()) != PlannerGroupGate.Open ->
+            "Only the group's host can start trips, so there's no return trip while you're in a group."
+        else -> null
+    }
     LaunchedEffect(isDestinationActive) { if (!isDestinationActive) returnModel.cancelReturn() }
     val returnBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(
@@ -220,7 +236,7 @@ fun CurrentTripScreen(
                     state = returnState,
                     enabled = actionsEnabled,
                     onFind = { option ->
-                        if (actionsEnabled) {
+                        if (actionsEnabled && returnUnavailableMessage == null) {
                             operationMessage = null
                             val fix = if (simulationEnabled) null else location?.fix?.takeIf { location.containsPoint(it.point) }
                             returnModel.findReturn(option, fix)
@@ -231,7 +247,10 @@ fun CurrentTripScreen(
                         operationMessage = null
                     },
                     onStart = {
-                        if (actionsEnabled) {
+                        if (actionsEnabled && returnUnavailableMessage != null) {
+                            returnModel.cancelReturn()
+                            operationMessage = returnUnavailableMessage
+                        } else if (actionsEnabled) {
                             when (val result = returnModel.startReturn()) {
                                 TripActionResult.Applied -> if (!navigation.resumeActiveTrip()) {
                                     operationMessage = "Your return is ready. Tap Start return trip to reopen it."
@@ -247,6 +266,7 @@ fun CurrentTripScreen(
                     modifier = modifier,
                     syncPending = trip.id in currentState.pendingFinalTripIds,
                     errorMessage = operationMessage,
+                    returnUnavailableMessage = returnUnavailableMessage,
                 )
             }
         }

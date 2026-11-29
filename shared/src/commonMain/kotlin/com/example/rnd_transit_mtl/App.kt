@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -237,6 +238,15 @@ internal fun App(
             }
             val togetherViewModel = accountGroups?.let { repository ->
                 viewModel(viewModelStoreOwner = groupStateOwner) { TogetherViewModel(repository, tripsStore) }
+            }
+            // Each finished group trip is reported; the group ends once everyone has finished.
+            LaunchedEffect(togetherViewModel, tripsStore) {
+                val viewModel = togetherViewModel ?: return@LaunchedEffect
+                snapshotFlow {
+                    val trips = tripsStore.state.value
+                    listOf(trips.activeTrip?.trip?.id, trips.activeTrip?.trip?.groupTripId) +
+                        trips.completedTrips.map { it.id } + trips.cancelledTrips.map { it.id }
+                }.collect { viewModel.onTripsChanged() }
             }
 
             val inactivityRefresh = rememberInactivityRefresh(identity) {

@@ -130,7 +130,12 @@ internal fun TogetherContent(
         }
 
         state?.message?.let { message ->
-            MessageCard(message, onDismiss = callbacks.onDismissMessage)
+            MessageCard(
+                message,
+                onDismiss = callbacks.onDismissMessage,
+                // After a failed first load, the group may exist but isn't shown yet.
+                onRetry = callbacks.onRetry.takeIf { state.loadFailed },
+            )
         }
 
         Column(
@@ -158,7 +163,7 @@ internal fun TogetherContent(
         }
 
         Text(
-            "A group ends when its host leaves. Everyone keeps their own trip history.",
+            "A group ends when its host leaves or finishes the group trip. Everyone keeps their own trip history.",
             color = TransitWhite,
             fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(TransitComplementary).padding(V3SectionPadding),
@@ -308,6 +313,11 @@ private fun TripActionArea(
             PanelHint("The host shared a trip. Finish your current trip to join it.")
         TogetherTripAction.WaitForHost ->
             PanelHint("Waiting for the host to share a trip.")
+        TogetherTripAction.WaitForOthersToFinish ->
+            PanelHint(
+                if (isHost) "You finished. The group ends when everyone has, or when you leave."
+                else "You finished. The group ends when everyone has finished the trip.",
+            )
         TogetherTripAction.None ->
             if (isHost) PanelHint("Plan a trip on the map and start it, then share it here.")
     }
@@ -318,8 +328,15 @@ private fun PanelHint(text: String) {
     Text(text, color = TransitWhite, fontSize = 14.sp)
 }
 
+/**
+ * A notice or error shown once.
+ *
+ * @param message Text to show.
+ * @param onDismiss Clears the message.
+ * @param onRetry Retries the failed first load, or null when there's nothing to retry.
+ */
 @Composable
-private fun MessageCard(message: String, onDismiss: () -> Unit) {
+private fun MessageCard(message: String, onDismiss: () -> Unit, onRetry: (() -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -330,6 +347,9 @@ private fun MessageCard(message: String, onDismiss: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(message, color = TransitComplementary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) { Text("Retry", color = TransitComplementary) }
+        }
         TextButton(onClick = onDismiss) { Text("OK", color = TransitComplementary) }
     }
 }

@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlin.reflect.KClass
 import kotlin.test.Test
@@ -150,6 +151,25 @@ class SupabaseGroupRepositoryTest {
     }
 
     @Test
+    fun aGroupThatEndedWithItsTripReportsTripDone() = runTest {
+        val server = FakeServer().apply {
+            respond("/rest/v1/groups", 200, "[]")
+            respondWhen("/rest/v1/groups", "select=closed_reason", 200, """[{"closed_reason":"trip_done"}]""")
+        }
+        server.use(changes = { flowOf(GroupChange.Changed) }) { repository ->
+            assertEquals(listOf<GroupSync>(GroupSync.TripDone), repository.observeGroup(groupId).toList())
+        }
+    }
+
+    @Test
+    fun finishingSendsTheCompletedGroupTrip() = runTest {
+        val server = FakeServer().apply { respond("/rest/v1/rpc/finish_group_trip", 200, "null") }
+        server.use { repository -> repository.finishGroupTrip(GroupTripId("shared-route")) }
+
+        assertEquals("shared-route", server.lastBody("/rest/v1/rpc/finish_group_trip")["p_group_trip_id"]?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun aFailedLiveReadReportsReconnectingInsteadOfStopping() = runTest {
         val server = FakeServer().apply { respond("/rest/v1/groups", 500, """{"message":"unavailable"}""") }
         server.use(changes = { flowOf(GroupChange.Connected) }) { repository ->
@@ -171,10 +191,16 @@ class SupabaseGroupRepositoryTest {
     /** Local PostgREST stand-in: fixed responses per path, and the last request body per path. */
     private inner class FakeServer {
         private val responses = mutableMapOf<String, Pair<Int, String>>()
+        private val queryResponses = mutableListOf<Triple<String, String, Pair<Int, String>>>()
         private val bodies = mutableMapOf<String, JsonObject>()
 
         fun respond(path: String, status: Int, body: String) {
             responses[path] = status to body
+        }
+
+        /** Answers requests to [path] whose query contains [queryPart], ahead of [respond]. */
+        fun respondWhen(path: String, queryPart: String, status: Int, body: String) {
+            queryResponses += Triple(path, queryPart, status to body)
         }
 
         fun lastBody(path: String): JsonObject = checkNotNull(bodies[path]) { "No request to $path" }
@@ -190,7 +216,9 @@ class SupabaseGroupRepositoryTest {
                 val path = exchange.requestURI.path
                 val request = exchange.requestBody.use { it.readBytes() }.decodeToString()
                 if (request.isNotBlank()) bodies[path] = Json.parseToJsonElement(request).jsonObject
-                val (status, body) = responses[path] ?: (404 to """{"message":"no fake for $path"}""")
+                val query = exchange.requestURI.query.orEmpty()
+                val (status, body) = queryResponses.firstOrNull { (p, part) -> p == path && part in query }?.third
+                    ?: responses[path] ?: (404 to """{"message":"no fake for $path"}""")
                 val bytes = body.toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.sendResponseHeaders(status, bytes.size.toLong())

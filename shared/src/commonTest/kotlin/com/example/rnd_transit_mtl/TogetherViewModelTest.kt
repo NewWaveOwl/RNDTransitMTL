@@ -23,6 +23,7 @@ import com.example.rnd_transit_mtl.model.trip.TripJourney
 import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.model.trip.TripTransportSnapshot
+import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -64,15 +65,25 @@ class TogetherViewModelTest {
         val live = MutableSharedFlow<GroupSync>(replay = 8)
         var created = 0
         var left = 0
+        val finished = mutableListOf<GroupTripId>()
+        var loadFailures = 0
+        var createFailure: GroupFailure? = null
         var joinedWith: GroupJoinCode? = null
         var joinFailure: GroupFailure? = null
         var createGate: CompletableDeferred<Unit>? = null
         lateinit var groupToReturn: Group
         var memberTrip: Trip? = null
 
-        override suspend fun currentGroup(): Group? = existing
+        override suspend fun currentGroup(): Group? {
+            if (loadFailures > 0) {
+                loadFailures--
+                throw GroupFailure.Network()
+            }
+            return existing
+        }
         override suspend fun createGroup(): Group {
             created++
+            createFailure?.let { throw it }
             createGate?.await()
             return groupToReturn
         }
@@ -84,6 +95,7 @@ class TogetherViewModelTest {
         override suspend fun leaveGroup(id: GroupId) { left++ }
         override suspend fun shareTrip(id: GroupId, trip: Trip): GroupTripId = GroupTripId("shared-route")
         override suspend fun startGroupTrip(id: GroupTripId): Trip = checkNotNull(memberTrip)
+        override suspend fun finishGroupTrip(id: GroupTripId) { finished += id }
         override fun observeGroup(id: GroupId): Flow<GroupSync> = live
     }
 
@@ -244,6 +256,93 @@ class TogetherViewModelTest {
     }
 
     @Test
+    fun finishingTheGroupTripIsReportedOnceAndTheGroupWaitsForEveryone() {
+        val sharedGroup = group.copy(currentTripId = shared)
+        val repository = FakeGroupRepository(existing = sharedGroup)
+        val store = TripsStore(nowEpochMillis = { 2_000L }).apply { start(trip.copy(groupTripId = shared)) }
+        withViewModel(repository, store) { viewModel ->
+            viewModel.onTripsChanged()
+            advanceUntilIdle()
+            assertTrue(repository.finished.isEmpty(), "An unfinished group trip was reported as finished")
+
+            store.updateElapsed(trip.id, TRIP_SIMULATION_DURATION_MILLIS)
+            viewModel.onTripsChanged()
+            viewModel.onTripsChanged()
+            advanceUntilIdle()
+            viewModel.onTripsChanged()
+            advanceUntilIdle()
+
+            assertEquals(listOf(shared), repository.finished)
+            // The server ends the group only once everyone has finished.
+            assertEquals(sharedGroup, viewModel.state.value.group)
+            assertEquals(trip.id, store.snapshot().completedTrips.single().id)
+        }
+    }
+
+    @Test
+    fun aFinishMadeOfflineIsReportedWhenTheGroupLoads() {
+        val repository = FakeGroupRepository(existing = group.copy(currentTripId = shared))
+        val store = TripsStore(nowEpochMillis = { 2_000L }).apply {
+            start(trip.copy(groupTripId = shared))
+            updateElapsed(trip.id, TRIP_SIMULATION_DURATION_MILLIS)
+        }
+        withViewModel(repository, store) {
+            assertEquals(listOf(shared), repository.finished)
+        }
+    }
+
+    @Test
+    fun cancellingWithoutSavingCountsAsFinishingAndTheGroupEndsWhenEveryoneHas() {
+        val withBen = group.copy(members = group.members + GroupMember(member, "Ben", 2L), currentTripId = shared)
+        val repository = FakeGroupRepository(existing = withBen)
+        val store = TripsStore(nowEpochMillis = { 2_000L }).apply { start(trip.copy(groupTripId = shared)) }
+        withViewModel(repository, store) { viewModel ->
+            viewModel.onTripsChanged()
+            store.cancel(trip.id, keepInHistory = false)
+            viewModel.onTripsChanged()
+            advanceUntilIdle()
+            assertEquals(listOf(shared), repository.finished)
+
+            repository.live.emit(GroupSync.TripDone)
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.group)
+            assertEquals(TogetherViewModel.GROUP_TRIP_DONE_MESSAGE, viewModel.state.value.message)
+        }
+    }
+
+    @Test
+    fun aFailedFirstLoadOffersRetryAndAlreadyJoinedFindsTheGroup() {
+        val repository = FakeGroupRepository(existing = group).apply {
+            loadFailures = 1
+            createFailure = GroupFailure.AlreadyInGroup()
+        }
+        withViewModel(repository) { viewModel ->
+            assertTrue(viewModel.state.value.loadFailed)
+            assertNull(viewModel.state.value.group)
+
+            // The server knows the group the screen couldn't load, so it's looked up again.
+            viewModel.create()
+            advanceUntilIdle()
+
+            assertEquals(group, viewModel.state.value.group)
+            assertFalse(viewModel.state.value.loadFailed)
+        }
+    }
+
+    @Test
+    fun retryingAFailedLoadShowsTheGroup() {
+        val repository = FakeGroupRepository(existing = group).apply { loadFailures = 1 }
+        withViewModel(repository) { viewModel ->
+            assertTrue(viewModel.state.value.loadFailed)
+            viewModel.reload()
+            advanceUntilIdle()
+
+            assertEquals(group, viewModel.state.value.group)
+            assertFalse(viewModel.state.value.loadFailed)
+        }
+    }
+
+    @Test
     fun theOfferedTripActionFollowsRoleAndActiveTrip() {
         val inGroup = TogetherUiState(group = group)
         val sharedGroup = TogetherUiState(group = group.copy(currentTripId = shared))
@@ -259,6 +358,15 @@ class TogetherViewModelTest {
         assertEquals(TogetherTripAction.StartGroupTrip, togetherTripAction(sharedGroup, member, null))
         assertEquals(TogetherTripAction.FinishCurrentTripFirst, togetherTripAction(sharedGroup, member, trip))
         assertEquals(TogetherTripAction.OnGroupTrip, togetherTripAction(sharedGroup, member, onGroupTrip))
+        val finishedCopy = onGroupTrip.copy(status = TripStatus.Completed, completedAt = 3_000L)
+        assertEquals(
+            TogetherTripAction.WaitForOthersToFinish,
+            togetherTripAction(sharedGroup, member, null, listOf(finishedCopy)),
+        )
+        assertEquals(
+            TogetherTripAction.WaitForOthersToFinish,
+            togetherTripAction(sharedGroup, host, null, listOf(finishedCopy)),
+        )
         assertTrue(TogetherUiState(codeInput = "K7MQ2X").codeValid)
     }
 
@@ -273,8 +381,9 @@ class TogetherViewModelTest {
         assertEquals(PlannerGroupGate.Open, plannerGroupGate(sharedGroup, host, emptyList()))
         assertEquals(PlannerGroupGate.WaitForHost("Ana"), plannerGroupGate(withBen, member, emptyList()))
         assertEquals(PlannerGroupGate.JoinSharedTrip("Ana"), plannerGroupGate(sharedGroup, member, emptyList()))
-        // A member who already took the shared trip waits for the host's next one.
-        assertEquals(PlannerGroupGate.WaitForHost("Ana"), plannerGroupGate(sharedGroup, member, listOf(takenCopy)))
+        // Whoever finished the shared trip waits for the rest of the group, host included.
+        assertEquals(PlannerGroupGate.WaitForOthersToFinish, plannerGroupGate(sharedGroup, member, listOf(takenCopy)))
+        assertEquals(PlannerGroupGate.WaitForOthersToFinish, plannerGroupGate(sharedGroup, host, listOf(takenCopy)))
         // The host's entry can be missing from a partial snapshot.
         val noHostEntry = withBen.copy(members = listOf(GroupMember(member, "Ben", 2L)))
         assertEquals(PlannerGroupGate.WaitForHost("the host"), plannerGroupGate(noHostEntry, member, emptyList()))

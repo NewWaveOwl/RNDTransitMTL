@@ -23,6 +23,9 @@ sealed interface GroupSync {
 
     /** The group is gone for this user: the host left, or this user is no longer a member. */
     data object Closed : GroupSync
+
+    /** Everyone in the group finished the group trip, so the group ended. */
+    data object TripDone : GroupSync
 }
 
 /**
@@ -98,6 +101,15 @@ internal interface GroupRepository {
      * @param id The group's current shared trip.
      */
     suspend fun startGroupTrip(id: GroupTripId): Trip
+
+    /**
+     * Records that the user finished (completed or cancelled) their copy of a group trip.
+     * Once every member has, the server ends the group and members get [GroupSync.TripDone].
+     * Doing it again changes nothing.
+     *
+     * @param id The group trip the user started.
+     */
+    suspend fun finishGroupTrip(id: GroupTripId)
 
     /**
      * Follows a group live. Emits a snapshot once connected and after every change.
