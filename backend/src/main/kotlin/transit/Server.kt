@@ -93,6 +93,9 @@ internal class UserGenerationLimit(private val clockMillis: ()->Long = { System.
     }
 }
 
+private fun generationTimeout() =
+    503 to obj("status" to "unavailable", "message" to "Request timed out.")
+
 /** HTTP boundary is separate from generation so policy tests need no server sockets.
  * @param logFailure Receives a correlation ID and sanitized exception with source frames.
  */
@@ -100,11 +103,14 @@ internal class Api(private val generator: Generator, private val authorize: susp
     private val logFailure: (String, Throwable)->Unit = { id, error ->
         failureLogger.log(Level.WARNING, "Trip generation failed; requestId=$id", error)
     }, private val userLimit: UserGenerationLimit = UserGenerationLimit(),
-    private val ledger: GenerationLedger = GenerationLedger()) {
+    private val ledger: GenerationLedger = GenerationLedger(),
+    private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 }) {
     private val capacity=Semaphore(4)
     suspend fun handle(contentType: String?, authorization: String?, requestId: String = "generation-${requestSequence.incrementAndGet()}", read: suspend ()->String): Pair<Int,JsonObject> {
         if(!capacity.tryAcquire()) return 503 to obj("status" to "unavailable","reason" to "capacity",
             "message" to "Trip planner is busy. Try again.","retryAfterSeconds" to 1)
+        // Leave time for the atomic rename and response delivery before the client's 45 s timeout.
+        val commitDeadline = elapsedMillis() + 44_000
         var admittedUser: String? = null
         try {
             val response = withTimeout(40_000) {
@@ -130,10 +136,17 @@ internal class Api(private val generator: Generator, private val authorize: susp
             // A proposal that makes it through the deadline can commit and still be returned.
             // Keep the per-user admission until persistence completes.
             if (response.first == 200) {
-                withContext(Dispatchers.IO) { ledger.accepted(checkNotNull(admittedUser), response.second) }
+                val accepted = withContext(Dispatchers.IO) {
+                    val persistenceContext = currentCoroutineContext()
+                    ledger.accepted(checkNotNull(admittedUser), response.second) {
+                        persistenceContext.ensureActive()
+                        elapsedMillis() < commitDeadline
+                    }
+                }
+                if (!accepted) return generationTimeout()
             }
             return response
-        } catch(e: TimeoutCancellationException) { currentCoroutineContext().ensureActive(); return 503 to obj("status" to "unavailable","message" to "Request timed out.") }
+        } catch(e: TimeoutCancellationException) { currentCoroutineContext().ensureActive(); return generationTimeout() }
         catch(e: CancellationException) { throw e }
         catch(e: InputError) { return 400 to obj("status" to "invalid_input","message" to e.message) }
         catch(e: Exception) {

@@ -52,9 +52,12 @@ internal class GenerationLedger(private val file: Path? = null, private val now:
     /** Commits quota before returning a successful proposal; errors and no-route results cost nothing.
      * @param user Verified identity admitted by the existing per-user active-request guard.
      * @param result Accepted generation response, never a request body or token.
+     * @param canCommit Checks the response deadline immediately before publishing the quota.
+     * @return Whether the result was accepted.
      */
-    @Synchronized fun accepted(user: String, result: JsonObject) {
-        if (result.field("status").text() != "success") return
+    @Synchronized fun accepted(user: String, result: JsonObject, canCommit: () -> Boolean = { true }): Boolean {
+        if (result.field("status").text() != "success") return true
+        if (!canCommit()) return false
         val destination = result.field("turnaround")?.takeUnless { it == JsonNull } ?: result.field("destination")
         val point = point(destination.field("point"))
         if (user.startsWith("guest:")) {
@@ -63,17 +66,20 @@ internal class GenerationLedger(private val file: Path? = null, private val now:
             val count = if (previous.field("day").text() == day) previous.field("count").number()?.toInt() ?: 0 else 0
             val updated = JsonObject(counts.filterValues { it.field("day").text() == day } +
                 (user to obj("day" to day, "count" to count + 1)))
-            file?.let { target ->
-                Files.createDirectories(target.toAbsolutePath().parent)
-                val temporary = Files.createTempFile(target.toAbsolutePath().parent, "guest-quota-", ".tmp")
+            if (file != null) {
+                val target = file.toAbsolutePath()
+                Files.createDirectories(target.parent)
+                val temporary = Files.createTempFile(target.parent, "guest-quota-", ".tmp")
                 try {
                     Files.writeString(temporary, updated.toString())
-                    Files.move(temporary, target.toAbsolutePath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                    if (!canCommit()) return false
+                    Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
                 } finally { Files.deleteIfExists(temporary) }
-            }
+            } else if (!canCommit()) return false
             counts = updated
         }
         destinations[user] = (destinations.remove(user).orEmpty() + point).takeLast(10)
         if (destinations.size > 10_000) destinations.remove(destinations.keys.first())
+        return true
     }
 }

@@ -37,8 +37,14 @@ class GenerationTest {
         assertTrue(calls > before)
     }
 
+    @Test fun deadlineDuringQuotaPersistenceStillReturnsTheCommittedProposal() =
+        quotaPersistenceAt(40_001, expectedStatus = 200)
+
+    @Test fun clientDeadlineDuringQuotaPersistenceLeavesGuestQuotaUntouched() =
+        quotaPersistenceAt(45_001, expectedStatus = 503)
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    @Test fun deadlineDuringQuotaPersistenceStillReturnsTheCommittedProposal() = runTest {
+    private fun quotaPersistenceAt(elapsed: Long, expectedStatus: Int) = runTest {
         val folder = Files.createTempDirectory("generation-timeout")
         val path = folder.resolve("quota.json")
         val persisting = CountDownLatch(1)
@@ -54,22 +60,30 @@ class GenerationTest {
         }
         val generator = Generator(emptyList(), zones(), { response() }, { now }, { listOf(end) },
             preparationDispatcher = StandardTestDispatcher(testScheduler))
-        val api = Api(generator, authorize = { "guest:a" }, ledger = ledger)
+        val api = Api(generator, authorize = { "guest:a" }, ledger = ledger,
+            elapsedMillis = { testScheduler.currentTime })
         val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
         try {
             val pending = async { api.handle("application/json", null) { body } }
             try {
                 runCurrent()
                 assertTrue("Quota persistence did not start", persisting.await(5, TimeUnit.SECONDS))
-                testScheduler.advanceTimeBy(40_001)
+                testScheduler.advanceTimeBy(elapsed)
             } finally {
                 finishPersistence.countDown()
             }
             val (status, proposal) = pending.await()
-            assertEquals(200, status)
-            assertEquals("success", proposal.field("status").text())
-            val persisted = json.parseToJsonElement(Files.readString(path))
-            assertEquals(1.0, persisted.field("guest:a").field("count").number()!!, 0.0)
+            assertEquals(expectedStatus, status)
+            if (expectedStatus == 200) {
+                assertEquals("success", proposal.field("status").text())
+                val persisted = json.parseToJsonElement(Files.readString(path))
+                assertEquals(1.0, persisted.field("guest:a").field("count").number()!!, 0.0)
+            } else {
+                assertEquals("unavailable", proposal.field("status").text())
+                assertFalse(Files.exists(path))
+                assertTrue(ledger.request("guest:a", parseRequest(input())).excluded.isEmpty())
+                assertEquals(0L, Files.list(folder).use { it.count() })
+            }
         } finally {
             Files.deleteIfExists(path)
             Files.delete(folder)
