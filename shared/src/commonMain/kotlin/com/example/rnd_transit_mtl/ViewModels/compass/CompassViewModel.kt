@@ -1,0 +1,108 @@
+package com.example.rnd_transit_mtl.ViewModels.compass
+
+import androidx.lifecycle.ViewModel
+import com.example.rnd_transit_mtl.data.location.LOCATION_FIX_MAX_AGE_MILLIS
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import com.example.rnd_transit_mtl.data.location.TRIP_ARRIVAL_TOLERANCE_METERS
+import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.geo.normalizeBearing
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlin.time.Clock
+
+private const val HeadingMaxAgeMillis = 2_000L
+private const val FreshnessCheckIntervalMillis = 1_000L
+
+/** A display-adjusted true-north azimuth and its measurement time in UTC milliseconds. */
+internal data class CompassHeading(
+    val degrees: Double,
+    val timestampEpochMillis: Long,
+    val reliable: Boolean,
+)
+
+internal fun CompassHeading?.freshDegrees(now: Long): Double? = this?.takeIf {
+    it.reliable && it.degrees.isFinite() && now - it.timestampEpochMillis in 0L..HeadingMaxAgeMillis
+}?.degrees
+
+internal fun compassFreshnessTicks(): Flow<Unit> = flow {
+    while (true) {
+        emit(Unit)
+        delay(FreshnessCheckIntervalMillis)
+    }
+}
+
+/** Compass presentation for one active destination. */
+internal sealed interface CompassState {
+    data object NoActiveTrip : CompassState
+    data object WaitingForLocation : CompassState
+    data object PermissionRequired : CompassState
+    data object LocationUnavailable : CompassState
+    data object LocationStale : CompassState
+    data object LowAccuracy : CompassState
+    data class Arrived(val distanceMeters: Double) : CompassState
+
+    /** North-up mode uses true north at the top of the dial. */
+    data class Direction(
+        val distanceMeters: Double,
+        val pointerDegrees: Float,
+        val northUp: Boolean,
+    ) : CompassState
+}
+
+/**
+ * Derives Compass state from current samples, including expiry when providers go quiet.
+ *
+ * @param nowEpochMillis UTC clock used for measurement age.
+ */
+internal class CompassViewModel(
+    private val nowEpochMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+) : ViewModel() {
+    /**
+     * Re-evaluates immediately on new samples and at regular intervals while collected.
+     *
+     * @param destination Saved destination for the current trip.
+     * @param locations Latest position or provider status, including an initial value.
+     * @param headings Latest reliable or unreliable heading, including an initial null if unavailable.
+     */
+    fun observe(
+        destination: GeoPoint,
+        locations: Flow<LocationUpdate?>,
+        headings: Flow<CompassHeading?>,
+    ): Flow<CompassState> {
+        return combine(locations, headings, compassFreshnessTicks()) { location, heading, _ ->
+            calculate(destination, location, heading, nowEpochMillis())
+        }.distinctUntilChanged()
+    }
+
+    private fun calculate(
+        destination: GeoPoint,
+        location: LocationUpdate?,
+        heading: CompassHeading?,
+        now: Long,
+    ): CompassState {
+        when (location) {
+            null -> return CompassState.WaitingForLocation
+            LocationUpdate.PermissionDenied -> return CompassState.PermissionRequired
+            LocationUpdate.Unavailable -> return CompassState.LocationUnavailable
+            is LocationUpdate.Fix -> Unit
+        }
+        val measuredAt = location.timestampEpochMillis ?: return CompassState.WaitingForLocation
+        val locationAge = now - measuredAt
+        if (locationAge < 0) return CompassState.WaitingForLocation
+        if (locationAge > LOCATION_FIX_MAX_AGE_MILLIS) return CompassState.LocationStale
+        if (location.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS) return CompassState.LowAccuracy
+
+        val distance = location.point.distanceMetersTo(destination)
+        if (distance <= TRIP_ARRIVAL_TOLERANCE_METERS) return CompassState.Arrived(distance)
+
+        val deviceHeading = heading.freshDegrees(now)
+        val pointer = normalizeBearing(
+            location.point.initialBearingDegreesTo(destination) - (deviceHeading ?: 0.0),
+        ).toFloat()
+        return CompassState.Direction(distance, pointer, northUp = deviceHeading == null)
+    }
+}

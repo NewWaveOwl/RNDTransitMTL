@@ -23,10 +23,16 @@ import com.example.rnd_transit_mtl.navigation.SettingsScreenKey
  * @param viewModel Destination-scoped ViewModel owning editable settings state, or null for guests.
  */
 @Composable
-internal fun SettingsScreen(viewModel: SettingsViewModel?) {
+internal fun SettingsScreen(
+    viewModel: SettingsViewModel?,
+    shakeToOpenCompass: Boolean,
+    onShakeToOpenCompassChange: (Boolean) -> Unit,
+) {
     val navigator = LocalNavigator.current
     if (viewModel == null) {
         GuestSettingsContent(
+            shakeToOpenCompass = shakeToOpenCompass,
+            onShakeToOpenCompassChange = onShakeToOpenCompassChange,
             onSignIn = {
                 if (navigator.current == SettingsScreenKey) {
                     navigator.navigate(AuthScreenKey())
@@ -40,6 +46,8 @@ internal fun SettingsScreen(viewModel: SettingsViewModel?) {
 
     SettingsContent(
         onAvailableMinutesChange = viewModel::onAvailableMinutesChange,
+        shakeToOpenCompass = shakeToOpenCompass,
+        onShakeToOpenCompassChange = onShakeToOpenCompassChange,
         state = state,
         newPassword = newPassword,
         onModeSelected = viewModel::onModeSelected,

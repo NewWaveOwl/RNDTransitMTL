@@ -54,6 +54,10 @@ import com.example.rnd_transit_mtl.layout.MainLayout
 import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
+import com.example.rnd_transit_mtl.View.compass.TripShakeEffect
+import com.example.rnd_transit_mtl.View.compass.ShakeDetector
+import com.example.rnd_transit_mtl.View.compass.CompassShakePreference
+import com.example.rnd_transit_mtl.navigation.CompassScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
@@ -111,6 +115,7 @@ internal fun App(
 ) {
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
+    val compassShake = remember { CompassShakePreference() }
 
     var transportData by remember {
         mutableStateOf<TransportData?>(null)
@@ -348,6 +353,19 @@ internal fun App(
                         },
                     )
                 } else {
+                    val activeTripId = tripsStore.activeTrip?.id
+                    if (activeTripId != null) {
+                        key(activeTripId) {
+                            val detector = remember { ShakeDetector() }
+                            if (compassShake.enabled && navigator.current != CompassScreenKey) {
+                                TripShakeEffect(detector) {
+                                    if (compassShake.enabled && tripsStore.activeTrip?.id == activeTripId) {
+                                        navigator.open(CompassScreenKey)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     MainLayout {
                         Box(Modifier.fillMaxSize()) {
                             val pending =
@@ -377,6 +395,8 @@ internal fun App(
                                 transportTypes = transportData?.types,
                                 transportRoutes = transportData?.routes,
                                 loadingError = loadingError,
+                                shakeToOpenCompass = compassShake.enabled,
+                                onShakeToOpenCompassChange = compassShake::updateEnabled,
                             )
 
                             // Save status must not reserve a strip below the shared header.
