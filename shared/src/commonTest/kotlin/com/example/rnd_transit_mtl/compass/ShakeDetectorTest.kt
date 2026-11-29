@@ -24,6 +24,36 @@ class ShakeDetectorTest {
     }
 
     @Test
+    fun quietGapExpiresAnIncompleteShake() {
+        val detector = ShakeDetector()
+        assertFalse(detector.sample(0, 15.0, 0.0, 0.0))
+        for (timeMs in 20L..460L step 20) {
+            assertFalse(detector.sample(timeMs, 0.0, 0.0, 0.0))
+        }
+        assertFalse(detector.sample(470, -15.0, 0.0, 0.0))
+        assertFalse(detector.sample(540, 15.0, 0.0, 0.0))
+        assertTrue(detector.sample(620, -15.0, 0.0, 0.0))
+    }
+
+    @Test
+    fun resumingSamplingRequiresQuietBeforeAnotherShake() {
+        val detector = ShakeDetector()
+        assertFalse(detector.sample(0, 15.0, 0.0, 0.0))
+        assertFalse(detector.sample(100, -15.0, 0.0, 0.0))
+        assertTrue(detector.sample(200, 15.0, 0.0, 0.0))
+
+        detector.pause()
+
+        assertFalse(detector.sample(800, -15.0, 0.0, 0.0))
+        assertFalse(detector.sample(900, 15.0, 0.0, 0.0))
+        assertFalse(detector.sample(1_000, -15.0, 0.0, 0.0))
+        assertFalse(detector.sample(1_450, 0.0, 0.0, 0.0))
+        assertFalse(detector.sample(1_500, 15.0, 0.0, 0.0))
+        assertFalse(detector.sample(1_600, -15.0, 0.0, 0.0))
+        assertTrue(detector.sample(1_700, 15.0, 0.0, 0.0))
+    }
+
+    @Test
     fun walkingAndAnIsolatedJoltDoNotActivate() {
         val detector = ShakeDetector()
         repeat(20) { step ->

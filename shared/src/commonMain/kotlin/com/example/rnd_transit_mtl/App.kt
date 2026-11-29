@@ -45,6 +45,7 @@ import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.View.compass.TripShakeEffect
+import com.example.rnd_transit_mtl.View.compass.ShakeDetector
 import com.example.rnd_transit_mtl.navigation.CompassScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
@@ -360,9 +361,12 @@ internal fun App(
                     val activeTripId = tripsStore.activeTrip?.id
                     if (activeTripId != null) {
                         key(activeTripId) {
-                            TripShakeEffect {
-                                if (tripsStore.activeTrip?.id == activeTripId) {
-                                    navigator.open(CompassScreenKey)
+                            val detector = remember { ShakeDetector() }
+                            if (navigator.current != CompassScreenKey) {
+                                TripShakeEffect(detector) {
+                                    if (tripsStore.activeTrip?.id == activeTripId) {
+                                        navigator.open(CompassScreenKey)
+                                    }
                                 }
                             }
                         }

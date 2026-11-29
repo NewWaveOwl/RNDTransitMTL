@@ -12,12 +12,11 @@ import platform.Foundation.NSOperationQueue
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-internal actual fun TripShakeEffect(onShake: () -> Unit) {
+internal actual fun TripShakeEffect(detector: ShakeDetector, onShake: () -> Unit) {
     val manager = remember { CMMotionManager() }
     val currentOnShake by rememberUpdatedState(onShake)
 
-    LifecycleResumeEffect(manager) {
-        val detector = ShakeDetector()
+    LifecycleResumeEffect(manager, detector) {
         var listening = true
         manager.deviceMotionUpdateInterval = 0.02
         manager.startDeviceMotionUpdatesToQueue(NSOperationQueue.mainQueue) { motion, _ ->
@@ -34,6 +33,7 @@ internal actual fun TripShakeEffect(onShake: () -> Unit) {
         onPauseOrDispose {
             listening = false
             manager.stopDeviceMotionUpdates()
+            detector.pause()
         }
     }
 }

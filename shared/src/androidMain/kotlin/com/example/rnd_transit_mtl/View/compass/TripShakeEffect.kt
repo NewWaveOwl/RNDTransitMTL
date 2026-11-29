@@ -11,16 +11,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 
 @Composable
-internal actual fun TripShakeEffect(onShake: () -> Unit) {
+internal actual fun TripShakeEffect(detector: ShakeDetector, onShake: () -> Unit) {
     val context = LocalContext.current
     val currentOnShake by rememberUpdatedState(onShake)
 
-    LifecycleResumeEffect(context) {
+    LifecycleResumeEffect(context, detector) {
         val manager = context.getSystemService(SensorManager::class.java)
         val sensor = manager?.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-        val detector = ShakeDetector()
+        var listening = true
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
+                if (!listening) return
                 val (x, y, z) = event.values
                 if (detector.sample(event.timestamp / 1_000_000, x.toDouble(), y.toDouble(), z.toDouble())) {
                     currentOnShake()
@@ -33,7 +34,9 @@ internal actual fun TripShakeEffect(onShake: () -> Unit) {
             manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_GAME)
 
         onPauseOrDispose {
+            listening = false
             if (registered) manager.unregisterListener(listener)
+            detector.pause()
         }
     }
 }
