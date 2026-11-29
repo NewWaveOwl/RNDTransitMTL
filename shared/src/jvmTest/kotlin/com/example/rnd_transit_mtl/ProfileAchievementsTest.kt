@@ -24,7 +24,9 @@ import com.russhwolf.settings.PropertiesSettings
 import java.io.File
 import java.util.Properties
 import javax.imageio.ImageIO
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlin.test.*
@@ -36,9 +38,11 @@ class ProfileAchievementsTest {
         val records = listOf("first_trip", "first_km", "hundred_km", "group", "ten_trips", "night")
             .mapIndexed { index, id -> ProfileAchievement(id, index < 2, 97, 100, 97.0) }
         var calls = 0
+        var offline = true
         val repository = object : AchievementRepository {
             override suspend fun list(): List<ProfileAchievement> {
-                if (++calls == 1) error("Offline")
+                calls++
+                if (offline) error("Offline")
                 return records
             }
 
@@ -47,11 +51,15 @@ class ProfileAchievementsTest {
         var web by mutableStateOf(false)
         var session by mutableStateOf<AccountSession>(AccountSession.SignedIn("test-owner", "test@example.test"))
         val store = TripsStore()
+        val settings = PropertiesSettings(Properties())
+        val cache = ProfileAchievementCache("account:test-owner", repository, settings)
+        val guestCache = ProfileAchievementCache("guest", repository, settings)
         val wildAchievement = WildModeAchievement("guest", PropertiesSettings(Properties()))
         val scene = ImageComposeScene(700, 650) {
             RNDTransitTheme {
                 CompositionLocalProvider(LocalTripsStore provides store, LocalAccountSession provides session,
-                    LocalAchievementRepository provides repository, LocalWildModeAchievement provides wildAchievement) {
+                    LocalProfileAchievementCache provides if (session == AccountSession.Guest) guestCache else cache,
+                    LocalWildModeAchievement provides wildAchievement) {
                     Column(Modifier.width(if (web) 690.dp else 390.dp).background(TransitWhite).padding(12.dp)) {
                         if (web) WebAchievementOverlay { ProfileAchievements(true) } else ProfileAchievements(false)
                     }
@@ -74,6 +82,7 @@ class ProfileAchievementsTest {
         try {
             render()
             assertNull(label("0 of 7 earned"))
+            offline = false
             tap("Retry")
             assertNotNull(label("2 of 7 earned"))
             for (browser in listOf(false, true)) {
@@ -103,8 +112,22 @@ class ProfileAchievementsTest {
                 tap("First trip")
                 assertNull(label(detail))
             }
+            assertEquals(2, calls)
+            offline = true
+            cache.invalidate()
+            render()
+            assertNotNull(label("Couldn’t refresh achievements"))
+            assertNotNull(label("2 of 7 earned"))
+            tap("First trip")
+            assertNotNull(label(detail))
+            tap("First trip")
+            offline = false
+            tap("Retry")
+            assertEquals(4, calls)
+
             session = AccountSession.Guest
             render()
+            assertEquals(5, calls)
             assertNotNull(label("0 of 7 earned"))
             tap("Night trip")
             assertNotNull(label(detail))
@@ -115,6 +138,63 @@ class ProfileAchievementsTest {
                 it.config.getOrNull(SemanticsProperties.StateDescription) == "Earned"
             })
         } finally { scene.close() }
+    }
+
+    @Test
+    fun cachePersistsPerAccountAndACachedRefreshSurvivesRestart() = runBlocking<Unit> {
+        val settings = PropertiesSettings(Properties())
+        var calls = 0
+        val initial = ProfileAchievement("first_trip", false, 0, 10, 0.0)
+        val earned = initial.copy(earned = true, earnedUsers = 1, percentage = 10.0)
+        val repository = object : AchievementRepository {
+            override suspend fun list() = listOf(if (++calls == 1) initial else earned)
+            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+        }
+        val badgeIds = setOf(initial.badge)
+        val cache = ProfileAchievementCache("account:first", repository, settings)
+        cache.refreshIfNeeded(badgeIds)
+        assertNull(ProfileAchievementCache("account:second", repository, settings).rows)
+        val reopened = ProfileAchievementCache("account:first", repository, settings)
+        reopened.refreshIfNeeded(badgeIds)
+        assertEquals(1, calls)
+        assertEquals(initial, reopened.rows?.get(initial.badge))
+
+        reopened.invalidate()
+        val restarted = ProfileAchievementCache("account:first", repository, settings)
+        assertEquals(initial, restarted.rows?.get(initial.badge))
+        restarted.refreshIfNeeded(badgeIds)
+        restarted.refreshIfNeeded(badgeIds)
+        assertEquals(2, calls)
+        assertEquals(earned, restarted.rows?.get(initial.badge))
+    }
+
+    @Test
+    fun aReadFromBeforeTripSyncCannotReplaceTheFreshAchievements() = runBlocking<Unit> {
+        val started = CompletableDeferred<Unit>()
+        val reply = CompletableDeferred<Unit>()
+        val locked = ProfileAchievement("first_trip", false, 0, 10, 0.0)
+        val earned = locked.copy(earned = true, earnedUsers = 1, percentage = 10.0)
+        var calls = 0
+        val repository = object : AchievementRepository {
+            override suspend fun list(): List<ProfileAchievement> {
+                if (++calls != 1) return listOf(earned)
+                started.complete(Unit)
+                reply.await()
+                return listOf(locked)
+            }
+
+            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+        }
+        val cache = ProfileAchievementCache("account:first", repository, PropertiesSettings(Properties()))
+        val beforeSync = async { cache.refreshIfNeeded(setOf(locked.badge)) }
+        started.await()
+        cache.invalidate()
+        val afterSync = async { cache.refreshIfNeeded(setOf(locked.badge)) }
+        reply.complete(Unit)
+        beforeSync.await()
+        afterSync.await()
+        assertEquals(earned, cache.rows?.get(earned.badge))
+        assertEquals(2, calls)
     }
 
     @Test

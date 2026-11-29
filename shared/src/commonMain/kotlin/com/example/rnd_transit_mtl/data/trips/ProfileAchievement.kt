@@ -1,6 +1,5 @@
 package com.example.rnd_transit_mtl.data.trips
 
-import androidx.compose.runtime.staticCompositionLocalOf
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
@@ -40,5 +39,3 @@ internal class SupabaseAchievementRepository(private val client: SupabaseClient)
         client.postgrest.rpc("record_wild_mode_completion", buildJsonObject { put("p_owner", owner) })
     }
 }
-
-internal val LocalAchievementRepository = staticCompositionLocalOf<AchievementRepository?> { null }

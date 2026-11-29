@@ -2,8 +2,9 @@ package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.AchievementRepository
-import com.example.rnd_transit_mtl.data.trips.LocalAchievementRepository
+import com.example.rnd_transit_mtl.data.trips.LocalProfileAchievementCache
 import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.ProfileAchievementCache
 import com.example.rnd_transit_mtl.data.trips.SupabaseAchievementRepository
 import com.example.rnd_transit_mtl.data.trips.WildModeAchievement
 import com.example.rnd_transit_mtl.View.landing.WebLandingPage
@@ -248,26 +249,31 @@ internal fun App(
 
             val owner = (accountSession.value as? AccountSession.SignedIn)
                 ?.userId
+            val achievementCache = remember(identity, achievementRepository) {
+                achievementRepository?.let { ProfileAchievementCache(identity, it) }
+            }
             val wildAchievement = remember(identity) { WildModeAchievement(identity) }
             val wildAwardPending = wildAchievement.needsSync
-            LaunchedEffect(owner, achievementRepository, wildAwardPending) {
+            LaunchedEffect(owner, achievementRepository, wildAwardPending, achievementCache) {
                 if (owner == null || achievementRepository == null || !wildAwardPending) return@LaunchedEffect
                 var retryDelay = 2_000L
                 while (!tryCloudAction { achievementRepository.recordWildModeCompletion(owner) }) {
                     delay(retryDelay)
                     retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
                 }
+                achievementCache?.invalidate()
                 wildAchievement.acknowledgeSync()
             }
 
-            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox) {
+            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox, achievementCache) {
                 if (owner == null || tripRepository == null) {
                     null
                 } else {
                     outbox?.bind(owner, tripsStore)
                     CloudTrips(
                         tripRepository(UserId(owner)),
-                        tripsStore
+                        tripsStore,
+                        onAchievementProgressChanged = { achievementCache?.invalidate() },
                     )
                 }
             }
@@ -343,7 +349,7 @@ internal fun App(
                 LocalNavigator provides navigator,
                 LocalTripsStore provides tripsStore,
                 LocalCloudTrips provides cloudTrips,
-                LocalAchievementRepository provides achievementRepository,
+                LocalProfileAchievementCache provides achievementCache,
                 LocalWildModeAchievement provides wildAchievement,
                 LocalTripNavigation provides tripNavigation,
                 LocalNicknameSession provides appNicknameSession,

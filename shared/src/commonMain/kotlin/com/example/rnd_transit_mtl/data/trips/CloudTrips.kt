@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.trip.Trip
+import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -17,6 +18,7 @@ internal val LocalCloudTrips = staticCompositionLocalOf<CloudTrips?> { null }
 internal class CloudTrips(
     val repository: TripRepository,
     private val store: TripsStore,
+    private val onAchievementProgressChanged: () -> Unit = {},
 ) {
     private val mutex = Mutex()
     private var cachedHistory: List<Trip>? = null
@@ -52,6 +54,7 @@ internal class CloudTrips(
 
     suspend fun importGuestTrips(transfer: GuestTripTransfer) = mutex.withLock {
         repository.importGuestTrips(transfer)
+        if (transfer.trips.any { it.status == TripStatus.Completed }) onAchievementProgressChanged()
         revision++
     }
 
@@ -76,6 +79,7 @@ internal class CloudTrips(
 
     private suspend fun persistFinalTrip(trip: Trip) {
         val stored = repository.saveFinalTrip(trip)
+        if (stored.status == TripStatus.Completed) onAchievementProgressChanged()
         store.acceptStoredTrip(stored, acknowledgeWrite = true)
         revision++
     }

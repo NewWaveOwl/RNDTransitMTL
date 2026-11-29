@@ -30,8 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
 import com.example.rnd_transit_mtl.data.trips.FIRST_WILD_MODE_BADGE
-import com.example.rnd_transit_mtl.data.trips.LocalAchievementRepository
-import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
+import com.example.rnd_transit_mtl.data.trips.LocalProfileAchievementCache
 import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
 import com.example.rnd_transit_mtl.data.trips.ProfileAchievement
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
@@ -51,25 +50,22 @@ private enum class Badge(val id: String, val label: String, val active: Drawable
     WildMode(FIRST_WILD_MODE_BADGE, "First Wild Mode trip", Res.drawable.web_badge_wild_mode_active, Res.drawable.web_badge_wild_mode_inactive),
 }
 
+// Servers can still return the original badges during a staggered Wild Mode rollout.
+private val requiredBadges = Badge.entries.filterNot { it == Badge.WildMode }.map { it.id }
+
 @Composable
 internal fun ProfileAchievements(web: Boolean) {
     val session = LocalAccountSession.current
-    val repository = LocalAchievementRepository.current
-    val cloud = LocalCloudTrips.current
+    val cache = LocalProfileAchievementCache.current
     val wildAchievement = LocalWildModeAchievement.current
     val progress = LocalTripsStore.current.state.value.guestAchievements
-    var stats by remember(session, repository) { mutableStateOf<Map<String, ProfileAchievement>?>(null) }
-    var failed by remember(session, repository) { mutableStateOf(false) }
-    var attempt by remember(session, repository) { mutableIntStateOf(0) }
-    LaunchedEffect(session, repository, cloud?.revision, wildAchievement?.needsSync, attempt) {
-        if (repository != null) {
+    val stats = cache?.rows
+    var failed by remember(cache) { mutableStateOf(false) }
+    var attempt by remember(cache) { mutableIntStateOf(0) }
+    LaunchedEffect(cache, cache?.revision, attempt) {
+        if (cache != null) {
             failed = false
-            failed = !tryCloudAction {
-                val rows = repository.list().associateBy { it.badge }
-                // Existing servers can still return the six original badges during rollout.
-                check(Badge.entries.all { it == Badge.WildMode || it.id in rows })
-                stats = rows
-            }
+            failed = !tryCloudAction { cache.refreshIfNeeded(requiredBadges) }
         }
     }
     val earned = if (session == AccountSession.Guest) remember(progress) { progress?.earnedBadges().orEmpty() }
@@ -77,7 +73,7 @@ internal fun ProfileAchievements(web: Boolean) {
     val wildEarned = wildAchievement?.earned == true
     val earnedWithWild = if (wildEarned) earned?.plus(FIRST_WILD_MODE_BADGE) else earned
     key(session) {
-        AchievementCollection(web, earnedWithWild, wildEarned, if (failed) emptyMap() else stats.orEmpty(), failed) { attempt++ }
+        AchievementCollection(web, earnedWithWild, wildEarned, stats.orEmpty(), failed) { attempt++ }
     }
 }
 
@@ -104,7 +100,7 @@ private fun AchievementCollection(
         }
         if (web && summary != null) Text(summary, color = TransitMain, fontWeight = FontWeight.Bold)
         if (failed) {
-            Text("Couldn’t load achievements", color = TransitComplementary)
+            Text(if (stats.isEmpty()) "Couldn’t load achievements" else "Couldn’t refresh achievements", color = TransitComplementary)
             TextButton(onClick = retry) { Text("Retry") }
         } else if (earned == null) {
             Text("Loading achievements…", color = TransitComplementary)
