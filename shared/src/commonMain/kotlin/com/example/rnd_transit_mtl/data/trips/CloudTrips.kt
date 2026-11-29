@@ -92,6 +92,11 @@ internal suspend fun tryCloudAction(action: suspend () -> Unit): Boolean =
         true
     } catch (cancelled: CancellationException) {
         throw cancelled
-    } catch (_: Exception) {
+    } catch (failure: Exception) {
+        // Exception messages may include trip data or request details.
+        val errorTypes = generateSequence<Throwable>(failure) { it.cause }
+            .take(5)
+            .joinToString(" -> ") { it::class.simpleName ?: "Exception" }
+        println("RndTransitCloud action failed: $errorTypes")
         false
     }

@@ -34,6 +34,7 @@ val localConfiguration = Properties().apply {
 }
 val configuredGenerationEndpoint = providers.gradleProperty("generationEndpoint").orNull
     ?: localConfiguration.getProperty("generationEndpoint")
+    ?: "https://3lpq3blc-18088.use.devtunnels.ms/v1/trips/generate"
 val configuredGenerationRequiresAuth = (providers.gradleProperty("generationRequiresAuth").orNull
     ?: localConfiguration.getProperty("generationRequiresAuth"))?.toBooleanStrict()
 
@@ -47,7 +48,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 2
         versionName = "1.1-beta"
-        manifestPlaceholders["generationEndpoint"] = configuredGenerationEndpoint.orEmpty()
+        manifestPlaceholders["generationEndpoint"] = configuredGenerationEndpoint
         manifestPlaceholders["generationRequiresAuth"] = true
     }
     packaging {
@@ -57,9 +58,8 @@ android {
     }
     buildTypes {
         debug {
-            manifestPlaceholders["generationEndpoint"] = (configuredGenerationEndpoint ?: "http://10.0.2.2:18088/v1/trips/generate")
             manifestPlaceholders["generationRequiresAuth"] = configuredGenerationRequiresAuth
-                ?: (configuredGenerationEndpoint != null)
+                ?: true
         }
         release {
             isMinifyEnabled = false
