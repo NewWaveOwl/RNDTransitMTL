@@ -92,13 +92,17 @@ internal class GuestTripTransfers(
             pending = pending.filter { it.owner != null }
             val reservedIds = reservedTripIds(pending)
             val trips = history.filter { it.id !in reservedIds }
-            if (trips.isNotEmpty()) pending += signup.copy(owner = session.userId, trips = trips)
-
-            val claimedIds = trips.map { it.id }.toSet()
-            val remaining = history.filter { it.id !in claimedIds }
-            val nextGuest = remaining.fold(GuestAchievementProgress(), GuestAchievementProgress::record)
-            write(Journal(remaining, pending, nextGuest))
-            guest.restoreGuestHistory(remaining, nextGuest)
+            if (trips.isEmpty()) {
+                // Consume the signup while preserving receipts for trips already removed from History.
+                write(current.copy(pending = pending))
+            } else {
+                pending += signup.copy(owner = session.userId, trips = trips)
+                val claimedIds = trips.map { it.id }.toSet()
+                val remaining = history.filter { it.id !in claimedIds }
+                val nextGuest = remaining.fold(GuestAchievementProgress(), GuestAchievementProgress::record)
+                write(Journal(remaining, pending, nextGuest))
+                guest.restoreGuestHistory(remaining, nextGuest)
+            }
         }
         return pending.filter { it.owner == session.userId }
     }

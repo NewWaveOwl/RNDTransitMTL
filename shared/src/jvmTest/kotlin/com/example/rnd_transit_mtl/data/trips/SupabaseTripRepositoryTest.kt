@@ -80,6 +80,32 @@ class SupabaseTripRepositoryTest {
     }
 
     @Test
+    fun confirmedSignupWithNothingToClaimKeepsGuestReceiptsAfterRestart() {
+        val storage = ChunkedTripSettings(PropertiesSettings(Properties()))
+        val transfers = GuestTripTransfers(storage)
+        val first = pending.copy(ownerId = null)
+        val guest = TripsStore().apply { restoreGuestHistory(listOf(first)) }
+        val earned = assertNotNull(guest.state.value.guestAchievements)
+        assertTrue("first_trip" in earned.earnedBadges())
+        assertEquals(TripActionResult.Applied, guest.removeFromHistory(first.id))
+
+        val email = "guest@example.com"
+        val session = AccountSession.SignedIn(owner.value, email, transfers.stage(email, guest))
+        assertTrue(transfers.forAccount(session, guest).isEmpty())
+        assertEquals(earned, guest.state.value.guestAchievements)
+
+        val reopened = GuestTripTransfers(storage)
+        val restored = TripsStore().also(reopened::restoreGuest)
+        assertTrue(restored.completedTrips.isEmpty())
+        assertEquals(earned, restored.state.value.guestAchievements)
+        // The confirmed signup cannot claim a future guest trip on retry.
+        val later = first.copy(id = TripId("later"))
+        restored.restoreFinalTrip(later)
+        assertTrue(reopened.forAccount(session, restored).isEmpty())
+        assertEquals(listOf(later), restored.completedTrips)
+    }
+
+    @Test
     fun signupWithNoGuestSavesCanClaimLaterSaves() {
         val transfers = GuestTripTransfers(ChunkedTripSettings(PropertiesSettings(Properties())))
         val guest = TripsStore()
