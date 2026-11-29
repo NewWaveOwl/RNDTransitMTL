@@ -194,35 +194,3 @@ internal fun linesGeoJson(geometry: List<List<GeoPoint>>): String {
     return """{"type":"MultiLineString","coordinates":[$lines]}"""
 }
 
-/**
- * Interpolates a geographic position along route [segments] at normalized [progress] (`0f..1f`).
- *
- * @param segments Consecutive WGS84 [GeoPoint] pairs (`latitude`, `longitude`) forming the route geometry.
- * @param distances Precomputed segment lengths in metres matching [segments] by index.
- * @param progress Normalized fraction along the total route length, clamped to `0f..1f`.
- * @return Interpolated WGS84 [GeoPoint] in decimal degrees, or null when [segments] is empty.
- */
-internal fun positionAlongRoute(
-    segments: List<Pair<GeoPoint, GeoPoint>>,
-    distances: List<Double>,
-    progress: Float,
-): GeoPoint? {
-    if (segments.isEmpty()) return null
-    val fraction = progress.coerceIn(0f, 1f)
-    if (fraction == 0f) return segments.first().first
-    if (fraction == 1f) return segments.last().second
-    var remaining = distances.sum() * fraction
-    for ((index, segment) in segments.withIndex()) {
-        val distance = distances[index]
-        if (distance > 0.0 && remaining <= distance) {
-            val (start, end) = segment
-            val t = remaining / distance
-            return GeoPoint(
-                start.latitude + (end.latitude - start.latitude) * t,
-                start.longitude + (end.longitude - start.longitude) * t,
-            )
-        }
-        remaining -= distance
-    }
-    return segments.last().second
-}
