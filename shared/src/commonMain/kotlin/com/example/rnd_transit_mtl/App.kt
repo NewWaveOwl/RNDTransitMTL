@@ -44,6 +44,7 @@ import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.data.group.GroupRepository
+import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
 import com.example.rnd_transit_mtl.data.group.SupabaseGroupRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.layout.MainLayout
@@ -297,6 +298,7 @@ internal fun App(
                 LocalAccountSession provides accountSession.value,
                 LocalAccountRepository provides accountRepository,
                 LocalTogetherViewModel provides togetherViewModel,
+                LocalGroupRepository provides accountGroups,
             ) {
                 Box(Modifier.fillMaxSize()) {
                 val showAccountScreen =

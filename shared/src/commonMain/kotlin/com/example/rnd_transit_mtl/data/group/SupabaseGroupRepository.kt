@@ -1,6 +1,7 @@
 package com.example.rnd_transit_mtl.data.group
 
 import com.example.rnd_transit_mtl.data.remote.dto.GroupDto
+import com.example.rnd_transit_mtl.data.remote.dto.GroupTripParticipantDto
 import com.example.rnd_transit_mtl.data.remote.dto.GroupTripRefDto
 import com.example.rnd_transit_mtl.data.remote.dto.TripDto
 import com.example.rnd_transit_mtl.data.remote.dto.toDomainOrNull
@@ -9,6 +10,7 @@ import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
+import com.example.rnd_transit_mtl.model.group.GroupParticipant
 import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.ids.UserId
@@ -19,6 +21,7 @@ import io.github.jan.supabase.exceptions.RestException
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -109,6 +112,20 @@ internal class SupabaseGroupRepository(
         Unit
     }
 
+    override suspend fun participants(ids: Set<GroupTripId>): Map<GroupTripId, List<GroupParticipant>> {
+        if (ids.isEmpty()) return emptyMap()
+        return guarded {
+            val body = client.from("group_trip_participants").select(Columns.raw(PARTICIPANT_COLUMNS)) {
+                filter { isIn("group_trip_id", ids.map { it.value }) }
+                order("started_at", Order.ASCENDING)
+            }.data
+            json.parseToJsonElement(body).jsonArray
+                .map { json.decodeFromJsonElement<GroupTripParticipantDto>(it) }
+                .mapNotNull { row -> row.toDomainOrNull(userId)?.let { GroupTripId(row.groupTripId) to it } }
+                .groupBy({ it.first }, { it.second })
+        }
+    }
+
     override fun observeGroup(id: GroupId): Flow<GroupSync> = flow {
         changes.changes(id).collect { change ->
             when (change) {
@@ -194,6 +211,9 @@ internal class SupabaseGroupRepository(
     internal companion object {
         /** groups.closed_reason when the host finished the group trip. */
         private const val TRIP_DONE_REASON = "trip_done"
+
+        private const val PARTICIPANT_COLUMNS =
+            "group_trip_id,user_id,display_name,group_trip:group_trips(created_by)"
 
         private const val GROUP_COLUMNS =
             "id,join_code,host_id,current_group_trip_id,members:group_members(user_id,display_name,joined_at)"

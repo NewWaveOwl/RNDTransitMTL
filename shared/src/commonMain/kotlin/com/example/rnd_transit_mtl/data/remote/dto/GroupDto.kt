@@ -3,6 +3,7 @@ package com.example.rnd_transit_mtl.data.remote.dto
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
 import com.example.rnd_transit_mtl.model.group.GroupMember
+import com.example.rnd_transit_mtl.model.group.GroupParticipant
 import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.ids.UserId
@@ -33,6 +34,35 @@ data class GroupDto(
 /** The part of a group_trips row the app needs besides the shared route. */
 @Serializable
 data class GroupTripRefDto(val id: String)
+
+/** The host of a group trip, embedded in a participants read. */
+@Serializable
+data class GroupTripHostDto(@SerialName("created_by") val createdBy: String)
+
+/** One group_trip_participants row, with its trip's host embedded. */
+@Serializable
+data class GroupTripParticipantDto(
+    @SerialName("group_trip_id") val groupTripId: String,
+    @SerialName("user_id") val userId: String,
+    @SerialName("display_name") val displayName: String,
+    @SerialName("group_trip") val groupTrip: GroupTripHostDto? = null,
+)
+
+/**
+ * Converts a participants row for display.
+ *
+ * @param currentUser The signed-in user, marked so they can be listed first.
+ * @return The participant, or null when the row breaks a model rule.
+ */
+fun GroupTripParticipantDto.toDomainOrNull(currentUser: UserId): GroupParticipant? = runCatchingInvalid {
+    require(displayName.isNotBlank())
+    GroupParticipant(
+        userId = UserId(userId),
+        displayName = displayName,
+        isCurrentUser = userId == currentUser.value,
+        isHost = groupTrip?.createdBy == userId,
+    )
+}
 
 /**
  * Converts a group read into a [Group]; members are ordered by join time.

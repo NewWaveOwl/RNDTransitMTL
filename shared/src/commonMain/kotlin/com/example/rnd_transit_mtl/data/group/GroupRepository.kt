@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl.data.group
 
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
+import com.example.rnd_transit_mtl.model.group.GroupParticipant
 import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.trip.Trip
@@ -110,6 +111,14 @@ internal interface GroupRepository {
      * @param id The group trip the user started.
      */
     suspend fun finishGroupTrip(id: GroupTripId)
+
+    /**
+     * Reads who started each group trip, in one request for all of them, ordered by start
+     * time. An empty set makes no request. A trip the user may not see is absent from the map.
+     *
+     * @param ids Group trips to read.
+     */
+    suspend fun participants(ids: Set<GroupTripId>): Map<GroupTripId, List<GroupParticipant>>
 
     /**
      * Follows a group live. Emits a snapshot once connected and after every change.
