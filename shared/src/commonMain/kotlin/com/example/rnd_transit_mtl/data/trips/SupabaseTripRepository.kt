@@ -19,6 +19,10 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlin.time.Instant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
@@ -83,15 +87,55 @@ internal class SupabaseTripRepository(
         return stored
     }
 
-    override suspend fun listHistory(): List<Trip> =
+    override suspend fun listHistoryPage(after: TripHistoryCursor?): TripHistoryPage = coroutineScope {
+        // Each final status has its own end-time column. Merge their bounded results
+        // at the same cursor to preserve chronological order across both statuses.
+        val completed = async { historyRows("completed", "completed_at", after) }
+        val cancelled = async { historyRows("cancelled", "cancelled_at", after) }
+        val rows = (completed.await() + cancelled.await()).sortedWith(
+            compareByDescending<TripDto> { Instant.parse(it.historyCursor().endedAt) }
+                .thenByDescending { Instant.parse(it.createdAt) }
+                .thenBy { it.id }
+        )
+        val page = rows.take(HISTORY_PAGE_SIZE)
+        TripHistoryPage(
+            trips = page.map { it.requireTrip() },
+            next = if (rows.size > HISTORY_PAGE_SIZE) page.last().historyCursor() else null,
+        )
+    }
+
+    private fun TripDto.historyCursor() =
+        TripHistoryCursor(checkNotNull(completedAt ?: cancelledAt), createdAt, id)
+
+    private suspend fun historyRows(
+        status: String,
+        endColumn: String,
+        after: TripHistoryCursor?,
+    ): List<TripDto> =
         client.from("trips").select(historyColumns) {
+            order(endColumn, Order.DESCENDING)
+            order("created_at", Order.DESCENDING)
+            order("id", Order.ASCENDING)
+            limit(HISTORY_PAGE_SIZE + 1L)
             filter {
                 eq("owner_id", ownerId.value)
-                isIn("status", finalStatuses)
+                eq("status", status)
+                if (after != null) {
+                    or {
+                        lt(endColumn, after.endedAt)
+                        and {
+                            eq(endColumn, after.endedAt)
+                            lt("created_at", after.createdAt)
+                        }
+                        and {
+                            eq(endColumn, after.endedAt)
+                            eq("created_at", after.createdAt)
+                            gt("id", after.id)
+                        }
+                    }
+                }
             }
         }.data.decodeTrips()
-            .map { it.requireTrip() }
-            .sortedByDescending { it.completedAt ?: it.cancelledAt ?: it.createdAt }
 
     override suspend fun getTrip(id: TripId): Trip? =
         client.from("trips").select(historyColumns) {

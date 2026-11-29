@@ -1,6 +1,8 @@
 package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.data.trips.CloudTrips
+import com.example.rnd_transit_mtl.data.trips.TripHistoryCursor
+import com.example.rnd_transit_mtl.data.trips.TripHistoryPage
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.model.review.TripReview
@@ -75,7 +77,7 @@ class TripFlowIntegrationTest {
                 return stored
             }
 
-            override suspend fun listHistory() = rows.values.toList()
+            override suspend fun listHistoryPage(after: TripHistoryCursor?) = TripHistoryPage(rows.values.toList())
             override suspend fun getTrip(id: TripId) = rows[id]
             override suspend fun updateTrip(id: TripId, title: String, description: String) = error("Unexpected update")
             override suspend fun deleteTrip(id: TripId) = error("Unexpected delete")

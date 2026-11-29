@@ -22,7 +22,9 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import java.net.InetSocketAddress
+import java.net.URLDecoder
 import java.util.Properties
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -52,6 +54,108 @@ class SupabaseTripRepositoryTest {
         selectedRoutes = emptyList(), attractionIntensity = 50f,
         createdAt = 1000L, completedAt = 2000L,
     )
+
+    @Test
+    fun historyPageMergesStatusesAndUsesOwnerScopedCursor() = runTest {
+        val completed = List(HISTORY_PAGE_SIZE) { index ->
+            pending.copy(id = TripId("completed-${index.toString().padStart(2, '0')}"))
+        }
+        val cancelled = pending.copy(
+            id = TripId("cancelled"), status = TripStatus.Cancelled,
+            completedAt = null, cancelledAt = 2000L,
+        )
+        val queries = ConcurrentLinkedQueue<Map<String, String>>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/rest/v1/trips") { exchange ->
+            val query = exchange.requestURI.rawQuery.split("&").associate {
+                URLDecoder.decode(it.substringBefore("="), Charsets.UTF_8) to
+                    URLDecoder.decode(it.substringAfter("="), Charsets.UTF_8)
+            }
+            queries.add(query)
+            val rows = when {
+                "or" in query && query["status"] == "eq.completed" -> completed.takeLast(1)
+                "or" in query -> emptyList()
+                query["status"] == "eq.completed" -> completed
+                else -> listOf(cancelled)
+            }
+            val body = Json.encodeToString(rows.map { it.toDto() }).toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = createSupabaseClient("http://127.0.0.1:${server.address.port}", "test-key") {
+            install(Postgrest)
+        }
+        try {
+            val repository = SupabaseTripRepository(owner, client)
+            val first = repository.listHistoryPage()
+            assertEquals(listOf(cancelled) + completed.dropLast(1), first.trips)
+            val cursor = assertNotNull(first.next)
+            assertEquals(completed[HISTORY_PAGE_SIZE - 2].id.value, cursor.id)
+            assertEquals(TripHistoryPage(completed.takeLast(1)), repository.listHistoryPage(cursor))
+
+            assertEquals(4, queries.size)
+            for (query in queries) {
+                assertEquals("eq.${owner.value}", query["owner_id"])
+                assertEquals((HISTORY_PAGE_SIZE + 1).toString(), query["limit"])
+                val end = if (query["status"] == "eq.completed") "completed_at" else "cancelled_at"
+                val order = checkNotNull(query["order"])
+                assertEquals(listOf("$end.desc", "created_at.desc", "id.asc"),
+                    order.split(",").map { it.substringBefore(".nulls") })
+                query["or"]?.replace("\"", "")?.let { filter ->
+                    assertTrue("$end.lt.${cursor.endedAt}" in filter)
+                    assertTrue("created_at.lt.${cursor.createdAt}" in filter)
+                    assertTrue("id.gt.${cursor.id}" in filter)
+                    assertEquals(2, Regex("and\\(").findAll(filter).count())
+                }
+            }
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun historyCacheRestoresContinuationAndRetriesAppendForTheSameAccount() = runTest {
+        val storage = ChunkedTripSettings(PropertiesSettings(Properties()))
+        val cache = TripHistoryCache(owner.value, storage)
+        val cursor = TripHistoryCursor("1970-01-01T00:00:02Z", "1970-01-01T00:00:01Z", pending.id.value)
+        val first = TripHistoryPage(listOf(pending), cursor)
+        val older = pending.copy(id = TripId("older"), completedAt = 1500L)
+        var failAppend = true
+        val requests = mutableListOf<TripHistoryCursor?>()
+        val repository = object : TripRepository {
+            override suspend fun listHistoryPage(after: TripHistoryCursor?): TripHistoryPage {
+                requests.add(after)
+                if (after == null) return first
+                check(!failAppend) { "Offline" }
+                return TripHistoryPage(listOf(older))
+            }
+            override suspend fun saveFinalTrip(trip: Trip): Trip = error("Unused")
+            override suspend fun getTrip(id: TripId): Trip? = error("Unused")
+            override suspend fun updateTrip(id: TripId, title: String, description: String): Boolean = error("Unused")
+            override suspend fun deleteTrip(id: TripId): Unit = error("Unused")
+            override suspend fun saveReview(tripId: TripId, review: TripReview): TripReview = error("Unused")
+            override suspend fun deleteReview(tripId: TripId): Unit = error("Unused")
+        }
+        val cloud = CloudTrips(repository, TripsStore(), cache)
+        assertEquals(first.trips, cloud.history())
+        assertEquals(first.trips, cloud.history())
+        assertEquals(listOf<TripHistoryCursor?>(null), requests)
+
+        val reopened = CloudTrips(repository, TripsStore(), TripHistoryCache(owner.value, storage))
+        val restored = assertNotNull(reopened.historySnapshot)
+        assertEquals(first, restored)
+        assertNull(TripHistoryCache("another-owner", storage).read())
+        assertFailsWith<IllegalStateException> { reopened.loadMoreHistory(restored) }
+        assertEquals(first, reopened.historySnapshot)
+        failAppend = false
+        reopened.loadMoreHistory(restored)
+        reopened.loadMoreHistory(restored)
+        assertEquals(listOf(null, cursor, cursor), requests)
+        assertEquals(TripHistoryPage(listOf(pending, older)), cache.read())
+    }
 
     @Test
     fun retryAcknowledgesExistingTripAfterRemoteEdits() = runTest {

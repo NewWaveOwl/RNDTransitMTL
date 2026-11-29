@@ -2,6 +2,8 @@ package com.example.rnd_transit_mtl.data
 
 import com.example.rnd_transit_mtl.View.history.previews.unreviewedHistoryPreviewTrip
 import com.example.rnd_transit_mtl.data.trips.CloudTrips
+import com.example.rnd_transit_mtl.data.trips.TripHistoryCursor
+import com.example.rnd_transit_mtl.data.trips.TripHistoryPage
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.review.TripReview
@@ -188,10 +190,10 @@ class CloudTripsTest {
             records[trip.id] = trip
             return trip
         }
-        override suspend fun listHistory(): List<Trip> {
+        override suspend fun listHistoryPage(after: TripHistoryCursor?): TripHistoryPage {
             historyReads++
             check(!failHistory) { "Offline" }
-            return records.values.toList()
+            return TripHistoryPage(records.values.toList())
         }
         override suspend fun getTrip(id: TripId) = records[id]
         override suspend fun updateTrip(id: TripId, title: String, description: String): Boolean =

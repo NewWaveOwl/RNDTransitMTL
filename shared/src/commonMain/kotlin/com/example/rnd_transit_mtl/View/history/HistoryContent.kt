@@ -61,7 +61,10 @@ fun HistoryContent(
     actionsEnabled: Boolean = true,
     errorMessage: String? = null,
     isLoading: Boolean = false,
-    loadFailed: Boolean = false
+    loadFailed: Boolean = false,
+    isLoadingMore: Boolean = false,
+    loadMoreFailed: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
 ) {
     Box(
         modifier = modifier
@@ -81,8 +84,11 @@ fun HistoryContent(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "$totalCount saved " +
-                            if (totalCount == 1) "trip" else "trips",
+                        text = if (onLoadMore != null) {
+                            "$totalCount trips loaded"
+                        } else {
+                            "$totalCount saved " + if (totalCount == 1) "trip" else "trips"
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         color = TransitWhite
                     )
@@ -149,6 +155,7 @@ fun HistoryContent(
                     ) {
                         Text(
                             text = when {
+                                onLoadMore != null -> "No matching trips loaded"
                                 totalCount == 0 -> "No trips yet"
                                 filter == TripHistoryFilter.REVIEWED ->
                                     "No reviewed trips"
@@ -163,10 +170,10 @@ fun HistoryContent(
                         )
 
                         Text(
-                            text = if (totalCount == 0) {
-                                "Finish a trip to add it to History."
-                            } else {
-                                "Choose another filter to see your trips."
+                            text = when {
+                                onLoadMore != null -> "Load more trips or choose another filter."
+                                totalCount == 0 -> "Finish a trip to add it to History."
+                                else -> "Choose another filter to see your trips."
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = TransitMain
@@ -214,6 +221,24 @@ fun HistoryContent(
                     onRemove = { onRemove(trip.id) },
                     actionsEnabled = actionsEnabled
                 )
+            }
+
+            if (onLoadMore != null) {
+                item {
+                    Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {
+                        if (isLoadingMore) {
+                            Text("Loading more trips…", color = TransitMain)
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        } else {
+                            if (loadMoreFailed) {
+                                Text("Could not load more trips.", color = TransitMain)
+                            }
+                            TextButton(onClick = onLoadMore, enabled = actionsEnabled && !isLoading) {
+                                Text(if (loadMoreFailed) "Retry loading more trips" else "Load more trips")
+                            }
+                        }
+                    }
+                }
             }
         }
     }
