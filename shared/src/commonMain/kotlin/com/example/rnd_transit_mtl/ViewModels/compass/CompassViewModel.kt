@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlin.time.Clock
 
 private const val HeadingMaxAgeMillis = 2_000L
@@ -72,16 +73,20 @@ internal class CompassViewModel(
         destination: GeoPoint,
         locations: Flow<LocationUpdate?>,
         headings: Flow<CompassHeading?>,
+        simulatedPositions: Flow<GeoPoint?> = flowOf(null),
     ): Flow<CompassState> {
-        return combine(locations, headings, compassFreshnessTicks()) { location, heading, _ ->
-            calculate(destination, location, heading, nowEpochMillis())
+        return combine(locations, headings, simulatedPositions, compassFreshnessTicks()) { location, heading, simulated, _ ->
+            val now = nowEpochMillis()
+            val deviceHeading = heading.freshDegrees(now)
+            if (simulated != null) directionFrom(simulated, destination, deviceHeading)
+            else calculate(destination, location, deviceHeading, now)
         }.distinctUntilChanged()
     }
 
     private fun calculate(
         destination: GeoPoint,
         location: LocationUpdate?,
-        heading: CompassHeading?,
+        deviceHeading: Double?,
         now: Long,
     ): CompassState {
         when (location) {
@@ -96,12 +101,15 @@ internal class CompassViewModel(
         if (locationAge > LOCATION_FIX_MAX_AGE_MILLIS) return CompassState.LocationStale
         if (location.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS) return CompassState.LowAccuracy
 
-        val distance = location.point.distanceMetersTo(destination)
+        return directionFrom(location.point, destination, deviceHeading)
+    }
+
+    private fun directionFrom(position: GeoPoint, destination: GeoPoint, deviceHeading: Double?): CompassState {
+        val distance = position.distanceMetersTo(destination)
         if (distance <= TRIP_ARRIVAL_TOLERANCE_METERS) return CompassState.Arrived(distance)
 
-        val deviceHeading = heading.freshDegrees(now)
         val pointer = normalizeBearing(
-            location.point.initialBearingDegreesTo(destination) - (deviceHeading ?: 0.0),
+            position.initialBearingDegreesTo(destination) - (deviceHeading ?: 0.0),
         ).toFloat()
         return CompassState.Direction(distance, pointer, northUp = deviceHeading == null)
     }

@@ -27,6 +27,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.rnd_transit_mtl.View.about.AboutScreen
 import com.example.rnd_transit_mtl.View.authentication.AuthScreen
+import com.example.rnd_transit_mtl.View.compass.ActiveCompassScreen
 import com.example.rnd_transit_mtl.View.compass.CompassScreen
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripScreen
 import com.example.rnd_transit_mtl.View.history.HistoryScreen
@@ -218,6 +219,8 @@ private fun DestinationDisplay(
 
             entry<CompassScreenKey> {
                 val trips by LocalTripsStore.current.state
+                val active = trips.activeTrip
+                val completedId = trips.pendingReviewTripId
                 if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
                     val previousReview = navigator.findLast { it is TripReviewScreenKey } as? TripReviewScreenKey
                     val returnToReview: (() -> Unit)? = when {
@@ -230,10 +233,15 @@ private fun DestinationDisplay(
                         onReview = returnToReview,
                         onOpenMap = { navigation.returnToPlanner(preserveReviewDraft = true) },
                     )
-                } else if (
-                    trips.activeTrip == null && trips.pendingReviewTripId == null &&
-                    transportTypes != null && transportRoutes != null
-                ) {
+                } else if (active != null) {
+                    ActiveCompassScreen(
+                        active = active,
+                        isDestinationActive = navigator.current == CompassScreenKey,
+                        onOpenMap = {
+                            if (navigator.current == CompassScreenKey) navigation.openCurrentTrip(active.trip)
+                        },
+                    )
+                } else if (completedId == null && transportTypes != null && transportRoutes != null) {
                     TransitOpeningScreen(
                         transportTypes = transportTypes,
                         transportRoutes = transportRoutes,
@@ -244,14 +252,12 @@ private fun DestinationDisplay(
                         },
                     )
                 } else CompassScreen(
-                    activeTrip = trips.activeTrip?.trip,
+                    completedTripAvailable = completedId != null,
                     onOpenMap = {
-                        val active = trips.activeTrip?.trip
-                        if (active != null) navigation.openCurrentTrip(active)
-                        else if (trips.pendingReviewTripId != null) {
-                            trips.pendingReviewTripId?.let { navigation.openCompletedTrip(it) }
+                        if (navigator.current == CompassScreenKey) {
+                            if (completedId == null) navigation.returnToPlanner()
+                            else navigation.openCompletedTrip(completedId)
                         }
-                        else navigation.returnToPlanner()
                     },
                 )
             }

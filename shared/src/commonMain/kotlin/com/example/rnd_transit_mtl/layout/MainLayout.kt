@@ -97,7 +97,7 @@ fun MainLayout(
                             }
 
                             MainViewTab.Compass -> {
-                                if (isCompass) controlsVisible = false else openCompass()
+                                if (!isCompass) openCompass()
                             }
 
                             MainViewTab.Together ->

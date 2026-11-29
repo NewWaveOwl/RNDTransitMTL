@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl.View.compass
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -41,12 +43,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.main.TripSearchPanel
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
@@ -94,17 +100,25 @@ internal fun CompassScreen(
     onCancelSearch: () -> Unit = {},
     searchError: String? = null,
     onSignIn: (() -> Unit)? = null,
+    simulatedPosition: GeoPoint? = null,
+    isSimulationPlaying: Boolean = false,
+    onToggleSimulation: (() -> Unit)? = null,
+    completedTripAvailable: Boolean = false,
 ) {
     val setControlsVisible = LocalSetCompassControlsVisible.current
     val plannerCompass = plannedMinutes != null
+    val toggle by rememberUpdatedState { setControlsVisible?.invoke(!controlsVisible) }
     val toggleControls = if (setControlsVisible != null && !searching) {
-        Modifier.clickable(
-            interactionSource = null,
-            indication = null,
-            onClickLabel = if (controlsVisible) "Hide compass controls" else "Show compass controls",
-            onClick = { setControlsVisible(!controlsVisible) },
-        )
+        Modifier.pointerInput(Unit) {
+            detectTapGestures(onDoubleTap = { toggle() })
+        }.semantics {
+            onClick(label = if (controlsVisible) "Hide compass controls" else "Show compass controls") {
+                toggle()
+                true
+            }
+        }
     } else Modifier
+    val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
     val model = viewModel { CompassViewModel() }
     val state = if (activeTrip == null) {
@@ -125,7 +139,7 @@ internal fun CompassScreen(
                 }
             }
             val states = remember(model, destination, updates, headings) {
-                model.observe(destination, updates, headings)
+                model.observe(destination, updates, headings, snapshotFlow { latestSimulatedPosition })
             }
             val state by states.collectAsStateWithLifecycle(CompassState.WaitingForLocation)
             state
@@ -134,7 +148,7 @@ internal fun CompassScreen(
     val direction = state as? CompassState.Direction
     val distanceMeters = direction?.distanceMeters ?: (state as? CompassState.Arrived)?.distanceMeters
     val status = when (state) {
-        CompassState.NoActiveTrip -> "No active trip"
+        CompassState.NoActiveTrip -> if (completedTripAvailable) "Arrived" else "No active trip"
         CompassState.WaitingForLocation -> "Waiting for location"
         CompassState.PermissionRequired -> "Location permission required"
         CompassState.LocationUnavailable -> "Location unavailable"
@@ -167,6 +181,7 @@ internal fun CompassScreen(
                 Text(
                     when {
                         activeTrip != null -> "Trip · Mystery destination"
+                        completedTripAvailable -> "Trip complete"
                         searching -> "Compass · Generating a trip"
                         plannerCompass -> "Compass · Trip preferences set"
                         else -> "Compass · no active trip"
@@ -201,7 +216,7 @@ internal fun CompassScreen(
             }
             if (!searching) {
                 Text(
-                    if (controlsVisible) "Tap to hide controls" else "Tap to show controls",
+                    if (controlsVisible) "Double-tap to hide controls" else "Double-tap to show controls",
                     color = TransitWhite.copy(alpha = 0.75f),
                     fontSize = 12.sp,
                 )
@@ -219,13 +234,22 @@ internal fun CompassScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (activeTrip != null) "Current trip" else "Plan your next trip",
+                            when {
+                                activeTrip != null -> "Current trip"
+                                completedTripAvailable -> "Trip complete"
+                                else -> "Plan your next trip"
+                            },
                             color = TransitWhite,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            if (activeTrip != null) "Mystery destination" else "Set your trip preferences on the map.",
+                            when {
+                                onToggleSimulation != null -> "Mystery destination · Trip simulation"
+                                activeTrip != null -> "Mystery destination"
+                                completedTripAvailable -> "Open the completed trip to continue."
+                                else -> "Set your trip preferences on the map."
+                            },
                             color = TransitWhite,
                             fontSize = 12.sp,
                         )
@@ -234,15 +258,27 @@ internal fun CompassScreen(
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(CompassActionRowSpacing)) {
                     CompassAction(
-                        label = if (activeTrip != null) "Back to map" else "Open map",
+                        label = when {
+                            activeTrip != null -> "Back to map"
+                            completedTripAvailable -> "View completed trip"
+                            else -> "Open map"
+                        },
                         action = onOpenMap,
                         modifier = Modifier.weight(1f),
                     )
-                    CompassAction(
-                        label = if (activeTrip != null) "Finish trip" else "Trip presets",
-                        action = if (activeTrip != null) onFinishTrip else onOpenPresets,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (onToggleSimulation != null) {
+                        CompassAction(
+                            label = if (isSimulationPlaying) "Pause simulation" else "Simulate trip",
+                            action = onToggleSimulation,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else if (!completedTripAvailable) {
+                        CompassAction(
+                            label = if (activeTrip != null) "Finish trip" else "Trip presets",
+                            action = if (activeTrip != null) onFinishTrip else onOpenPresets,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }

@@ -37,6 +37,8 @@ import com.example.rnd_transit_mtl.navigation.MainScreenKey
 import com.example.rnd_transit_mtl.navigation.Navigator
 import com.example.rnd_transit_mtl.navigation.Router
 import com.example.rnd_transit_mtl.navigation.TripNavigation
+import com.example.rnd_transit_mtl.state.debug.DebugModeState
+import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
@@ -85,6 +87,7 @@ class CompassGenerationFlowTest {
         val backStack = NavBackStack<NavKey>(MainScreenKey)
         val navigator = Navigator(backStack)
         val store = TripsStore(nowEpochMillis = { 2_000L })
+        val debugMode = DebugModeState()
         val navigation = TripNavigation(navigator, store)
         val scene = ImageComposeScene(412, 892) {
             CompositionLocalProvider(
@@ -94,6 +97,7 @@ class CompassGenerationFlowTest {
                 LocalNavigator provides navigator,
                 LocalTripNavigation provides navigation,
                 LocalTripsStore provides store,
+                LocalDebugModeState provides debugMode,
                 LocalBackendTripGenerator provides backend,
                 LocalTransitMap provides { _, _ -> },
             ) {
@@ -134,6 +138,12 @@ class CompassGenerationFlowTest {
                 scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
                 scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
             }
+            suspend fun doubleTapDial() {
+                val dial = Offset(206f, 400f)
+                tap(dial)
+                repeat(6) { render() }
+                tap(dial)
+            }
             fun click(label: String) {
                 val target = assertNotNull(find(label))
                 val action = generateSequence(target) { it.parent }
@@ -150,9 +160,13 @@ class CompassGenerationFlowTest {
             // Let the Map-to-Compass slide settle before using screen coordinates.
             repeat(32) { render() }
             tap(Offset(206f, 400f))
-            await("revealed controls") { find("Tap to hide controls") != null && find("Open map") != null }
-            tap(Offset(206f, 400f))
-            await("hidden controls") { find("Tap to show controls") != null && find("Open map") == null }
+            delay(350)
+            render()
+            assertNull(find("Open map"))
+            doubleTapDial()
+            await("revealed controls") { find("Double-tap to hide controls") != null && find("Open map") != null }
+            doubleTapDial()
+            await("hidden controls") { find("Double-tap to show controls") != null && find("Open map") == null }
 
             click("GO")
             await("Looking around...")
@@ -175,6 +189,21 @@ class CompassGenerationFlowTest {
                     it.text == "Start Trip" || it.text.contains(destination.label)
                 } == true
             })
+
+            doubleTapDial()
+            await("Back to map")
+            assertNull(find("Simulate trip"))
+            debugMode.selectSimulation(true)
+            await("Simulate trip")
+            assertEquals(0L, store.state.value.activeTrip?.elapsedMillis)
+            click("Simulate trip")
+            await("simulation progress") { (store.state.value.activeTrip?.elapsedMillis ?: 0) > 0 }
+            click("Pause simulation")
+            await("Simulate trip")
+            val pausedAt = store.state.value.activeTrip?.elapsedMillis
+            repeat(12) { render() }
+            assertEquals(pausedAt, store.state.value.activeTrip?.elapsedMillis)
+            assertEquals(CompassScreenKey, navigator.current)
         } finally {
             scene.close()
             owner.viewModelStore.clear()
