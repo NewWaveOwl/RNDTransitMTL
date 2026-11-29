@@ -40,3 +40,21 @@ it from History, and check its timing and requested transport choices. Repeat
 with a cancelled trip that the user chooses to keep. Verify another account
 cannot see either trip. A successful generation request only verifies routing,
 not cloud persistence.
+
+
+## Profile achievements
+
+The database records the first completed event for each owner and trip ID, including
+completed trips that predate the migration. Earned badges persist after history
+deletion. Total distance uses the stored route legs. Milestones are the first trip,
+10 completed trips, 1 cumulative km, 100 cumulative km, and a completion between
+22:00 inclusive and 06:00 exclusive in Montréal. A first group trip requires a
+trusted shared-trip service to confirm a completed trip in
+`achievement_private.group_completions`. The current app has no group-completion
+producer.
+
+The signed-in client calls `profile_achievements()` with no arguments. It returns
+the caller’s earned flag and aggregate counts for each badge. The denominator
+includes every registered, non-deleted account, including travellers with zero
+completed trips. A zero denominator produces a null percentage. Run
+`tests/profile_achievements.sql` on an empty disposable database after all migrations.
