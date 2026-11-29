@@ -63,7 +63,8 @@ the device making the request; it is not the second PC's address from a phone.
 4. For a phone/emulator on another PC, choose Cloudflare or **Microsoft Dev Tunnels (Azure)** in **Tunnel settings**
    and wait for **Tunnel: Connected**. Use its **Public HTTPS** address in the app.
    Public mode requires the same Supabase project URL and publishable key as
-   Android. Enable anonymous sign-ins in Supabase Auth for guests. Do not use a service-role key.
+   Android. Apply the permanent-account RLS migration before enabling anonymous sign-ins
+   in Supabase Auth for guests. Use a publishable key.
 
 Use `tunnelMode=quick` for a temporary testing address, or a configured named tunnel
 for a stable hostname. Quick Tunnel addresses change when the tunnel restarts:
@@ -254,8 +255,9 @@ Identity follows the persisted anonymous Supabase session across app launches an
 refreshes. Signing out, clearing app storage, reinstalling or using another installation
 can create another identity; the policy is per anonymous account, not per physical person
 or IP address. Anonymous sign-in abuse protection remains a Supabase deployment setting.
-Invalid/expired bearer tokens never fall back to a new guest on the backend. Local mode
-without Supabase shares one `guest:local` allowance across callers.
+Invalid/expired bearer tokens never fall back to a new guest on the backend. Loopback
+local mode without Supabase accepts requests without a bearer token and has no daily
+quota file or daily cap. The shared local cooldown and active-request guard still apply.
 
 Successful guest counts are atomically stored in `data/guest-generation-quota.json`
 relative to the backend working directory (the launcher uses its persistent home).

@@ -14,6 +14,18 @@ import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 class GenerationTest {
+    @Test fun localModeAllowsMoreThanFiveSuccessesWithoutAuthorization() = runBlocking {
+        var time = 0L
+        val api = Api(generator { response() }, userLimit = UserGenerationLimit { time })
+        val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
+        repeat(6) {
+            val (status, proposal) = api.handle("application/json", null) { body }
+            assertEquals(200, status)
+            assertEquals("success", proposal.field("status").text())
+            time += 3000
+        }
+    }
+
     @Test fun guestAllowanceRejectsSixthSuccessButDoesNotAffectAnotherIdentity() = runBlocking {
         var time = 0L
         var calls = 0

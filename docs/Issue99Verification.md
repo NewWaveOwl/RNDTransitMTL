@@ -46,8 +46,9 @@ fixture renders with a stubbed live map, not real-device screenshots.
 
 ## Deployment checks still needed
 
-Enable anonymous sign-ins in deployed Supabase Auth and update server and client
-together. Follow the [identity and quota-file policy](../backend/README.md#guest-generation-and-per-user-tracks-99).
+Apply the permanent-account RLS migration before enabling anonymous sign-ins in deployed
+Supabase Auth. Update server and client together. Follow the
+[identity and quota-file policy](../backend/README.md#guest-generation-and-per-user-tracks-99).
 Preserve the private quota file during updates; run one backend process per file.
 Guest identity follows SDK session storage, not a physical person or IP address.
 

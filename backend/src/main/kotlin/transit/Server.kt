@@ -210,9 +210,9 @@ fun main() {
             zones to response.field("data").field("routes").items()
         }
         val generator=Generator(routes,zones,{ body -> upstream.json(endpoint,body) })
-        val api=Api(generator, authorize = { token ->
-            if(!authenticated) "guest:local" else if(token?.startsWith("Bearer ")!=true) null else {
-                val response=withTimeout(5000) { upstream.request(URI(supabase).resolve("/auth/v1/user").toString(),headers=mapOf("Authorization" to token,"apikey" to key!!)) }
+        val api=if (!authenticated) Api(generator) else Api(generator, authorize = { token ->
+            if(token?.startsWith("Bearer ")!=true) null else {
+                val response=withTimeout(5000) { upstream.request(URI(supabase).resolve("/auth/v1/user").toString(),headers=mapOf("Authorization" to token,"apikey" to key)) }
                 if(response.status.value in listOf(401,403)) null else {
                     if(!response.status.isSuccess()) throw ProviderError("Authentication service unavailable.",httpStatus=response.status.value)
                     // This ID comes from the authenticated /user response, never unverified JWT claims.

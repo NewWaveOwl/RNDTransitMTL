@@ -37,8 +37,12 @@ The endpoint is embedded at build time; an installed APK does not pick up later
 property edits. Leave personal/temporary endpoint edits uncommitted. Use the current
 launcher address rather than another developer's old `trycloudflare.com` URL.
 
-Without this setting, Android debug builds default to `http://10.0.2.2:18088` on
-the emulator's host PC. That default does not connect to a server on a second PC.
+Without a configured endpoint, Android debug builds use the emulator's host PC at
+`http://10.0.2.2:18088` and send generation requests without a Supabase session.
+For a custom debug endpoint served by a local backend without Supabase, set
+`generationRequiresAuth=false` in `local.properties` or pass
+`-PgenerationRequiresAuth=false`. Configured endpoints require a Supabase token
+by default. Release builds always require a token.
 
 Select the `androidApp` run configuration and an emulator or connected device, then click **Run**. This builds and installs the debug version from source.
 
@@ -60,8 +64,8 @@ to start OTP, the bridge and Ktor. Then, with an emulator running:
 .\backend\scripts\Install-GeneratedTripAndroid.ps1 -Emulator
 ```
 
-Use `-Phone` for an authorized USB phone. The helper embeds a local endpoint and
-uses `adb reverse`; it is separate from connecting to a server on another PC.
+Use `-Phone` for an authorized USB phone. The helper configures token-free
+generation against the local endpoint through `adb reverse`.
 
 ## Build and launch a release
 

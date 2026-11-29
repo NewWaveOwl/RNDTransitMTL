@@ -7,6 +7,7 @@ select set_config('rnd.journey_return', gen_random_uuid()::text, true);
 insert into auth.users(id) values (current_setting('rnd.journey_owner')::uuid);
 
 set local role authenticated;
+select set_config('request.jwt.claims', '{"is_anonymous":false}', true);
 select set_config('request.jwt.claim.sub', current_setting('rnd.journey_owner'), true);
 insert into public.trips(id, owner_id, status, title, description, origin, destination,
     legs, planned_minutes, transports, routes, attraction_intensity, completed_at)

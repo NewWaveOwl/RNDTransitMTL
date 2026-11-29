@@ -49,10 +49,11 @@ Developers can build and install the Android app from source (including APK buil
 using the [Android development guide](docs/AndroidDevelopment.md).
 
 The current app requires Android 7.0 / API 24 or newer and internet access for
-sign-in, maps, and trip generation. Remote trip generation requires a running
-configured server. Guests use a persisted Supabase anonymous session and can generate
+sign-in, maps, and remote trip generation. Remote trip generation requires a running
+configured server. On that server, guests use a persisted Supabase anonymous session and can generate
 five successful proposals per Montréal calendar day; signed-in accounts have no daily
-allowance cap. The server's Supabase project must have anonymous sign-ins enabled.
+allowance cap. Apply the permanent-account RLS migration before enabling anonymous
+sign-ins in the server's Supabase project.
 
 ## Current prototype limits
 

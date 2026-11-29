@@ -82,12 +82,14 @@ private data class TransportData(
  */
 @Composable
 fun App(
-    generationEndpoint: String? = null
+    generationEndpoint: String? = null,
+    generationRequiresAuth: Boolean = true,
 ) {
     App(
         authRepository = remember { SupabaseAuthRepository() },
         generationEndpoint = generationEndpoint,
         tripRepository = { SupabaseTripRepository(it) },
+        generationRequiresAuth = generationRequiresAuth,
     )
 }
 
@@ -96,8 +98,9 @@ internal fun App(
     authRepository: AuthRepository,
     generationEndpoint: String? = null,
     tripRepository: ((UserId) -> TripRepository)? = null,
+    generationRequiresAuth: Boolean = true,
 ) {
-    val backendGenerator = rememberBackendTripGenerator(generationEndpoint)
+    val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
 
     var transportData by remember {
