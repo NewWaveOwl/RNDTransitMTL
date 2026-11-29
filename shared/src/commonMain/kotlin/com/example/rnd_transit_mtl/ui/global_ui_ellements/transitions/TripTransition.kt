@@ -26,6 +26,3 @@ internal fun Modifier.tripPanelEntrance(enabled: Boolean, fromBottom: Boolean = 
 // Shared animation settings — edit here rather than copying this duration into individual screens.
 /** Keeps planner exits, map navigation and the trip footer entrance in sync; larger values mean slower motion. */
 internal const val GO_TRIP_TRANSITION_MILLIS = 1_000
-
-/** Keeps the full-screen Compass slide and the shared bars on the same clock. */
-internal const val COMPASS_NAVIGATION_MILLIS = 480

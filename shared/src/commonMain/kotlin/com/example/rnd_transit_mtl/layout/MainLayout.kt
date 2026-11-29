@@ -1,8 +1,5 @@
 package com.example.rnd_transit_mtl.layout
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -15,14 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.example.rnd_transit_mtl.View.compass.LocalCompassControlsVisible
 import com.example.rnd_transit_mtl.View.compass.LocalSetCompassControlsVisible
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
-import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.COMPASS_NAVIGATION_MILLIS
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 
 internal val LocalNavigationBarPadding = staticCompositionLocalOf<PaddingValues?> { null }
@@ -60,17 +56,20 @@ fun MainLayout(
     var controlsVisible by remember(currentKey) { mutableStateOf(false) }
     val openCompass = onOpenCompass ?: { navigator.open(CompassScreenKey) }
     val showBottomBar = !isCompass || controlsVisible
-    val motion = tween<Float>(COMPASS_NAVIGATION_MILLIS, easing = FastOutSlowInEasing)
-    val topBarOffset = animateFloatAsState(if (isCompass) -1f else 0f, motion, label = "Compass header slide")
-    val bottomBarOffset = animateFloatAsState(if (showBottomBar) 0f else 1f, motion, label = "Compass bottom bar slide")
     var previousHeaderKey by remember { mutableStateOf<ScreenKey?>(MainScreenKey) }
-    SideEffect { if (!isCompass) previousHeaderKey = currentKey as? ScreenKey }
 
     val displayedTab = selectedTab ?: when (currentKey) {
         CompassScreenKey -> MainViewTab.Compass
         MainScreenKey -> MainViewTab.Map
         is CurrentTripScreenKey -> MainViewTab.Map
         else -> null
+    }
+    var previousTab by remember { mutableStateOf(displayedTab) }
+    SideEffect {
+        if (!isCompass) {
+            previousHeaderKey = currentKey as? ScreenKey
+            previousTab = displayedTab
+        }
     }
 
     val enabledTabs = buildSet {
@@ -86,20 +85,16 @@ fun MainLayout(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (showTopBar && (contentHandlesBarPadding || !isCompass)) {
-                Box(
-                    Modifier.graphicsLayer { translationY = size.height * topBarOffset.value }
-                        .then(if (isCompass) Modifier.clearAndSetSemantics {} else Modifier)
-                ) {
+                Box(if (isCompass) Modifier.clearAndSetSemantics {} else Modifier) {
                     SharedTopBar(if (isCompass) previousHeaderKey else currentKey as? ScreenKey)
                 }
             }
         },
         bottomBar = {
             if (contentHandlesBarPadding || showBottomBar) SharedBottomBar(
-                selectedTab = displayedTab,
+                selectedTab = if (showBottomBar) displayedTab else previousTab,
                 enabledTabs = enabledTabs,
-                modifier = Modifier.graphicsLayer { translationY = size.height * bottomBarOffset.value }
-                    .then(if (showBottomBar) Modifier else Modifier.clearAndSetSemantics {}),
+                modifier = if (showBottomBar) Modifier else Modifier.clearAndSetSemantics {},
                 onSelect = { tab ->
                     if (showBottomBar && navigator.current == currentKey) {
                         when (tab) {
@@ -140,7 +135,11 @@ fun MainLayout(
             )
         }
     ) { innerPadding ->
-        val contentInsets = if (contentHandlesBarPadding) Modifier else {
+        val contentInsets = if (contentHandlesBarPadding) {
+            // Normal routes leave room for the bars. Fullscreen Compass paints over both
+            // of them on the same frame as its horizontal slide.
+            Modifier.zIndex(1f)
+        } else {
             Modifier.padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
                 .windowInsetsPadding(
@@ -162,7 +161,7 @@ fun MainLayout(
     }
 }
 
-/** Normal routes keep their measured viewport even while the bars slide off the window. */
+/** Normal routes keep their measured viewport while Compass covers the bars. */
 internal fun Modifier.navigationBarPadding(padding: PaddingValues): Modifier =
     padding(padding).consumeWindowInsets(padding)
 

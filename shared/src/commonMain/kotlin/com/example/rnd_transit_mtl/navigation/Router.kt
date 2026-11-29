@@ -65,11 +65,11 @@ import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalSharedTransitMapHost
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.GO_TRIP_TRANSITION_MILLIS
-import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.COMPASS_NAVIGATION_MILLIS
 
 // Animation settings — milliseconds for lateral slides between the planner map and secondary tabs.
 // Planner/trip handoff timing is defined in ui/global_ui_ellements/transitions/TripTransition.kt.
 private const val PLANNER_TAB_SLIDE_DURATION_MILLIS = 480
+private const val COMPASS_NAVIGATION_MILLIS = 480
 private const val PLANNER_MAP_CONTENT_KEY = "planner-map"
 private const val TRIP_MAP_CONTENT_KEY_PREFIX = "current-trip-map:"
 private val COMPASS_CONTENT_KEY = CompassScreenKey.toString()

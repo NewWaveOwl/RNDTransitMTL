@@ -172,23 +172,25 @@ class CompassGenerationFlowTest {
             model.setMinutes(37)
             val mapHeight = mapHeights.single()
             click("Compass")
-            var sawBrieflyExposedBottom = false
+            var sawCompassCoverStationaryBar = false
             repeat(32) { frame ->
                 render()
                 if (frame in 7..23 && frame % 4 == 3) {
                     val image = imageAtCurrentFrame()
-                    // Compass reaches the old bar area while the white bar is still
-                    // visible lower on the screen and the outgoing map stays in place.
-                    sawBrieflyExposedBottom = sawBrieflyExposedBottom || (
-                        image.getRGB(410, 838) == TransitComplementary.toArgb() &&
-                            image.getRGB(410, 891) == TransitWhite.toArgb()
+                    // The bar stays at the same height on the left while Compass
+                    // covers it on the right.
+                    sawCompassCoverStationaryBar = sawCompassCoverStationaryBar || (
+                        image.getRGB(1, 838) == TransitWhite.toArgb() &&
+                            image.getRGB(1, 891) == TransitWhite.toArgb() &&
+                            image.getRGB(410, 838) == TransitComplementary.toArgb() &&
+                            image.getRGB(410, 891) == TransitComplementary.toArgb()
                         )
                 }
             }
             await("37 min · Walk · From your trip preferences")
-            assertTrue(sawBrieflyExposedBottom, "The Compass should slide into the space exposed by the moving bar.")
+            assertTrue(sawCompassCoverStationaryBar, "The Compass should slide over the stationary bottom bar.")
             assertEquals(TransitComplementary.toArgb(), imageAtCurrentFrame().getRGB(410, 891))
-            assertEquals(setOf(mapHeight), mapHeights, "Moving the bars must preserve the map viewport.")
+            assertEquals(setOf(mapHeight), mapHeights, "Covering the bars must preserve the map viewport.")
             tap(Offset(206f, 400f))
             delay(350)
             render()
