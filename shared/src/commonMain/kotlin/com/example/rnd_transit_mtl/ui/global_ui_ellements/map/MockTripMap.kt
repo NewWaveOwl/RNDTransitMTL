@@ -110,12 +110,14 @@ fun MockTripMap(
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
     userUncertaintyRing: List<TripPoint> = emptyList(),
+    imageBounds: Rect = fullMapImage,
 ) {
     val mapPainter = painterResource(Res.drawable.map_sample)
     val startPainter = painterResource(Res.drawable.start_point_marker)
     val endPainter = painterResource(Res.drawable.end_point_marker)
     val pointerPainter = painterResource(Res.drawable.map_user_pointer_marker)
-    val sourceSize = validMapSourceSize(mapPainter.intrinsicSize)
+    val imageSize = validMapSourceSize(mapPainter.intrinsicSize)
+    val sourceSize = Size(imageSize.width / imageBounds.width, imageSize.height / imageBounds.height)
     val boundedProgress = boundedTripProgress(progress)
     val latestManualCameraMove by rememberUpdatedState(onManualCameraMove)
     val followedProgress = boundedProgress.takeIf { followPosition && showPosition }
@@ -216,7 +218,7 @@ fun MockTripMap(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
-            .background(TransitMain)
+            .background(if (imageBounds == fullMapImage) TransitMain else TransitWhite)
             .onSizeChanged { viewport = Size(it.width.toFloat(), it.height.toFloat()) }
             .semantics {
                 contentDescription = mockMapContentDescription(showPosition, userUncertaintyRing, legs, interactive)
@@ -259,8 +261,8 @@ fun MockTripMap(
                 right = (size.width + imageWidth) / 2f + cameraPan.x,
                 bottom = (size.height + imageHeight) / 2f + cameraPan.y,
             )
-            translate(mapRect.left, mapRect.top) {
-                with(mapPainter) { draw(size = mapRect.size) }
+            translate(mapRect.left + imageBounds.left * mapRect.width, mapRect.top + imageBounds.top * mapRect.height) {
+                with(mapPainter) { draw(size = Size(mapRect.width * imageBounds.width, mapRect.height * imageBounds.height)) }
             }
             if (showPosition && userUncertaintyRing.isNotEmpty()) {
                 drawUncertaintyRing(userUncertaintyRing, mapRect)

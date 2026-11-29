@@ -45,6 +45,7 @@ internal fun SettingsScreen(
     var newPassword by remember { mutableStateOf("") }
 
     SettingsContent(
+        onAvailableMinutesChange = viewModel::onAvailableMinutesChange,
         shakeToOpenCompass = shakeToOpenCompass,
         onShakeToOpenCompassChange = onShakeToOpenCompassChange,
         state = state,

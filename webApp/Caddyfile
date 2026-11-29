@@ -1,0 +1,16 @@
+{$WEB_ADDRESS:localhost} {
+	@generation {
+		method POST
+		path /v1/trips/generate
+	}
+	handle @generation {
+		reverse_proxy {$TRIP_API_UPSTREAM:127.0.0.1:18088} {
+			header_up Host {upstream_hostport}
+			header_up -Cookie
+		}
+	}
+	handle {
+		root * "{$WEB_ROOT:webApp/build/dist/js/productionExecutable}"
+		file_server
+	}
+}

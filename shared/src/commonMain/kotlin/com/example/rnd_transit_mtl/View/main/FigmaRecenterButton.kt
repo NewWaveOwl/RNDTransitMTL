@@ -26,10 +26,11 @@ internal fun FigmaRecenterButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    description: String = "Recenter map on starting point",
 ) {
     Image(
         painter = painterResource(Res.drawable.rnd_recenter),
-        contentDescription = "Recenter map on starting point",
+        contentDescription = description,
         modifier = modifier
             .size(OriginRecenterSize)
             .clickable(

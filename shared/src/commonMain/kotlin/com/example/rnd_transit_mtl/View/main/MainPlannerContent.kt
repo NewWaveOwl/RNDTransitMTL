@@ -171,6 +171,39 @@ internal fun MainPlannerContent(
     onRecenter: (() -> Unit)? = null,
     liveRecenterRequest: Int = 0,
 ) {
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebPlannerContent(minutes,onMinutesChange,transportTypes,selectedTransportIds,onToggleTransport,inputsEnabled,
+            actionEnabled,origin,onTapOrigin,onEditOrigin,validationMessage,controlsVisible,onControlsHidden,onMapViewportReady,
+            onPrimaryAction,modifier,pendingReviewSummary,
+            liveOrigin = liveOrigin, originIsManual = originIsManual, onTapLiveOrigin = onTapLiveOrigin,
+              originStatus = originStatus,
+            roundTrip = roundTrip, onRoundTripChange = onRoundTripChange,
+            selectedZones = selectedZonesByTransport, onToggleZone = onToggleZone,
+            preferences = {
+                var expandedMode by remember { mutableStateOf<TransportId?>(null) }
+                LazyColumn(Modifier.fillMaxWidth()) {
+                    PlannerPreferenceBands(
+                        scale = 0.85f,
+                        transportTypes = transportTypes,
+                        selectedTransportIds = selectedTransportIds,
+                        selectedZonesByTransport = selectedZonesByTransport,
+                        onToggleTransport = onToggleTransport,
+                        onToggleZone = onToggleZone,
+                        walkingPreference = walkingPreference,
+                        selectedAttractionIds = selectedAttractionIds,
+                        onWalkingPreferenceChange = onWalkingPreferenceChange,
+                        onToggleAttraction = onToggleAttraction,
+                        enabled = inputsEnabled,
+                        onOpenDetailedSettings = onOpenDetailedSettings,
+                        expandedTransportId = expandedMode,
+                        onExpandedTransportChange = { mode -> expandedMode = mode.takeUnless { it == expandedMode } },
+                        bikeSpeedKmh = bikeSpeedKmh,
+                        onBikeSpeedChange = onBikeSpeedChange,
+                    )
+                }
+            })
+        return
+    }
     val liveLocation = LocalPlannerLocation.current
     // Expansion is presentation state, separate from transport and zone selections.
     var expandedTransportId by rememberSaveable(stateSaver = NullableTransportIdSaver) { mutableStateOf<TransportId?>(null) }

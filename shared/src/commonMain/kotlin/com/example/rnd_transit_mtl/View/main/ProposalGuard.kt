@@ -10,6 +10,7 @@ enum class Trip33Failure {
     InvalidInput,
     NoRoute,
     ProviderUnavailable,
+    SignInRequired,
     PermissionDenied,
     LocationUnavailable
 }

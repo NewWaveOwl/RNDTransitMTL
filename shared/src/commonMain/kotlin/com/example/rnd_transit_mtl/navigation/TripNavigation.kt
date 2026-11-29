@@ -87,11 +87,11 @@ class TripNavigation(
         }
     }
 
-    fun openCurrentTrip(trip: Trip): Boolean {
+    fun openCurrentTrip(trip: Trip, preserveReviewDraft: Boolean = false): Boolean {
         dismissTripInformation()
         val active = tripsStore.activeTrip ?: return false
         if (active.id != trip.id) return false
-        if (!discardCurrentReview()) return false
+        if (!preserveReviewDraft && !discardCurrentReview()) return false
 
         pruneCompletedSimulationEntries()
 
@@ -111,10 +111,10 @@ class TripNavigation(
     }
 
     /** Restores the completed 100% presentation without running a simulation. */
-    fun openCompletedTrip(tripId: TripId): Boolean {
+    fun openCompletedTrip(tripId: TripId, preserveReviewDraft: Boolean = false): Boolean {
         dismissTripInformation()
         val completed = tripsStore.findCompleted(tripId) ?: return false
-        if (!discardCurrentReview()) return false
+        if (!preserveReviewDraft && !discardCurrentReview()) return false
 
         val current = navigator.current
         if (current is CurrentTripScreenKey && current.trip.id == tripId) {
@@ -251,7 +251,7 @@ class TripNavigation(
      * Closes an unsaved review before switching shared sections.
      * The closed review destination cannot remain underneath the new section.
      */
-    fun openSection(destination: ScreenKey): Boolean {
+    fun openSection(destination: ScreenKey, preserveReviewDraft: Boolean = false): Boolean {
         when (destination) {
             MainScreenKey,
             HistoryScreenKey,
@@ -261,7 +261,7 @@ class TripNavigation(
             else -> return false
         }
 
-        if (!discardCurrentReview()) return false
+        if (!preserveReviewDraft && !discardCurrentReview()) return false
 
         dismissTripInformation()
         pruneCompletedSimulationEntries()
@@ -269,8 +269,8 @@ class TripNavigation(
         return navigator.current == destination
     }
 
-    fun returnToPlanner(): Boolean =
-        openSection(MainScreenKey)
+    fun returnToPlanner(preserveReviewDraft: Boolean = false): Boolean =
+        openSection(MainScreenKey, preserveReviewDraft)
 
     /**
      * Used by shared header Back and NavDisplay's platform Back fallback.

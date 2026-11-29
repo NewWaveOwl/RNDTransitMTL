@@ -144,10 +144,24 @@ data class TripReviewScreenKey(
 /**
  * Explicit polymorphic serializer configuration for every concrete [ScreenKey] in the back stack.
  */
+@Serializable
+@SerialName("com.example.rnd_transit_mtl.SharedScreenKey")
+data object SharedScreenKey : ScreenKey() {
+    override val screenTitle = "Shared"
+}
+
+@Serializable
+@SerialName("com.example.rnd_transit_mtl.EmptyTripScreenKey")
+internal data object EmptyTripScreenKey : ScreenKey() {
+    override val screenTitle = "Current trip"
+}
+
 val backStackConfig = SavedStateConfiguration {
     serializersModule = SerializersModule {
         polymorphic(NavKey::class) {
             subclass(MainScreenKey::class, MainScreenKey.serializer())
+            subclass(SharedScreenKey::class, SharedScreenKey.serializer())
+            subclass(EmptyTripScreenKey::class, EmptyTripScreenKey.serializer())
             subclass(CompassScreenKey::class, CompassScreenKey.serializer())
             subclass(ProfileScreenKey::class, ProfileScreenKey.serializer())
             subclass(AuthScreenKey::class, AuthScreenKey.serializer())

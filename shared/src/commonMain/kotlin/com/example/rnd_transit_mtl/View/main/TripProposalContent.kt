@@ -105,6 +105,10 @@ internal fun TripProposalContent(
             value = Clock.System.now().toEpochMilliseconds()
         }
     }
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebTripProposalContent(trip,scheduled,nowMillis,onRename,onStart,onGenerateAnother,onEditSettings,generationError,modifier)
+        return
+    }
     val liveMap = LocalTransitMap.current != null
     val density = LocalDensity.current
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -264,21 +268,7 @@ private fun ProposalSummarySheet(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
-            Text(
-                text = trip.selectedTransports.joinToString(" + ") { it.label },
-                color = TransitWhite,
-                fontSize = 15.sp,
-            )
-
-            for (leg in trip.legs.filter { it.transportId.value in listOf("bus", "metro", "train", "rem") }) {
-                val routeLabel = trip.selectedRoutes.firstOrNull { it.id == leg.routeId }?.label
-                Text(
-                    text = transitDepartureSummary(leg, routeLabel, nowMillis),
-                    color = TransitWhite,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            TripRouteLegs(trip, TransitWhite, nowMillis)
 
             ProposalButton("Start Trip", true, onStart)
 
@@ -301,7 +291,7 @@ private fun ProposalSummarySheet(
 }
 
 /** Computes the displayed proposal duration in minutes using routed or scheduled timing when present. */
-private fun resolveProposalDurationMinutes(trip: Trip, scheduled: Boolean): Int {
+internal fun resolveProposalDurationMinutes(trip: Trip, scheduled: Boolean): Int {
     val timedLegs = trip.legs.filter { it.transitTiming != null }
     val elapsedSeconds = trip.routedDurationSeconds ?: if (timedLegs.size > 1) {
         val first = timedLegs.first().transitTiming
