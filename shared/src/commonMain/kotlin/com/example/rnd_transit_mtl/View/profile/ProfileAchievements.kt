@@ -32,10 +32,12 @@ import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
 import com.example.rnd_transit_mtl.data.trips.FIRST_WILD_MODE_BADGE
 import com.example.rnd_transit_mtl.data.trips.LocalProfileAchievementCache
 import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.PROFILE_ACHIEVEMENT_REFRESH_MILLIS
 import com.example.rnd_transit_mtl.data.trips.ProfileAchievement
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.theme.*
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
@@ -63,9 +65,12 @@ internal fun ProfileAchievements(web: Boolean) {
     var failed by remember(cache) { mutableStateOf(false) }
     var attempt by remember(cache) { mutableIntStateOf(0) }
     LaunchedEffect(cache, cache?.revision, attempt) {
-        if (cache != null) {
+        if (cache == null) return@LaunchedEffect
+        while (true) {
             failed = false
             failed = !tryCloudAction { cache.refreshIfNeeded(requiredBadges) }
+            val nextRefresh = if (failed) PROFILE_ACHIEVEMENT_REFRESH_MILLIS else cache.millisUntilRefresh(requiredBadges)
+            delay(nextRefresh.coerceAtLeast(1L))
         }
     }
     val earned = if (session == AccountSession.Guest) remember(progress) { progress?.earnedBadges().orEmpty() }

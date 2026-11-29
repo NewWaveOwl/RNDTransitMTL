@@ -33,13 +33,14 @@ internal class LoopSearch(
                 try { candidate(); completedCandidate = true }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (failure: ProviderError) { providerFailure = failure }
+                if (originLink?.confirmedUnavailable == true) break
                 // Cooperate even when geometry rejects a candidate without making an HTTP call.
                 delay(10)
             }
         }
         currentCoroutineContext().ensureActive()
         diagnostic("request=$requestId search=loop-end seed=$seed attempts=$attempts status=${if (best != null) "success" else "no_trip"}")
-        if (best == null && providerFailure != null) throw providerFailure!!
+        if (best == null && providerFailure != null && originLink?.confirmedUnavailable != true) throw providerFailure!!
         return JsonObject((best ?: obj("status" to if (completedCandidate) "no_trip" else "timeout",
             "message" to "No loop found within the search time. Retry or adjust your choices.")) +
             mapOf("generationSeed" to JsonPrimitive(seed), "attempts" to JsonPrimitive(attempts)))

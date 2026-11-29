@@ -138,12 +138,14 @@ private fun transitWaitsFit(legs: List<JsonElement>, departure: Instant): Boolea
     var waiting = Duration.ZERO
     for (index in 0..lastBoarding) {
         val leg = legs[index]
+        val boarding = leg.field("mode").text() in scheduledTransitModes
         val start = legTime(leg, "start") ?: return false
         val end = legTime(leg, "end") ?: return false
         if (end < start || end < readyAt) return false
+        if (boarding && start < readyAt) return false
         if (start > readyAt) waiting += Duration.between(readyAt, start)
         if (waiting > maxBoardingWait) return false
-        if (leg.field("mode").text() in scheduledTransitModes) waiting = Duration.ZERO
+        if (boarding) waiting = Duration.ZERO
         readyAt = end
     }
     return true
@@ -297,6 +299,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     continue
                 }
                 originLink?.observeErrors(plan)
+                if (originLink?.confirmedUnavailable == true) break
                 if (!queuedNearby && plan.field("routingErrors").items().any(::unreachableDestination)) {
                     val nearby = candidates(input, nearby = true) { searchContext.ensureActive() }.filter {
                         fitsDestinationZones(input, it) { searchContext.ensureActive() }
@@ -329,7 +332,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                 }
             }
             if (best != null) return@withTimeoutOrNull best
-            if (failures > 0) throw ProviderError("Routing service unavailable.")
+            if (failures > 0 && originLink?.confirmedUnavailable != true) throw ProviderError("Routing service unavailable.")
             obj("status" to "no_trip", "message" to "No reachable trip fits these choices. Try again or increase the time.", "attempts" to attempts)
         }
         currentCoroutineContext().ensureActive()

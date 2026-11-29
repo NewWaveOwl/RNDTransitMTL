@@ -181,10 +181,14 @@ class GenerationTest {
         assertEquals(fallback.toJson(), result.field("destination").field("point"))
     }
 
-    @Test fun disconnectedWalkingOriginOffersOutdoorPointsButAnUnreachableDestinationDoesNot() = runBlocking {
+    private fun outdoorAreasAroundStart(): WildAreas {
         val ring = listOf(listOf(-73.62,45.48),listOf(-73.58,45.48),listOf(-73.58,45.52),
             listOf(-73.62,45.52),listOf(-73.62,45.48))
-        val areas = WildAreas(obj("features" to listOf(obj("geometry" to obj("type" to "Polygon", "coordinates" to listOf(ring))))))
+        return WildAreas(obj("features" to listOf(obj("geometry" to obj("type" to "Polygon", "coordinates" to listOf(ring))))))
+    }
+
+    @Test fun disconnectedWalkingOriginOffersOutdoorPointsButAnUnreachableDestinationDoesNot() = runBlocking {
+        val areas = outdoorAreasAroundStart()
         val request = parseRequest(input()).copy(minutes = 15, pace = "Walk")
         val disconnected = Point(45.501, -73.6)
         val routeWithSnap = Generator(emptyList(), zones(), {
@@ -206,6 +210,24 @@ class GenerationTest {
                 "routingErrors" to listOf(obj("code" to "LOCATION_NOT_FOUND", "inputField" to "TO")))))
         }, { now }, { listOf(end) }, maxAttempts = 1, wildAreas = areas)
         assertNull(destinationOnly.generate(request)["wildDestinations"])
+    }
+
+    @Test fun confirmedDisconnectedOriginStopsOneWayAndLoopSearchesBeforeTheDeadline() = runTest {
+        val areas = outdoorAreasAroundStart()
+        val disconnected = obj("data" to obj("planConnection" to obj("edges" to emptyList<Any>(),
+            "routingErrors" to listOf(obj("code" to "LOCATION_NOT_FOUND", "inputField" to "FROM")))))
+        for (roundTrip in listOf(false, true)) {
+            var calls = 0
+            val generator = Generator(emptyList(), zones(), {
+                if (++calls == 1) disconnected else awaitCancellation()
+            }, { now }, { if (roundTrip) listOf(end) else listOf(end, Point(45.52, -73.60)) },
+                timeoutMillis = 1_000, preparationDispatcher = StandardTestDispatcher(testScheduler), wildAreas = areas)
+            val result = generator.generate(parseRequest(input()).copy(roundTrip = roundTrip))
+            assertEquals(1, calls)
+            assertEquals("no_trip", result["status"].text())
+            assertEquals("unlinked_walking_origin", result["reason"].text())
+            assertTrue(result["wildDestinations"].items().isNotEmpty())
+        }
     }
 
     @Test fun directionLineRejectsAHoleEvenWhenBothEndpointsAreOnLand() {
@@ -256,6 +278,21 @@ class GenerationTest {
                     timedLeg("RAIL", trainStation, end, 4500 + extra, 5100 + extra))
             }
             assertEquals(if (extra == 0L) "success" else "no_trip", generator.generate(request)["status"].text())
+        }
+    }
+
+    @Test fun fixedDestinationRejectsBoardingBeforeThePreviousLegActuallyArrives() = runBlocking {
+        val transferStop = Point(45.505, -73.6)
+        val request = parseRequest(input(modes = listOf("bus"))).copy(
+            modes = listOf("bus", "train"), zones = mapOf("bus" to listOf("A"), "train" to listOf("A")),
+            destination = obj("label" to "Fixed stop", "point" to end.toJson()),
+        )
+        for ((boarding, expected) in listOf(600L to "no_trip", 720L to "success")) {
+            val generator = generator {
+                planResponse(timedLeg("BUS", start, transferStop, 0, 480, delay = 240),
+                    timedLeg("RAIL", transferStop, end, boarding, 1_500))
+            }
+            assertEquals(expected, generator.generate(request)["status"].text())
         }
     }
     @Test fun namesBindToSpeedsAndGraphqlUsesMetresPerSecond() {

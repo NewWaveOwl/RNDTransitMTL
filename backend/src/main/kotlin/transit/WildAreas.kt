@@ -3,6 +3,7 @@ package transit
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.util.zip.GZIPInputStream
@@ -49,7 +50,9 @@ internal class WildAreas(collection: JsonElement) {
 internal class OriginLink {
     private var linked = false
     private var unlinked = false
+    private var rejectedByProvider = false
     val unavailable get() = unlinked && !linked
+    val confirmedUnavailable get() = rejectedByProvider && !linked
 
     fun observe(connected: Boolean) {
         if (connected) linked = true else unlinked = true
@@ -59,7 +62,10 @@ internal class OriginLink {
         if (plan.field("routingErrors").items().any {
             it.field("inputField").text() == "FROM" && it.field("code").text() in
                 setOf("LOCATION_NOT_FOUND", "OUTSIDE_BOUNDS")
-        }) observe(false)
+        }) {
+            observe(false)
+            if ((plan["edges"] as? JsonArray)?.isEmpty() == true) rejectedByProvider = true
+        }
     }
 
     fun observeGeometry(itinerary: JsonElement, origin: Point, check: () -> Unit) {
@@ -85,10 +91,17 @@ internal class OriginLink {
 }
 
 internal suspend fun wildFallback(input: Request, result: JsonObject, link: OriginLink?, areas: WildAreas?): JsonObject {
-    if (result.field("status").text() != "no_trip" || link?.unavailable != true) return result
+    val disconnected = when (result.field("status").text()) {
+        "no_trip" -> link?.unavailable == true
+        "timeout" -> link?.confirmedUnavailable == true
+        else -> false
+    }
+    if (!disconnected) return result
     val context = currentCoroutineContext()
     val destinations = areas?.destinations(input) { context.ensureActive() }.orEmpty()
     return JsonObject(result + obj(
+        "status" to "no_trip",
+        "message" to "No walking route from this start.",
         "reason" to "unlinked_walking_origin",
         "wildDestinations" to destinations.map(Point::toJson),
     ))

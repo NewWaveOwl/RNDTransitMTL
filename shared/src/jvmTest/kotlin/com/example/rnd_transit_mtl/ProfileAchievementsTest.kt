@@ -29,6 +29,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlin.test.*
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -166,6 +169,47 @@ class ProfileAchievementsTest {
         restarted.refreshIfNeeded(badgeIds)
         assertEquals(2, calls)
         assertEquals(earned, restarted.rows?.get(initial.badge))
+    }
+
+    @Test
+    fun cacheRefreshesLegacyRowsAndThenPicksUpAwardsFromAnotherDevice() = runBlocking<Unit> {
+        val settings = PropertiesSettings(Properties())
+        val identity = "account:first"
+        val legacy = listOf("first_trip", "first_km", "hundred_km", "group", "ten_trips", "night")
+            .associateWith { ProfileAchievement(it, false, 0, 10, 0.0) }
+        settings.putString("transit_achievement_cache_$identity", JsonObject(mapOf(
+            "rows" to Json.encodeToJsonElement(legacy),
+        )).toString())
+        var now = 1_000L
+        var calls = 0
+        var serverRows = legacy.values.toList()
+        val repository = object : AchievementRepository {
+            override suspend fun list() = serverRows.also { calls++ }
+            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+        }
+        val cache = ProfileAchievementCache(identity, repository, settings) { now }
+        assertEquals(legacy, cache.rows)
+        cache.refreshIfNeeded(legacy.keys)
+        assertEquals(1, calls)
+
+        val wild = ProfileAchievement(FIRST_WILD_MODE_BADGE, false, 0, 10, 0.0)
+        serverRows = serverRows + wild
+        now += PROFILE_ACHIEVEMENT_REFRESH_MILLIS - 1
+        val reopened = ProfileAchievementCache(identity, repository, settings) { now }
+        reopened.refreshIfNeeded(legacy.keys)
+        assertEquals(1, calls)
+        assertEquals(legacy, reopened.rows)
+        assertEquals(1L, reopened.millisUntilRefresh(legacy.keys))
+        now++
+        reopened.refreshIfNeeded(legacy.keys)
+        assertEquals(wild, reopened.rows?.get(wild.badge))
+
+        val earnedElsewhere = wild.copy(earned = true, earnedUsers = 1, percentage = 10.0)
+        serverRows = legacy.values.toList() + earnedElsewhere
+        now += PROFILE_ACHIEVEMENT_REFRESH_MILLIS
+        reopened.refreshIfNeeded(legacy.keys)
+        assertEquals(3, calls)
+        assertEquals(earnedElsewhere, reopened.rows?.get(wild.badge))
     }
 
     @Test
