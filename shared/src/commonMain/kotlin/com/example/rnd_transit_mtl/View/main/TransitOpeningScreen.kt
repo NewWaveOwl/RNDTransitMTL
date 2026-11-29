@@ -38,6 +38,7 @@ import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.awaitFreshFix
 import com.example.rnd_transit_mtl.data.location.LOCATION_FIX_MAX_AGE_MILLIS
 import com.example.rnd_transit_mtl.data.location.PlannerLocation
+import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
@@ -318,7 +319,11 @@ internal fun TransitOpeningScreen(
                     tripsStore.pendingReviewTripId == null && proposalGuard.complete(token, null)
                 ) {
                     plannerSession.wildExploration = WildExploration(
-                        offer.origin, destination, startedAtMillis = Clock.System.now().toEpochMilliseconds(),
+                        origin = offer.origin,
+                        destination = destination,
+                        startedAtMillis = Clock.System.now().toEpochMilliseconds(),
+                        plannedMinutes = offer.minutes,
+                        walkingPreference = offer.walkingPreference,
                     )
                     failureName = null
                     failureMessage = ""
@@ -560,10 +565,33 @@ internal fun TransitOpeningScreen(
         .filter { it.id in selectedTransportIds }
         .map { it.label }
 
-    if (wildExploration != null && activeState == null && pendingReviewId == null) {
-        if (isDestinationActive && !simulationEnabled) ObserveWildModeArrival(wildExploration)
+    val restoredWildTrip = wildExploration?.tripId?.let(tripsStore::findCompleted)
+    LaunchedEffect(restoredWildTrip?.id, isDestinationActive) {
+        if (restoredWildTrip != null && latestDestinationActive) {
+            plannerSession.wildExploration = null
+            if (tripsStore.pendingReviewTripId == restoredWildTrip.id) navigation.openCompletedTrip(restoredWildTrip.id)
+        }
+    }
+
+    if (wildExploration != null && restoredWildTrip == null && activeState == null && pendingReviewId == null) {
+        val wildAchievement = LocalWildModeAchievement.current
+        fun finishExploration(simulated: Boolean) {
+            if (!latestDestinationActive || plannerSession.wildExploration != wildExploration) return
+            val trip = wildExploration.asTrip(boundedMinutes, planner.walkingPreference, Clock.System.now().toEpochMilliseconds())
+            if (tripsStore.recordCompletedExploration(trip) == TripActionResult.Applied) {
+                plannerSession.wildExploration = null
+                if (!simulated) wildAchievement?.unlock()
+                navigation.openCompletedTrip(trip.id)
+            }
+        }
+
+        if (isDestinationActive && !simulationEnabled) ObserveWildModeArrival(wildExploration) { finishExploration(false) }
         val end = { if (latestDestinationActive) plannerSession.wildExploration = null }
         val simulation = plannerSession.wildSimulation.takeIf { simulationEnabled }
+        val simulationFinished = simulation?.finished == true
+        LaunchedEffect(wildExploration, simulationFinished, isDestinationActive) {
+            if (simulationFinished && isDestinationActive) finishExploration(true)
+        }
         val simulatedPosition = simulation?.position(wildExploration)
         val simulationActionLabel = simulation?.label ?: "Simulate trip"
         val onToggleSimulation = simulation?.let { playback ->

@@ -36,9 +36,14 @@ internal class MainPlannerSession(
     var wildExploration: WildExploration?
         get() = savedExploration.value?.let { Json.decodeFromString<WildExploration>(it) }
         set(value) {
-            savedExploration.value = value?.let { Json.encodeToString(it) }
+            savedExploration.value = value?.let { Json.encodeToString(it.withTripId()) }
             wildSimulation = WildModeSimulation()
         }
+
+    init {
+        // Explorations saved by the older app did not have a trip ID yet.
+        wildExploration?.takeIf { it.tripId == null }?.let { wildExploration = it }
+    }
 }
 
 @Composable

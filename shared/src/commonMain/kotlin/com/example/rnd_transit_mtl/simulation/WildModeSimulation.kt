@@ -16,19 +16,15 @@ internal class WildModeSimulation {
     private val progress = Animatable(0f)
     var isPlaying by mutableStateOf(false)
         private set
+    val finished: Boolean get() = progress.value == 1f
     val label: String
-        get() = when {
-            isPlaying -> "Pause simulation"
-            progress.value == 1f -> "Replay simulation"
-            else -> "Simulate trip"
-        }
+        get() = if (isPlaying) "Pause simulation" else "Simulate trip"
 
     fun toggle() { isPlaying = !isPlaying }
 
     fun pause() { isPlaying = false }
 
     suspend fun play() {
-        if (progress.value == 1f) progress.snapTo(0f)
         val remainingMillis = ((1f - progress.value) * TRIP_SIMULATION_DURATION_MILLIS).roundToInt()
         progress.animateTo(1f, tween(remainingMillis, easing = LinearEasing))
         pause()

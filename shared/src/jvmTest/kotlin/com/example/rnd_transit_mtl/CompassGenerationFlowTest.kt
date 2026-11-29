@@ -42,12 +42,15 @@ import com.example.rnd_transit_mtl.model.ids.TransportId
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.model.trip.Place
 import com.example.rnd_transit_mtl.navigation.CompassScreenKey
+import com.example.rnd_transit_mtl.navigation.CurrentTripScreenKey
+import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
 import com.example.rnd_transit_mtl.navigation.Navigator
 import com.example.rnd_transit_mtl.navigation.Router
 import com.example.rnd_transit_mtl.navigation.TripNavigation
+import com.example.rnd_transit_mtl.navigation.TripReviewScreenKey
 import com.example.rnd_transit_mtl.state.debug.DebugModeState
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
@@ -259,7 +262,7 @@ class CompassGenerationFlowTest {
         listOf(node) + node.children.flatMap(::descendants)
 
     @Test
-    fun wildModeStaysOnTheSelectedScreenAndSharesDebugPlayback() = runBlocking(Dispatchers.Main) {
+    fun wildModeSharesDebugPlaybackAndUsesTheNormalCompletionAndReviewFlow() = runBlocking(Dispatchers.Main) {
         val origin = Place("Forest clearing", GeoPoint(45.5, -73.6))
         val destination = GeoPoint(45.503, -73.599)
         var request: BackendGenerationRequest? = null
@@ -317,6 +320,7 @@ class CompassGenerationFlowTest {
             fun nodes() = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
             fun find(label: String) = nodes().firstOrNull { node ->
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true ||
                     node.config.getOrNull(SemanticsActions.OnClick)?.label == label
             }
             suspend fun render(millis: Long = 16L) {
@@ -330,10 +334,10 @@ class CompassGenerationFlowTest {
                 }
             }
             suspend fun click(label: String) {
-                await(label)
-                val target = assertNotNull(find(label))
-                val action = generateSequence(target) { it.parent }
-                    .firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }
+                fun clickable() = generateSequence(find(label)) { it.parent }
+                    .firstOrNull { it.config.contains(SemanticsActions.OnClick) }
+                await(label) { clickable()?.config?.contains(SemanticsProperties.Disabled) == false }
+                val action = assertNotNull(clickable()?.config?.getOrNull(SemanticsActions.OnClick)?.action)
                 assertTrue(action())
             }
 
@@ -398,28 +402,63 @@ class CompassGenerationFlowTest {
             await("Pause simulation")
             await("playback resumed from the paused position") { lastMap?.userPosition != pausedAt }
             render(10_000)
-            await("Replay simulation")
-            assertEquals(destination, lastMap?.userPosition)
-            assertEquals(MainScreenKey, navigator.current)
+            await("Adventure complete!")
+            val simulatedTrip = store.completedTrips.single()
+            assertEquals(CurrentTripScreenKey(simulatedTrip), navigator.current)
+            assertEquals(destination, simulatedTrip.destination.point)
+            assertEquals(listOf(origin.point, destination), simulatedTrip.legs.single().geometry)
+            assertFalse(simulatedTrip.legs.single().isRouted)
+            assertEquals(37, simulatedTrip.plannedMinutes)
+            assertEquals("Dash", simulatedTrip.walkingPreference)
             assertNull(store.activeTrip)
-            assertTrue(store.state.value.completedTrips.isEmpty())
             assertFalse(achievement.earned)
+            repeat(32) { render() }
+            click("Trip Review")
+            await("Rate your trip")
+            assertEquals(simulatedTrip.id, (navigator.current as TripReviewScreenKey).tripId)
+            click("Skip review")
+            await("saved history") { navigator.current == HistoryScreenKey }
+            assertEquals(simulatedTrip.id, store.completedTrips.single().id)
 
-            click("Replay simulation")
-            await("playback restarted") { lastMap?.userPosition?.latitude?.let { it < destination.latitude } == true }
             debugMode.selectSimulation(false)
-            await("live map restored") { lastMap?.userPosition == null && find("Pause simulation") == null }
+            assertTrue(navigation.returnToPlanner())
+            click("Generate trip")
+            await("No walking route from this start")
+            click("WILD MODE")
+            await("End exploration")
+            click("Compass")
+            await("Mystery destination")
+            assertEquals(CompassScreenKey, navigator.current)
+
             location.fix = LocationUpdate.Fix(destination, 10.0, Clock.System.now().toEpochMilliseconds() - 60_000)
             repeat(4) { render() }
             assertFalse(achievement.earned)
+            assertEquals(1, store.completedTrips.size)
             location.fix = LocationUpdate.Fix(destination, 100.0, Clock.System.now().toEpochMilliseconds())
             repeat(4) { render() }
             assertFalse(achievement.earned)
+            assertEquals(1, store.completedTrips.size)
             location.fix = LocationUpdate.Fix(destination, 10.0, Clock.System.now().toEpochMilliseconds())
-            await("first Wild Mode achievement earned") { achievement.earned }
-            click("End exploration")
-            await("Generate trip")
-            assertNull(store.activeTrip)
+            await("Adventure complete!")
+            val walkedTrip = store.completedTrips.single { it.id != simulatedTrip.id }
+            assertEquals(CurrentTripScreenKey(walkedTrip), navigator.current)
+            assertTrue(achievement.earned)
+
+            repeat(32) { render() }
+            click("Trip Review")
+            await("Rate your trip")
+            assertEquals(walkedTrip.id, (navigator.current as TripReviewScreenKey).tripId)
+            click("Rate Overall experience 5 out of 5")
+            for (question in 2..4) {
+                click("Continue")
+                await("Question $question of 4")
+                repeat(16) { render() }
+            }
+            click("Save review")
+            await("review saved to history") { navigator.current == HistoryScreenKey }
+            assertEquals(5, store.findCompleted(walkedTrip.id)?.review?.overall)
+            assertEquals(2, store.completedTrips.size)
+            assertEquals(5, TripsStore.fromSavedStateJson(store.toSavedStateJson())?.findCompleted(walkedTrip.id)?.review?.overall)
         } finally {
             scene.close()
             owner.viewModelStore.clear()

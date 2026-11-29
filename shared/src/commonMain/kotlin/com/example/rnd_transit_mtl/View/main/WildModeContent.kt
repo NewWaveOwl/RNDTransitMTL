@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -43,7 +44,6 @@ import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.TRIP_ARRIVAL_TOLERANCE_METERS
 import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
-import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
@@ -59,13 +59,12 @@ import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.wild_pine
 
 @Composable
-internal fun ObserveWildModeArrival(exploration: WildExploration) {
-    val award = LocalWildModeAchievement.current ?: return
+internal fun ObserveWildModeArrival(exploration: WildExploration, onArrival: () -> Unit) {
     val location = LocalPlannerLocation.current ?: return
-    if (award.earned) return
+    val latestArrival by rememberUpdatedState(onArrival)
     val debugMode = LocalDebugModeState.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(exploration, award, location, debugMode, lifecycle) {
+    LaunchedEffect(exploration, location, debugMode, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             snapshotFlow {
                 location.fix.takeIf { debugMode?.simulationEnabled != true && location.currentUpdate is LocationUpdate.Fix }
@@ -76,7 +75,7 @@ internal fun ObserveWildModeArrival(exploration: WildExploration) {
                     fix.accuracyMeters <= TRIP_LOCATION_MAX_ACCURACY_METERS &&
                     fix.point.distanceMetersTo(exploration.destination) <= TRIP_ARRIVAL_TOLERANCE_METERS
             }
-            award.unlock()
+            latestArrival()
         }
     }
 }
