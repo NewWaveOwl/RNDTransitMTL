@@ -78,7 +78,12 @@ internal fun SettingsContent(
     onNewPasswordChange: (String) -> Unit,
     onOpenTripPreferences: () -> Unit,
     onSave: () -> Unit,
+    onAvailableMinutesChange: (Int) -> Unit = {},
 ) {
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebSettingsContent(state,newPassword,onModeSelected,onUsernameChange,onNewPasswordChange,onOpenTripPreferences,onSave,onAvailableMinutesChange)
+        return
+    }
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
         PageTitle(title = SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
         Column(
@@ -278,7 +283,7 @@ private fun TransportModeChip(
  * @param isPassword Masks the text and shows the password keyboard.
  */
 @Composable
-private fun SettingsTextField(
+internal fun SettingsTextField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,

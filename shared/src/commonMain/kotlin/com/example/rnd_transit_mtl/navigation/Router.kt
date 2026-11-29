@@ -197,9 +197,29 @@ private fun DestinationDisplay(
                 )
             }
 
+            entry<SharedScreenKey> { com.example.rnd_transit_mtl.layout.WebSharedContent() }
+
+            entry<EmptyTripScreenKey> {
+                com.example.rnd_transit_mtl.layout.WebEmptyTripContent {
+                    navigation.returnToPlanner(preserveReviewDraft = true)
+                }
+            }
+
             entry<CompassScreenKey> {
                 val trips by LocalTripsStore.current.state
-                CompassScreen(
+                if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+                    val previousReview = navigator.findLast { it is TripReviewScreenKey } as? TripReviewScreenKey
+                    val returnToReview: (() -> Unit)? = when {
+                        trips.pendingReviewTripId != null -> { { navigation.recoverPendingReview() } }
+                        previousReview != null -> { { navigator.open(previousReview) } }
+                        else -> null
+                    }
+                    com.example.rnd_transit_mtl.View.compass.WebCompassScreen(
+                        trip = trips.activeTrip?.trip,
+                        onReview = returnToReview,
+                        onOpenMap = { navigation.returnToPlanner(preserveReviewDraft = true) },
+                    )
+                } else CompassScreen(
                     activeTrip = trips.activeTrip?.trip,
                     onOpenMap = {
                         val active = trips.activeTrip?.trip

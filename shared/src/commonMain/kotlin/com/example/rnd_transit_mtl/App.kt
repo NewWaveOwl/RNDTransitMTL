@@ -1,5 +1,11 @@
 package com.example.rnd_transit_mtl
 
+import com.example.rnd_transit_mtl.View.landing.WebLandingPage
+import com.example.rnd_transit_mtl.View.landing.WebEntryHeader
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -248,7 +254,7 @@ internal fun App(
                 while (true) {
                     val transferred = tryCloudAction {
                         val pending = guestTransfers.forAccount(signedIn, guestStore)
-                        if (pending.isNotEmpty()) transferStatus = "Transferring your guest trips and reviewsâ€¦"
+                        if (pending.isNotEmpty()) transferStatus = "Transferring your guest trips and reviews…"
                         for (transfer in pending) {
                             cloudTrips.importGuestTrips(transfer)
                             guestTransfers.acknowledge(transfer)
@@ -322,38 +328,15 @@ internal fun App(
                     showAccountScreen ||
                     navigationOwner != identity
                 ) {
-                    val mapHost = LocalSharedTransitMapHost.current
-
-                    Box(Modifier.fillMaxSize()) {
-                        mapHost?.invoke(
-                            Modifier.matchParentSize(),
-                            false
-                        )
-
-                        when {
-                            accountSession.value == AccountSession.Restoring -> {
-                                androidx.compose.material3.CircularProgressIndicator()
-                            }
-
-                            showAccountScreen -> {
-                                val authViewModel = viewModel {
-                                    AuthViewModel(signupAuth)
-                                }
-
-                                MainLayout(showTopBar = false) {
-                                    AuthScreen(
-                                        authViewModel,
-                                        onContinueAsGuest = {
-                                            continueAsGuest = true
-                                            appNicknameSession.signIn("Guest")
-                                        }
-                                    )
-                                }
-                            }
-
-                            else -> Unit
-                        }
-                    }
+                    AppSessionGate(
+                        isRestoring = accountSession.value == AccountSession.Restoring,
+                        showAccountScreen = showAccountScreen,
+                        authRepository = signupAuth,
+                        onContinueAsGuest = {
+                            continueAsGuest = true
+                            appNicknameSession.signIn("Guest")
+                        },
+                    )
                 } else {
                     MainLayout {
                         Box(Modifier.fillMaxSize()) {
@@ -414,6 +397,43 @@ internal fun App(
                 }
                 DebugModeDialog(debugMode)
             }
+        }
+    }
+}
+
+/** Hosts the parked shared map alongside the session-restoring indicator or authentication screen. */
+@Composable
+private fun AppSessionGate(
+    isRestoring: Boolean,
+    showAccountScreen: Boolean,
+    authRepository: AuthRepository,
+    onContinueAsGuest: () -> Unit,
+) {
+    val mapHost = LocalSharedTransitMapHost.current
+    Box(Modifier.fillMaxSize()) {
+        mapHost?.invoke(Modifier.matchParentSize(), false)
+        when {
+            isRestoring -> CircularProgressIndicator()
+            showAccountScreen -> {
+                val authViewModel = viewModel { AuthViewModel(authRepository) }
+                if (LocalBrowserLayout.current) {
+                    var showLogin by rememberSaveable { mutableStateOf(false) }
+                    if (showLogin) {
+                        val authState by authViewModel.state.collectAsStateWithLifecycle()
+                        Column(Modifier.fillMaxSize()) {
+                            WebEntryHeader("Back", onAction = { showLogin = false }, enabled = !authState.submitting)
+                            Box(Modifier.fillMaxWidth().weight(1f)) {
+                                AuthScreen(authViewModel, onContinueAsGuest = onContinueAsGuest)
+                            }
+                        }
+                    } else {
+                        WebLandingPage(onSignIn = { showLogin = true }, onContinueAsGuest = onContinueAsGuest)
+                    }
+                } else MainLayout(showTopBar = false) {
+                    AuthScreen(authViewModel, onContinueAsGuest = onContinueAsGuest)
+                }
+            }
+            else -> Unit
         }
     }
 }

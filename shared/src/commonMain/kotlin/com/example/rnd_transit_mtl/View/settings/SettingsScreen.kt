@@ -39,6 +39,7 @@ internal fun SettingsScreen(viewModel: SettingsViewModel?) {
     var newPassword by remember { mutableStateOf("") }
 
     SettingsContent(
+        onAvailableMinutesChange = viewModel::onAvailableMinutesChange,
         state = state,
         newPassword = newPassword,
         onModeSelected = viewModel::onModeSelected,

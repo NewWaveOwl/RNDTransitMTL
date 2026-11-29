@@ -33,6 +33,13 @@ internal fun PageTitle(
     onBack: () -> Unit = {},
     onTitleClick: (() -> Unit)? = null
 ) {
+    if (LocalBrowserLayout.current) {
+        Text(title.replaceFirstChar { it.uppercase() }.let { if (it == "History") "Trip History" else if (it == "User") "Profile" else it },
+            color = com.example.rnd_transit_mtl.ui.theme.TransitComplementary, fontSize = 39.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth().background(TransitWhite).padding(24.dp))
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()

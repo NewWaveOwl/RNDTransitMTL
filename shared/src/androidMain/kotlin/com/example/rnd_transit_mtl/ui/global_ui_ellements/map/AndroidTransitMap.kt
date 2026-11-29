@@ -19,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.UiComposable
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -28,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.data.assets.SampleMapBounds
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.geo.MontrealBrowsingBounds
+import com.example.rnd_transit_mtl.model.geo.MontrealCenter
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
@@ -36,7 +37,6 @@ import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.tripLegColor
-import kotlin.math.cos
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -589,53 +589,3 @@ private fun buildMapInteractions(data: TransitMapData, offline: Boolean): MapInt
     } else {
         MapInteractions.None
     }
-
-/** Computes the bounding box enclosing all coordinates across [legs], or null if empty. */
-private fun computeRouteBounds(legs: List<com.example.rnd_transit_mtl.model.trip.RouteLeg>): BoundingBox? {
-    val points = legs.flatMap { it.geometry }
-    if (points.isEmpty()) return null
-    return BoundingBox(
-        west = points.minOf { it.longitude },
-        south = points.minOf { it.latitude },
-        east = points.maxOf { it.longitude },
-        north = points.maxOf { it.latitude },
-    )
-}
-
-/** Computes the travelled portion of route polylines up to [progress]. */
-private fun computeTravelledSegments(
-    path: List<Pair<GeoPoint, GeoPoint>>,
-    distances: List<Double>,
-    routeMarker: GeoPoint?,
-    progress: Float?,
-): List<List<GeoPoint>> {
-    val bounded = progress?.coerceIn(0f, 1f) ?: 0f
-    var remaining = distances.sum() * bounded
-    return path.zip(distances).mapNotNull { (segment, distance) ->
-        if (remaining <= 0 || distance <= 0) return@mapNotNull null
-        remaining -= distance
-        listOf(segment.first, if (remaining >= 0) segment.second else routeMarker ?: segment.second)
-    }
-}
-
-/** Computes screen-space pointer rotation for simulated playback along the route geometry. */
-private fun simulatedPointerRotation(
-    path: List<Pair<GeoPoint, GeoPoint>>,
-    distances: List<Double>,
-    marker: GeoPoint,
-    progress: Float,
-    cameraBearing: Double,
-): Float {
-    val ahead = positionAlongRoute(path, distances, (progress + 0.001f).coerceAtMost(1f))
-    val to = ahead ?: marker
-    val from = if (to == marker) {
-        positionAlongRoute(path, distances, (progress - 0.001f).coerceAtLeast(0f)) ?: marker
-    } else {
-        marker
-    }
-    val direction = Offset(
-        ((to.longitude - from.longitude) * cos(Math.toRadians(marker.latitude))).toFloat(),
-        (from.latitude - to.latitude).toFloat(),
-    )
-    return tripPointerRotation(Offset.Zero, direction) - cameraBearing.toFloat()
-}

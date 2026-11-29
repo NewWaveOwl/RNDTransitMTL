@@ -4,13 +4,41 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
+import com.example.rnd_transit_mtl.data.assets.SampleMapProjection
 import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripPoint
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripContent
 
 /** Actual bundled map_sample PNG dimensions, used if a painter has no intrinsic size. */
 internal val bundledMapSize = Size(1510f, 746f)
+internal val fullMapImage = Rect(0f, 0f, 1f, 1f)
+
+/** Fits geographic routes that extend beyond the coverage of the Montréal image. */
+internal class TripMapProjection(trip: Trip) {
+    private val extent = trip.legs.asSequence().flatMap { it.geometry.asSequence() }
+        .plus(trip.explorationWaypoints.asSequence().map { it.point })
+        .map(SampleMapProjection::toMapPosition)
+        .fold(fullMapImage) { bounds, point ->
+            Rect(minOf(bounds.left, point.x.toFloat()), minOf(bounds.top, point.y.toFloat()),
+                maxOf(bounds.right, point.x.toFloat()), maxOf(bounds.bottom, point.y.toFloat()))
+        }
+
+    val imageBounds: Rect = Rect(
+        -extent.left / extent.width, -extent.top / extent.height,
+        (1f - extent.left) / extent.width, (1f - extent.top) / extent.height,
+    )
+
+    fun point(point: GeoPoint, label: String): TripPoint {
+        val position = SampleMapProjection.toMapPosition(point)
+        return TripPoint(label,
+            ((position.x.toFloat() - extent.left) / extent.width).coerceIn(0f, 1f),
+            ((position.y.toFloat() - extent.top) / extent.height).coerceIn(0f, 1f),
+        )
+    }
+}
 
 internal fun validMapSourceSize(intrinsicSize: Size): Size =
     if (intrinsicSize.width.isFinite() && intrinsicSize.height.isFinite() &&
@@ -61,8 +89,10 @@ data class TripMapLeg(val points: List<TripPoint>, val isRouted: Boolean) {
 }
 
 /** The stored legs of a trip on map_sample.png, for MockTripMap. */
-fun Trip.toSampleMapLegs(): List<TripMapLeg> = legs.map { leg ->
-    TripMapLeg(leg.geometry.map { it.toSampleMapPoint("Route") }, leg.isRouted)
+fun Trip.toSampleMapLegs(): List<TripMapLeg> = mapLegs { it.toSampleMapPoint("Route") }
+
+internal fun Trip.mapLegs(toPoint: (GeoPoint) -> TripPoint): List<TripMapLeg> = legs.map { leg ->
+    TripMapLeg(leg.geometry.map(toPoint), leg.isRouted)
 }
 
 /**

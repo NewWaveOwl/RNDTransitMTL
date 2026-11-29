@@ -11,9 +11,11 @@ import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripStatus
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.bundledMapSize
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TripMapProjection
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.mapImageRect
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.plannerTripBounds
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.toMapPosition
@@ -28,6 +30,25 @@ import kotlinx.coroutines.test.runTest
 
 /** Pure geometry/state checks; no Compose clock or changing preview data. */
 class TripMapGeometryTest {
+    @Test
+    fun geographicRoutePastTheBasemapKeepsDistinctPointsBeyondTheImage() = runTest {
+        val sample = generatedTrip(TripGenerationBounds())
+        val outside = GeoPoint(45.62, -73.62)
+        val end = GeoPoint(45.69, -73.63)
+        val leg = sample.legs.first().copy(
+            geometry = listOf(sample.origin.point, outside, end),
+            distanceMeters = sample.origin.point.distanceMetersTo(outside) + outside.distanceMetersTo(end),
+            isRouted = true,
+        )
+        val trip = sample.copy(destination = sample.destination.copy(point = end), legs = listOf(leg))
+        val projection = TripMapProjection(trip)
+
+        val middle = projection.point(outside, "Route")
+        val destination = projection.point(end, "Destination")
+        assertTrue(destination.y < middle.y)
+        assertTrue(middle.y < projection.imageBounds.top)
+    }
+
     @Test
     fun portraitCropKeepsPngProportionsAndMatchesCenteredPlannerImage() {
         val viewport = Size(390f, 700f)

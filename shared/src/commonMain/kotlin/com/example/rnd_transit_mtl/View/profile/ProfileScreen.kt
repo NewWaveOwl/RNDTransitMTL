@@ -33,6 +33,10 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
 
 
 
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebProfileContent(viewModel, state)
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         PageTitle(title = ProfileScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
         Column(
