@@ -6,5 +6,7 @@
 	<string>RNDTransit</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSMotionUsageDescription</key>
+	<string>RNDTransit uses motion to open Compass when you shake your phone during an active trip.</string>
 </dict>
 </plist>

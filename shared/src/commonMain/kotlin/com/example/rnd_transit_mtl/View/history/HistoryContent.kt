@@ -66,6 +66,10 @@ fun HistoryContent(
     loadMoreFailed: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
 ) {
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebHistoryContent(trips,filter,totalCount,onFilterChange,onOpenDetails,onReview,onRemove,actionsEnabled,errorMessage,isLoading)
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxSize()

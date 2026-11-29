@@ -1,0 +1,24 @@
+// Platform bridge used by both Kotlin/JS and Kotlin/Wasm.
+const locationOptions = { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 };
+
+function readTransitLocation(onFix) {
+    return ({ coords, timestamp }) => {
+        onFix(coords.latitude, coords.longitude, coords.accuracy, timestamp, coords.speed ?? -1);
+    };
+}
+
+function rndWatchLocation(onFix, onError) {
+    if (!navigator.geolocation) {
+        onError(2);
+        return -1;
+    }
+    return navigator.geolocation.watchPosition(readTransitLocation(onFix), error => onError(error.code), locationOptions);
+}
+
+function rndRefreshLocation(onFix, onError) {
+    navigator.geolocation.getCurrentPosition(readTransitLocation(onFix), error => onError(error.code), locationOptions);
+}
+
+function rndClearLocation(watch) {
+    navigator.geolocation.clearWatch(watch);
+}

@@ -3,17 +3,21 @@ package com.example.rnd_transit_mtl.View.main
 import com.example.rnd_transit_mtl.model.ids.TripId
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.navigation.Router
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 
 /**
  * Displays the planner once both transport resources are available.
@@ -48,7 +52,8 @@ fun MainScreen(
             loadingError -> {
                 Text(
                     text = "Unable to load transport data.",
-                    color = TransitWhite
+                    color = if (LocalBrowserLayout.current) MaterialTheme.colorScheme.error else TransitWhite,
+                    modifier = Modifier.padding(16.dp),
                 )
             }
 

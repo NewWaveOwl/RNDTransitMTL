@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl.View.main
 
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
+import com.example.rnd_transit_mtl.data.assets.toSampleMapPlace
 import com.example.rnd_transit_mtl.data.generation.BackendTripGenerator
 import com.example.rnd_transit_mtl.data.generation.MockTripGenerator
 import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
@@ -62,6 +63,7 @@ internal suspend fun prepareTripGenerationInput(
     completedTripsCount: Int,
     sampleOutcome: Trip33Sample,
     onDefaultOriginResolved: (Place) -> Unit,
+    routeFromSampleMap: Boolean = false,
 ): PreparedTripGeneration {
     val bounds = if (liveMap) TripGenerationBounds() else generationBounds
     if (bounds == null) {
@@ -92,11 +94,11 @@ internal suspend fun prepareTripGenerationInput(
         }
         Place("Current location", update.point).also(onDefaultOriginResolved)
     } else {
-        planner.originPlace
+        planner.originPlace ?: planner.origin?.toSampleMapPlace()?.takeIf { routeFromSampleMap }
     }
 
     val origin = planner.origin
-    val missingOrigin = if (liveMap) routingOrigin == null else origin == null
+    val missingOrigin = if (liveMap || routeFromSampleMap) routingOrigin == null else origin == null
     if (missingOrigin || (sampleOutcome == Trip33Sample.PermissionDenied && !planner.originIsManual)) {
         val kind = if (
             sampleOutcome == Trip33Sample.PermissionDenied ||

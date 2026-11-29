@@ -78,7 +78,11 @@ class LocationAccuracyInteractionTest {
         location.accuracyMonitor.updateAccess(LocationPermissionLevel.Approximate, true)
         location.accuracyMonitor.receive(location.fix)
         Host(location) {
-            SettingsContent(SettingsUIState(username = "Walker"), "", {}, {}, {}, {}, {})
+            SettingsContent(
+                SettingsUIState(username = "Walker"), "", {}, {}, {}, {}, {},
+                shakeToOpenCompass = true,
+                onShakeToOpenCompassChange = {},
+            )
         }.use { host ->
             host.render()
             host.click("Improve location accuracy")

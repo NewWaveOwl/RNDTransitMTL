@@ -81,6 +81,7 @@ private const val PROPOSAL_DEPARTURE_TICK_INTERVAL_MILLIS = 1_000L
  * @param modifier Parent layout constraints.
  * @param scheduled Whether to display the scheduled/routed duration rather than planned minutes.
  * @param onRename Optional callback updating the proposal name before it becomes an active trip.
+ * @param generationError Failed replacement request; the displayed proposal remains available.
  */
 @Composable
 internal fun TripProposalContent(
@@ -91,6 +92,7 @@ internal fun TripProposalContent(
     modifier: Modifier = Modifier,
     scheduled: Boolean = false,
     onRename: ((String) -> Unit)? = null,
+    generationError: String? = null,
 ) {
     var nameDraft by rememberSaveable(trip.id.value) { mutableStateOf(trip.title) }
     val nowMillis by produceState(
@@ -102,6 +104,10 @@ internal fun TripProposalContent(
             delay(PROPOSAL_DEPARTURE_TICK_INTERVAL_MILLIS)
             value = Clock.System.now().toEpochMilliseconds()
         }
+    }
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebTripProposalContent(trip,scheduled,nowMillis,onRename,onStart,onGenerateAnother,onEditSettings,generationError,modifier)
+        return
     }
     val liveMap = LocalTransitMap.current != null
     val density = LocalDensity.current
@@ -145,6 +151,11 @@ internal fun TripProposalContent(
                 .padding(ProposalHeaderPadding),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            if (generationError != null) {
+                Surface(shape = RoundedCornerShape(16.dp), color = TransitWhite) {
+                    Text(generationError, color = TransitMain, modifier = Modifier.padding(ProposalSheetPadding))
+                }
+            }
             TripLabelValueField(
                 label = "Starting point",
                 value = trip.origin.label,
@@ -257,21 +268,7 @@ private fun ProposalSummarySheet(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
-            Text(
-                text = trip.selectedTransports.joinToString(" + ") { it.label },
-                color = TransitWhite,
-                fontSize = 15.sp,
-            )
-
-            for (leg in trip.legs.filter { it.transportId.value in listOf("bus", "metro", "train", "rem") }) {
-                val routeLabel = trip.selectedRoutes.firstOrNull { it.id == leg.routeId }?.label
-                Text(
-                    text = transitDepartureSummary(leg, routeLabel, nowMillis),
-                    color = TransitWhite,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            TripRouteLegs(trip, TransitWhite, nowMillis)
 
             ProposalButton("Start Trip", true, onStart)
 
@@ -294,7 +291,7 @@ private fun ProposalSummarySheet(
 }
 
 /** Computes the displayed proposal duration in minutes using routed or scheduled timing when present. */
-private fun resolveProposalDurationMinutes(trip: Trip, scheduled: Boolean): Int {
+internal fun resolveProposalDurationMinutes(trip: Trip, scheduled: Boolean): Int {
     val timedLegs = trip.legs.filter { it.transitTiming != null }
     val elapsedSeconds = trip.routedDurationSeconds ?: if (timedLegs.size > 1) {
         val first = timedLegs.first().transitTiming
