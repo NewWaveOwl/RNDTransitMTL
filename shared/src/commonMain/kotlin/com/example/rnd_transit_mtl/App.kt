@@ -44,6 +44,8 @@ import com.example.rnd_transit_mtl.layout.MainLayout
 import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
+import com.example.rnd_transit_mtl.View.compass.TripShakeEffect
+import com.example.rnd_transit_mtl.navigation.CompassScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
@@ -355,6 +357,16 @@ internal fun App(
                         }
                     }
                 } else {
+                    val activeTripId = tripsStore.activeTrip?.id
+                    if (activeTripId != null) {
+                        key(activeTripId) {
+                            TripShakeEffect {
+                                if (tripsStore.activeTrip?.id == activeTripId) {
+                                    navigator.open(CompassScreenKey)
+                                }
+                            }
+                        }
+                    }
                     MainLayout {
                         Box(Modifier.fillMaxSize()) {
                             val pending =
