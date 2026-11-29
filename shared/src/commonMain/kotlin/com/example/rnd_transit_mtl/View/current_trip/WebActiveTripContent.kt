@@ -19,24 +19,24 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.theme.*
 
 @Composable
-internal fun WebActiveTripContent(trip: Trip,progress: Float,enabled: Boolean,onFinish: () -> Unit,
+internal fun WebActiveTripContent(trip: Trip, progress: Float, retainedMapProgress: Float, enabled: Boolean,onFinish: () -> Unit,
     onCancel: (Boolean) -> Unit,overview: Boolean,onResume: () -> Unit,onInfo: () -> Unit,
     simulation: Boolean, position: GeoPoint?, onLocation: () -> Unit,
     message: String?, modifier: Modifier, positionAvailable: Boolean, userUncertaintyMeters: Double?,
     positionLabel: String?, mapHeader: @Composable () -> Unit) {
     var recenter by rememberSaveable(trip.id.value) { mutableStateOf(0) }
-    var cancel by rememberSaveable(trip.id.value) { mutableStateOf(false) }
-    var finish by rememberSaveable(trip.id.value) { mutableStateOf(false) }
+    val completed = progress >= 1f
+    var cancel by rememberSaveable(trip.id.value, completed) { mutableStateOf(false) }
+    var finish by rememberSaveable(trip.id.value, completed) { mutableStateOf(false) }
     var followPosition by rememberSaveable(trip.id.value) { mutableStateOf(false) }
-    val fraction = progress.takeIf { it.isFinite() }?.coerceIn(0f,1f) ?: 0f
     Column(modifier.fillMaxSize().background(TransitWhite)) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             ActiveMapSurface(
-                liveMap = LocalTransitMap.current != null, trip = trip, retainedMapProgress = fraction,
+                liveMap = LocalTransitMap.current != null, trip = trip, retainedMapProgress = retainedMapProgress,
                 positionAvailable = positionAvailable, renderedUserPosition = position,
                 userUncertaintyMeters = userUncertaintyMeters, simulationEnabled = simulation,
                 recenterRequest = recenter, followPosition = followPosition,
-                mapInteractive = enabled && !cancel && !finish, topInset = 0.dp, bottomInset = 0.dp,
+                mapInteractive = enabled && (completed || (!cancel && !finish)), topInset = 0.dp, bottomInset = 0.dp,
                 onManualCameraMove = { followPosition = false }, cameraInsetsReady = true,
             )
             Column(Modifier.align(Alignment.TopStart).widthIn(max = 420.dp).verticalScroll(rememberScrollState())) {
@@ -67,9 +67,9 @@ internal fun WebActiveTripContent(trip: Trip,progress: Float,enabled: Boolean,on
                                 Text("${(trip.distanceKm * 10).roundToInt() / 10.0} km", fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Text(listOfNotNull("${(fraction * 100).toInt()}%", "Sample trip".takeIf { simulation }, positionLabel)
+                        Text(listOfNotNull("${(progress * 100).toInt()}%", "Sample trip".takeIf { simulation }, positionLabel)
                             .joinToString(" · "), fontSize = 12.sp)
-                        LinearProgressIndicator(progress = { fraction },color = TransitMain,trackColor = TransitSelected.copy(alpha = 0.3f),modifier = Modifier.fillMaxWidth())
+                        LinearProgressIndicator(progress = { progress },color = TransitMain,trackColor = TransitSelected.copy(alpha = 0.3f),modifier = Modifier.fillMaxWidth())
                     }
                 }
                 val itinerary: @Composable () -> Unit = {
@@ -87,17 +87,19 @@ internal fun WebActiveTripContent(trip: Trip,progress: Float,enabled: Boolean,on
                 if (overview) Button(onClick = onResume, enabled = enabled) { Text("Resume trip") }
                 else {
                     OutlinedButton(onClick = onInfo, enabled = enabled) { Text("Trip information") }
-                    if (simulation || trip.journey?.kind == TripJourneyKind.Return || fraction >= 1f) {
-                        Button(onClick = { if (fraction >= 1f) onFinish() else finish = true }, enabled = enabled) {
-                            Text(if (fraction >= 1f) "Review trip" else "Finish trip")
+                    if (simulation || trip.journey?.kind == TripJourneyKind.Return || completed) {
+                        Button(onClick = { if (completed) onFinish() else finish = true }, enabled = enabled) {
+                            Text(if (completed) "Review trip" else "Finish trip")
                         }
                     }
-                    OutlinedButton(onClick = { cancel = true }, enabled = enabled) { Text("Cancel trip") }
+                    if (!completed) {
+                        OutlinedButton(onClick = { cancel = true }, enabled = enabled) { Text("Cancel trip") }
+                    }
                 }
             }
         }
     }
-    if(cancel) CancelTripConfirmationDialog(reference = trip.id.value.takeLast(3),alwaysSaveCancellation = com.example.rnd_transit_mtl.data.trips.LocalCloudTrips.current != null,
+    if (cancel && !completed) CancelTripConfirmationDialog(reference = trip.id.value.takeLast(3),alwaysSaveCancellation = com.example.rnd_transit_mtl.data.trips.LocalCloudTrips.current != null,
         actionsEnabled = enabled,onConfirmCancel = { cancel = false; onCancel(it) },onDismiss = { cancel = false })
-    if(finish) FinishTripConfirmationDialog(isReturnTrip = trip.journey?.kind == TripJourneyKind.Return,actionsEnabled = enabled,onConfirmFinish = { finish = false; onFinish() },onDismiss = { finish = false })
+    if (finish && !completed) FinishTripConfirmationDialog(isReturnTrip = trip.journey?.kind == TripJourneyKind.Return,actionsEnabled = enabled,onConfirmFinish = { finish = false; onFinish() },onDismiss = { finish = false })
 }

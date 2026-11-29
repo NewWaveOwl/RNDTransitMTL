@@ -185,7 +185,8 @@ fun ActiveMapContent(
     }
     if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
         WebActiveTripContent(
-            trip = trip, progress = retainedMapProgress, enabled = actionsEnabled, onFinish = onFinish,
+            trip = trip, progress = fraction, retainedMapProgress = retainedMapProgress,
+            enabled = actionsEnabled, onFinish = onFinish,
             onCancel = onConfirmCancel, overview = mainOverview, onResume = onResume, onInfo = onShowInformation,
             simulation = simulationEnabled, position = renderedUserPosition, onLocation = onRequestLocation,
             message = operationMessage, modifier = modifier, positionAvailable = positionAvailable,
