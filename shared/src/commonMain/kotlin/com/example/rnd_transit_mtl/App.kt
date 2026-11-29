@@ -24,6 +24,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.rnd_transit_mtl.ViewModels.together.GroupLocationFeed
+import com.example.rnd_transit_mtl.ViewModels.together.GroupLocationsViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.LocalGroupLocations
 import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
 import com.example.rnd_transit_mtl.ViewModels.together.TogetherViewModel
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -240,6 +243,11 @@ internal fun App(
             val togetherViewModel = accountGroups?.let { repository ->
                 viewModel(viewModelStoreOwner = groupStateOwner) { TogetherViewModel(repository, tripsStore) }
             }
+            // Live member positions on the group trip (#90), in the same per-account store.
+            val groupLocations = accountGroups?.let { repository ->
+                viewModel(viewModelStoreOwner = groupStateOwner) { GroupLocationsViewModel(repository, tripsStore) }
+            }
+            GroupLocationFeed(groupLocations, togetherViewModel, tripsStore, debugMode)
             // Each finished group trip is reported; the group ends once everyone has finished.
             LaunchedEffect(togetherViewModel, tripsStore) {
                 val viewModel = togetherViewModel ?: return@LaunchedEffect
@@ -298,6 +306,7 @@ internal fun App(
                 LocalAccountSession provides accountSession.value,
                 LocalAccountRepository provides accountRepository,
                 LocalTogetherViewModel provides togetherViewModel,
+                LocalGroupLocations provides groupLocations,
                 LocalGroupRepository provides accountGroups,
             ) {
                 Box(Modifier.fillMaxSize()) {
