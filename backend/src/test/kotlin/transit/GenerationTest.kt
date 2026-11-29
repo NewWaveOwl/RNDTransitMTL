@@ -130,9 +130,11 @@ class GenerationTest {
         return points.joinToString("") { val a=kotlin.math.round(it.latitude*1e5).toInt(); val b=kotlin.math.round(it.longitude*1e5).toInt(); val s=delta(a-lat)+delta(b-lon); lat=a;lon=b;s }
     }
     private fun response(minutes: Double=20.0, meters: Double=1000.0, mode: String="WALK", points: List<Point> = listOf(start,end)): JsonObject {
+        val arrival = now.plusMillis((minutes * 60000).toLong())
         val leg=obj("mode" to mode,"distance" to meters,"duration" to 600,
             "route" to obj("gtfsId" to "STM:55"),
-            "end" to obj("scheduledTime" to now.plusMillis((minutes*60000).toLong()).toString()),
+            "start" to obj("scheduledTime" to arrival.minusSeconds(600).toString()),
+            "end" to obj("scheduledTime" to arrival.toString()),
             "legGeometry" to obj("length" to points.size,"points" to encode(points)))
         return planResponse(leg)
     }
@@ -152,6 +154,70 @@ class GenerationTest {
         assertEquals("no_trip",generator { response(29.5) }.generate(parseRequest(input()))["status"].text())
         assertEquals(1800.0,generator { response(29.0) }.generate(parseRequest(input()))["elapsedSeconds"].number()!!,0.0)
         assertEquals("no_trip",generator { response(40.0) }.generate(parseRequest(input()))["status"].text())
+    }
+
+    @Test fun unreachableRandomDestinationRetriesWithinWalkingRangeUsingTheSelectedMode() = runBlocking {
+        val first = Point(45.58, -73.6)
+        val excluded = Point(45.503, -73.6)
+        val request = parseRequest(input(modes=listOf("bus"))).copy(minutes = 120, excluded = listOf(excluded))
+        val targets = mutableListOf<Point>()
+        val generator = Generator(emptyList(), zones(), { query ->
+            val variables = query.field("variables")
+            assertEquals(JsonPrimitive(true), variables.field("modes").field("transitOnly"))
+            val target = Point(variables.field("destinationLat").number()!!, variables.field("destinationLon").number()!!)
+            targets += target
+            if (target == first) {
+                obj("data" to obj("planConnection" to obj("edges" to emptyList<Any>(),
+                    "routingErrors" to listOf(obj("code" to "LOCATION_NOT_FOUND", "inputField" to "TO")))))
+            } else response(mode = "BUS", points = listOf(start, target))
+        }, { now }, { listOf(first) }, maxAttempts = 2)
+
+        val result = generator.generate(request)
+        assertEquals("success", result["status"].text())
+        assertEquals(first, targets.first())
+        val fallback = targets.last()
+        assertTrue(distance(start, fallback) <= walkingFallbackRadius(request))
+        assertTrue(distance(excluded, fallback) >= 100)
+        assertEquals(fallback.toJson(), result.field("destination").field("point"))
+    }
+
+    private fun timedLeg(mode: String, from: Point, to: Point, boarding: Long, arrival: Long, delay: Long? = null): JsonObject {
+        fun time(seconds: Long) = obj("scheduledTime" to now.plusSeconds(seconds).toString(),
+            "estimated" to delay?.let { obj("time" to now.plusSeconds(seconds + it).toString()) })
+        return obj("mode" to mode, "route" to obj("gtfsId" to "STM:55"), "distance" to distance(from, to),
+            "duration" to arrival - boarding, "realTime" to (delay != null), "start" to time(boarding),
+            "end" to time(arrival), "legGeometry" to obj("length" to 2, "points" to encode(listOf(from, to))))
+    }
+
+    @Test fun firstBoardingCapsTheWaitIncludingTimeBeforeAccessWalking() = runBlocking {
+        val stop = Point(45.505, -73.6)
+        val request = parseRequest(input(modes = listOf("bus"))).copy(minutes = 90)
+        for ((boarding, delay, expected) in listOf(
+            Triple(2100L, null, "success"), Triple(2101L, null, "no_trip"), Triple(2100L, 1L, "no_trip"),
+        )) {
+            val generator = generator {
+                planResponse(timedLeg("WALK", start, stop, 1500, 1800),
+                    timedLeg("BUS", stop, end, boarding, boarding + 600, delay))
+            }
+            assertEquals(expected, generator.generate(request)["status"].text())
+        }
+    }
+
+    @Test fun fixedDestinationAppliesTheCapToEachTransferExcludingWalking() = runBlocking {
+        val busStop = Point(45.503, -73.6)
+        val trainStation = Point(45.506, -73.6)
+        val request = parseRequest(input(modes = listOf("bus"))).copy(
+            minutes = 120, modes = listOf("bus", "train"), zones = mapOf("bus" to listOf("A"), "train" to listOf("A")),
+            destination = obj("label" to "Fixed stop", "point" to end.toJson()),
+        )
+        for (extra in listOf(0L, 1L)) {
+            val generator = generator {
+                planResponse(timedLeg("BUS", start, busStop, 1800, 2400),
+                    timedLeg("WALK", busStop, trainStation, 3300, 3600),
+                    timedLeg("RAIL", trainStation, end, 4500 + extra, 5100 + extra))
+            }
+            assertEquals(if (extra == 0L) "success" else "no_trip", generator.generate(request)["status"].text())
+        }
     }
     @Test fun namesBindToSpeedsAndGraphqlUsesMetresPerSecond() {
         walkingSpeeds.forEach { (pace,kmh) ->

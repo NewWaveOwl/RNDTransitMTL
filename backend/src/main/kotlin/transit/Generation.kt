@@ -2,6 +2,7 @@ package transit
 
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
+import java.time.Duration
 import java.time.Instant
 import kotlin.math.*
 import kotlin.time.TimeSource
@@ -108,11 +109,40 @@ internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: Far
 internal fun elapsed(itinerary: JsonElement,start: Instant): Long? {
     val duration=itinerary.field("duration").number() ?: return null
     if(!duration.isFinite() || duration<=0) return null
-    val last=itinerary.field("legs").items().lastOrNull() ?: return null
-    val end=last.field("end")
-    val arrival=if(last.field("realTime")==JsonPrimitive(true)) end.field("estimated").field("time").text() ?: end.field("scheduledTime").text() else end.field("scheduledTime").text()
-    val seconds=runCatching { (Instant.parse(arrival).toEpochMilli()-start.toEpochMilli())/1000.0 }.getOrNull() ?: return null
+    val legs=itinerary.field("legs").items()
+    val last=legs.lastOrNull() ?: return null
+    if (!transitWaitsFit(legs, start)) return null
+    val arrival=legTime(last,"end") ?: return null
+    val seconds=(arrival.toEpochMilli()-start.toEpochMilli())/1000.0
     return if(seconds>0) ceil(max(seconds,duration)).toLong() else null
+}
+
+private fun legTime(leg: JsonElement, endpoint: String): Instant? {
+    val time = leg.field(endpoint)
+    val estimated = time.field("estimated").field("time").text().takeIf { leg.field("realTime") == JsonPrimitive(true) }
+    val timestamp = estimated ?: time.field("scheduledTime").text() ?: return null
+    return runCatching { Instant.parse(timestamp) }.getOrNull()
+}
+
+private val maxBoardingWait = Duration.ofMinutes(30)
+private val scheduledTransitModes = setOf("BUS", "SUBWAY", "RAIL")
+
+/** Count idle time before each boarding, including slack OTP puts before access or transfer walking. */
+private fun transitWaitsFit(legs: List<JsonElement>, departure: Instant): Boolean {
+    val lastBoarding = legs.indexOfLast { it.field("mode").text() in scheduledTransitModes }
+    var readyAt = departure
+    var waiting = Duration.ZERO
+    for (index in 0..lastBoarding) {
+        val leg = legs[index]
+        val start = legTime(leg, "start") ?: return false
+        val end = legTime(leg, "end") ?: return false
+        if (end < start || end < readyAt) return false
+        if (start > readyAt) waiting += Duration.between(readyAt, start)
+        if (waiting > maxBoardingWait) return false
+        if (leg.field("mode").text() in scheduledTransitModes) waiting = Duration.ZERO
+        readyAt = end
+    }
+    return true
 }
 /** Stops are linked network anchors; direct-mode alternatives retain geographic sampling. */
 internal suspend fun destinationCandidates(input: Request, routes: List<JsonElement>, zones: FareZones, allowed: Set<String>?,
@@ -213,6 +243,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
             val pending = loadCandidateQueue(input, allowed) { searchContext.ensureActive() }
             log("candidates=ready count=${pending.size}")
             val visited = mutableListOf<Point>()
+            var queuedNearby = false
             while (pending.isNotEmpty() && attempts < maxAttempts) {
                 val end = pending.removeFirst()
                 if (visited.any { distance(it, end) < 50 }) continue
@@ -254,6 +285,14 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                         throw ProviderError("OTP returned an invalid planning response.")
                     }
                     continue
+                }
+                if (!queuedNearby && plan.field("routingErrors").items().any(::unreachableDestination)) {
+                    val nearby = candidates(input, nearby = true) { searchContext.ensureActive() }.filter {
+                        fitsDestinationZones(input, it) { searchContext.ensureActive() }
+                    }
+                    pending.addAll(0, nearby)
+                    queuedNearby = true
+                    log("attempt=$attempts fallback=nearby count=${nearby.size}")
                 }
                 for (edge in plan.field("edges").items()) {
                     val itinerary = edge.field("node") ?: continue
@@ -328,11 +367,22 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
         return ArrayDeque(
             raw.filter { point ->
                 input.excluded.none { distance(point, it) < 100 } &&
-                    inServiceArea(point) &&
-                    (input.modes.any { it in listOf("walk", "bike") } ||
-                        input.zones.values.any { zones.allows(point, it, checkActive) })
+                    inServiceArea(point) && fitsDestinationZones(input, point, checkActive)
             },
         )
+    }
+
+    private fun fitsDestinationZones(input: Request, point: Point, checkActive: () -> Unit) =
+        input.modes.any { it in listOf("walk", "bike") } ||
+            input.zones.values.any { zones.allows(point, it, checkActive) }
+
+    private fun unreachableDestination(error: JsonElement): Boolean {
+        val field = error.field("inputField").text()
+        return when (error.field("code").text()) {
+            "LOCATION_NOT_FOUND", "OUTSIDE_BOUNDS", "NO_STOPS_IN_RANGE" -> field == "TO" || field == null
+            "NO_DIRECT_MODE_CONNECTION" -> field != "FROM"
+            else -> false
+        }
     }
 
     /** Logs OTP GraphQL and routing error codes when present on a candidate response. */
@@ -390,7 +440,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
             val linked = points[index]
             if (inServiceArea(linked) &&
                 input.excluded.none { distance(linked, it) < 100 } &&
-                (input.modes.any { it in listOf("walk", "bike") } || input.zones.values.any { zones.allows(linked, it) })
+                fitsDestinationZones(input, linked, checkActive)
             ) {
                 pending.addFirst(linked)
             }

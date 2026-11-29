@@ -44,8 +44,12 @@ internal class LoopSearch(
             mapOf("generationSeed" to JsonPrimitive(seed), "attempts" to JsonPrimitive(attempts)))
     }
 
-    /** Retry different bearings and sizes; avoid shrinking below useful exploration distances. */
-    fun scale(): Double = 0.65.pow(((attempts - 1) % 5).toDouble())
+    /** On the first retry of each cycle, sample a walking-distance loop if no complete loop has been found. */
+    fun radius(normal: Double, nearby: Double): Double {
+        val step = (attempts - 1) % 5
+        val scaled = normal * 0.65.pow(step.toDouble())
+        return if (step == 1 && best == null) min(scaled, nearby) else scaled
+    }
 
     suspend fun leg(start: JsonObject, target: JsonObject, elapsed: Long): JsonObject? {
         val left = input.minutes * 60L - elapsed
