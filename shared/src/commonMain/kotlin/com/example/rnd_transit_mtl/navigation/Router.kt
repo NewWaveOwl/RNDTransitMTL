@@ -75,6 +75,8 @@ fun Router(
     transportTypes: List<TransportType>?,
     transportRoutes: List<TransportRoute>?,
     loadingError: Boolean,
+    shakeToOpenCompass: Boolean,
+    onShakeToOpenCompassChange: (Boolean) -> Unit,
 ) {
     val navigator = LocalNavigator.current
     val mapHost = LocalSharedTransitMapHost.current
@@ -85,7 +87,10 @@ fun Router(
             Modifier.matchParentSize(),
             destination == MainScreenKey || destination is CurrentTripScreenKey,
         )
-        DestinationDisplay(backStack, transportTypes, transportRoutes, loadingError)
+        DestinationDisplay(
+            backStack, transportTypes, transportRoutes, loadingError,
+            shakeToOpenCompass, onShakeToOpenCompassChange,
+        )
     }
 }
 
@@ -96,6 +101,8 @@ private fun DestinationDisplay(
     transportTypes: List<TransportType>?,
     transportRoutes: List<TransportRoute>?,
     loadingError: Boolean,
+    shakeToOpenCompass: Boolean,
+    onShakeToOpenCompassChange: (Boolean) -> Unit,
 ) {
     val navigator = LocalNavigator.current
     val navigation = LocalTripNavigation.current
@@ -243,7 +250,7 @@ private fun DestinationDisplay(
                 val settingsViewModel = accountRepository?.let {
                     viewModel { SettingsViewModel(it, authRepository) }
                 }
-                SettingsScreen(settingsViewModel)
+                SettingsScreen(settingsViewModel, shakeToOpenCompass, onShakeToOpenCompassChange)
             }
         },
         transitionSpec = {
