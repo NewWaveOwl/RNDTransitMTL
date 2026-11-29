@@ -34,6 +34,7 @@ fun MainLayout(
     showTopBar: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    if (LocalBrowserLayout.current && showTopBar) { BrowserLayout(content); return }
     val navigator = LocalNavigator.current
     val navigation = LocalTripNavigation.current
     val tripsStore = LocalTripsStore.current

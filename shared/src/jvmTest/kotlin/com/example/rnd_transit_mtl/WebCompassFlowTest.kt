@@ -1,0 +1,373 @@
+package com.example.rnd_transit_mtl
+
+import com.example.rnd_transit_mtl.model.ids.ZoneId
+import com.example.rnd_transit_mtl.model.ids.TransportId
+import androidx.compose.runtime.*
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.lifecycle.*
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigationevent.NavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
+import com.example.rnd_transit_mtl.View.main.TransitOpeningScreen
+import com.example.rnd_transit_mtl.View.main.Trip33Sample
+import com.example.rnd_transit_mtl.layout.BrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
+import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
+import com.example.rnd_transit_mtl.model.transport.TransportType
+import com.example.rnd_transit_mtl.navigation.*
+import com.example.rnd_transit_mtl.state.trip.*
+import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CompletableDeferred
+import java.io.File
+import kotlin.test.*
+import com.example.rnd_transit_mtl.data.assets.toSampleMapPlace
+import com.example.rnd_transit_mtl.model.trip.TripPoint
+import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
+import com.example.rnd_transit_mtl.data.generation.BackendTripGenerator
+import com.example.rnd_transit_mtl.data.generation.BackendGenerationRequest
+import com.example.rnd_transit_mtl.data.generation.BackendGenerationResponse
+import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import com.example.rnd_transit_mtl.state.review.ReviewDraft
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import com.example.rnd_transit_mtl.data.location.PlannerLocation
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.trip.Place
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
+
+@OptIn(ExperimentalComposeUiApi::class)
+class WebCompassFlowTest {
+    private class BackInput : NavigationEventInput() {
+        fun back() = dispatchOnBackCompleted()
+    }
+
+    private class Host(
+        initialOutcome: Trip33Sample,
+        liveMap: Boolean = false,
+        backend: BackendTripGenerator? = null,
+        providedLocation: PlannerLocation? = null,
+        width: Int = 1280,
+    ) : AutoCloseable {
+        lateinit var browserActions: com.example.rnd_transit_mtl.layout.BrowserPlannerActions
+        var outcome by mutableStateOf(initialOutcome)
+        var mapData = TransitMapData()
+            private set
+        private val location = object : PlannerLocation {
+            override val fix: LocationUpdate.Fix? = null
+            override val containsPoint: (GeoPoint) -> Boolean = { true }
+            override fun request(onResult: ((LocationUpdate.Fix?) -> Unit)?) {
+                onResult?.invoke(null)
+            }
+        }
+        private val lifecycleOwner = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply {
+                currentState = Lifecycle.State.RESUMED
+            }
+        }
+        private val models = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
+        val store = TripsStore(nowEpochMillis = { 2_000L })
+        val navigator = Navigator(NavBackStack<NavKey>(MainScreenKey))
+        val navigation = TripNavigation(navigator, store)
+        private val input = BackInput()
+        private val scene = ImageComposeScene(width, 780) {
+            val dispatcher = rememberNavigationEventDispatcherOwner(parent = null)
+            DisposableEffect(dispatcher) {
+                dispatcher.navigationEventDispatcher.addInput(input)
+                onDispose { dispatcher.navigationEventDispatcher.removeInput(input) }
+            }
+            CompositionLocalProvider(
+                LocalNavigationEventDispatcherOwner provides dispatcher,
+                LocalLifecycleOwner provides lifecycleOwner,
+                LocalViewModelStoreOwner provides models,
+                com.example.rnd_transit_mtl.layout.LocalBrowserLayout provides true,
+                LocalTripsStore provides store,
+                LocalNavigator provides navigator,
+                LocalTripNavigation provides navigation,
+                LocalBackendTripGenerator provides backend,
+                LocalPlannerLocation provides (providedLocation ?: location).takeIf { liveMap },
+                LocalTransitMap provides if (liveMap) ({ data, _ -> SideEffect { mapData = data } }) else null
+            ) {
+                RNDTransitTheme {
+                    BrowserLayout {
+                        browserActions = LocalBrowserPlannerActions.current
+                        when (navigator.current) {
+                            MainScreenKey -> TransitOpeningScreen(listOf(TransportType(TransportId("walk"), "Walk", false),
+                                TransportType(TransportId("bus"), "Bus", true), TransportType(TransportId("metro"), "Metro", true)), emptyList(),
+                                onOpenCurrentTrip = { navigation.openCurrentTrip(it) }, sampleOutcome = outcome)
+                            EmptyTripScreenKey -> com.example.rnd_transit_mtl.layout.WebEmptyTripContent { navigation.returnToPlanner() }
+                            CompassScreenKey -> com.example.rnd_transit_mtl.View.compass.WebCompassScreen(store.activeTrip,
+                                store.pendingReviewTripId?.let { { navigation.recoverPendingReview(); Unit } }) { navigation.returnToPlanner() }
+                            else -> Unit
+                        }
+                    }
+                }
+            }
+        }
+        private var time = 0L
+        val planner: MainPlannerViewModel
+            get() = models.viewModelStore.keys().mapNotNull {
+                models.viewModelStore[it] as? MainPlannerViewModel
+            }.single()
+        suspend fun render(frames: Int = 8) {
+            repeat(frames) { yield(); time += 16_000_000; scene.render(time).close() }
+        }
+        private fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+        private fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+        private fun SemanticsNode.matches(label: String) =
+            config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+                config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+        fun has(label: String) = nodes().any { it.matches(label) }
+        fun click(label: String) {
+            val node = nodes().first { it.matches(label) }
+            tap(node.boundsInRoot.center)
+        }
+        // Popups and dialogs have separate semantics roots and local pointer coordinates.
+        fun activate(label: String) {
+            val target = nodes().first { it.matches(label) }
+            val action = generateSequence(target) { it.parent }
+                .firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }
+            assertTrue(action())
+        }
+        fun tap(point: Offset) {
+            scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
+            scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
+        }
+        suspend fun back() { input.back(); render() }
+        suspend fun await(label: String, ready: () -> Boolean = { has(label) }) {
+            repeat(100) {
+                render(2)
+                if (ready()) return
+                delay(5)
+            }
+            snapshot("Trip33-test-failure.png")
+            error("Screen did not show $label; visible: " + nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.Text) }.flatten().joinToString { it.text })
+        }
+        fun snapshot(name: String) {
+            val folder = File("build/planner-previews").apply { mkdirs() }
+            scene.render(time + 1).use { image ->
+                image.encodeToData()!!.use { File(folder, name).writeBytes(it.bytes) }
+            }
+        }
+        override fun close() {
+            scene.close()
+            models.viewModelStore.clear()
+        }
+    }
+
+    @Test fun mapGoThenCompassStartsTheDisplayedProposal() = runBlocking(Dispatchers.Main) {
+        val request = CompletableDeferred<BackendGenerationRequest>()
+        val release = CompletableDeferred<Unit>()
+        val origin = Place("Confirmed pin", GeoPoint(45.500000001, -73.6))
+        val destination = Place("Public stop", GeoPoint(45.505, -73.6))
+        val backend = BackendTripGenerator(post = { body, _ ->
+            check(request.complete(Json.decodeFromString<BackendGenerationRequest>(body)))
+            release.await()
+            Json.encodeToString(BackendGenerationResponse(
+                status = "success", origin = origin, destination = destination, elapsedSeconds = 600,
+                otp = Json.parseToJsonElement("""{"data":{"planConnection":{"edges":[{"node":{
+                    "duration":600,"waitingTime":0,"legs":[{"mode":"WALK","distance":560,"duration":600,
+                    "from":{"name":"Start"},"to":{"name":"Public stop"},
+                    "legGeometry":{"length":2,"points":"_vutG~~e`Mg^?"}}]
+                }}]}}}""").jsonObject,
+            ))
+        })
+        Host(Trip33Sample.Normal, liveMap = true, backend = backend).use { host ->
+            host.render()
+            host.planner.setOrigin(origin)
+            host.render()
+            host.click("Generate trip")
+            host.await("Looking around...")
+            assertEquals(origin.point, host.mapData.pin)
+            assertFalse(host.mapData.interactive)
+            assertEquals(30, request.await().plannedMinutes)
+            release.complete(Unit)
+            host.await("Start Trip")
+            val displayed = assertNotNull(host.mapData.trip)
+            assertTrue(host.mapData.cameraInsetsReady, "The preview must fit the entire route in the web map.")
+            assertNull(host.store.activeTrip)
+            host.click("Compass")
+            host.await("Compass mode")
+            assertEquals(displayed.id, host.store.activeTrip?.id)
+            assertEquals(displayed.destination, host.store.activeTrip?.destination)
+        }
+    }
+
+    @Test fun revealedCompassLabelsItsStaleBearingWithoutClaimingProximity() = runBlocking(Dispatchers.Main) {
+        val trip = guidanceTestTrip()
+        val location = object : PlannerLocation {
+            override val fix = LocationUpdate.Fix(GeoPoint(45.51, -73.62), 5.0, timestampEpochMillis = 1000)
+            override val containsPoint: (GeoPoint) -> Boolean = { true }
+            override fun request(onResult: ((LocationUpdate.Fix?) -> Unit)?) { onResult?.invoke(fix) }
+        }
+        Host(Trip33Sample.Normal, liveMap = true, providedLocation = location).use { host ->
+            host.render()
+            assertEquals(TripActionResult.Applied, host.store.start(trip))
+            host.browserActions.revealedTripIds += trip.id.value
+            host.navigator.open(CompassScreenKey)
+            host.await("Showing the direction from your last known location")
+            assertTrue(host.has(trip.destination.label))
+            assertTrue(host.has("Destination revealed"))
+            assertFalse(host.has("You’re within 250 m"))
+        }
+    }
+
+    @Test fun compassKeepsPendingReviewAndItsDraft() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal, width = 650).use { host ->
+            host.render()
+            host.click("Compass")
+            host.await("Generate compass trip")
+            assertNull(host.store.activeTrip)
+            host.click("Generate compass trip")
+            host.await("Compass mode")
+            val trip = assertNotNull(host.store.activeTrip)
+            host.store.updateElapsed(trip.id, TRIP_SIMULATION_DURATION_MILLIS)
+            val draft = ReviewDraft(comment = "Remember the quiet park")
+            assertEquals(TripActionResult.Applied, host.store.updateReviewDraft(trip.id, draft))
+            host.click("Open map")
+            host.await("Review trip")
+            host.click("Compass")
+            host.await("Continue review")
+            assertEquals(trip.id, host.store.pendingReviewTripId)
+            assertEquals(draft, host.store.reviewDrafts[trip.id])
+            assertNull(host.store.activeTrip)
+        }
+    }
+
+    @Test fun browserMapPinReachesTheSharedRoutingBackend() = runBlocking(Dispatchers.Main) {
+        val pin = TripPoint("Selected map pin", 0.42f, 0.58f)
+        val request = CompletableDeferred<BackendGenerationRequest>()
+        val backend = BackendTripGenerator(post = { body, _ ->
+            request.complete(Json.decodeFromString<BackendGenerationRequest>(body))
+            """{"status":"no_trip"}"""
+        })
+        Host(Trip33Sample.Normal, backend = backend).use { host ->
+            host.render()
+            host.planner.setOrigin(pin)
+            host.render()
+            host.click("Generate trip")
+            host.await("No trip fits these choices")
+            assertTrue(request.isCompleted)
+            assertEquals(pin.toSampleMapPlace(), request.await().origin)
+            assertNull(host.store.activeTrip)
+        }
+    }
+
+    @Test fun failedSearchKeepsTheStreetMapAtTheConfirmedOrigin() = runBlocking(Dispatchers.Main) {
+        val origin = Place("Confirmed pin", GeoPoint(45.50, -73.60))
+        val backend = BackendTripGenerator(post = { _, _ -> """{"status":"no_trip"}""" })
+        Host(Trip33Sample.Normal, liveMap = true, backend = backend).use { host ->
+            host.render()
+            host.planner.setOrigin(origin)
+            host.render()
+            host.click("Generate trip")
+            host.await("No trip fits these choices")
+            assertFalse(host.has("© OpenStreetMap contributors · Sample map"))
+            assertEquals(origin.point, host.mapData.pin)
+            assertTrue(host.mapData.browsing && host.mapData.interactive && host.mapData.sharedTripFlow)
+            host.await("Measured error panel") { host.mapData.cameraInsetsReady && host.mapData.bottomInset.value > 0 }
+            assertNull(host.mapData.trip)
+        }
+    }
+
+    @Test fun compassSetupAndCurrentTripFollowTheTripLifecycle() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal, width = 650).use { host ->
+            host.render()
+            host.click("Menu")
+            host.render()
+            assertFalse(host.has("Current trip"))
+            host.click("Compass")
+            host.await("Generate compass trip")
+            host.click("Trip preferences")
+            host.await("Time available (minutes)")
+            host.activate("Done")
+            host.render(24)
+            host.await("Generate compass trip")
+            assertNull(host.store.activeTrip)
+            host.click("Generate compass trip")
+            host.await("Compass mode")
+            assertNotNull(host.store.activeTrip)
+            host.click("Menu")
+            host.await("Current trip")
+            host.click("Current trip")
+            host.render()
+            assertTrue(host.navigator.current is CurrentTripScreenKey)
+        }
+    }
+
+    @Test fun webTransportZonesRemainIndependentAcrossMenus() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal).use { host ->
+            host.render()
+            host.click("Bus")
+            host.await("Bus zones")
+            host.activate("Zone B")
+            host.render()
+            host.activate("Done")
+            host.render(24)
+            host.render()
+            host.click("Metro")
+            host.await("Metro zones")
+            host.activate("Zone C")
+            host.render()
+            val draft = host.planner.uiState.value
+            assertEquals(listOf(ZoneId("B")), draft.zonesForTransport(TransportId("bus")))
+            assertEquals(listOf(ZoneId("C")), draft.zonesForTransport(TransportId("metro")))
+        }
+    }
+
+    @Test fun compassGeneratesOnceAndMapSwitchesKeepIdentityAndProgress() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal).use { host ->
+            host.render()
+            host.planner.setMinutes(37)
+            host.render()
+            host.browserActions.compassRequested = true
+            host.render(1)
+            host.browserActions.compassRequested = true
+            host.await("Compass") { host.navigator.current == CompassScreenKey }
+            val trip = assertNotNull(host.store.activeTrip)
+            assertEquals(37,trip.plannedMinutes)
+            assertEquals(TripActionResult.Applied,host.store.updateRouteProgress(trip.id,0.3f))
+            assertTrue(host.navigation.openCurrentTrip(trip))
+            assertEquals(trip.id,(host.navigator.current as CurrentTripScreenKey).trip.id)
+            host.navigator.open(CompassScreenKey)
+            assertEquals(trip,host.store.activeTrip)
+            assertTrue(host.navigation.openCurrentTrip(trip))
+            assertEquals(0.3f,host.store.state.value.activeTrip?.routeProgress)
+            assertEquals(trip,host.store.activeTrip)
+            assertTrue(host.store.completedTrips.isEmpty())
+        }
+    }
+    @Test fun compassFailureKeepsPlannerChoicesAndNoActiveTrip() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.NoRoute).use { host ->
+            host.render(); host.planner.setMinutes(45); host.render()
+            val choices = host.planner.uiState.value
+            host.browserActions.compassRequested = true
+            host.await("No trip fits these choices")
+            assertNull(host.store.activeTrip)
+            assertEquals(choices,host.planner.uiState.value)
+            assertEquals(MainScreenKey,host.navigator.current)
+            host.browserActions.mapRequest++
+            host.render()
+            assertTrue(host.has("GO"))
+            assertEquals(choices,host.planner.uiState.value)
+        }
+    }
+}

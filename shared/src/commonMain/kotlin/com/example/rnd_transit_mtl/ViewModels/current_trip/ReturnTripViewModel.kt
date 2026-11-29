@@ -123,6 +123,7 @@ internal class ReturnTripViewModel(
                     }
                 }
                 is TripGenerationResult.RoutingUnavailable -> mutableState.value.copy(phase = ReturnPhase.Unavailable, message = result.message)
+                TripGenerationResult.GuestSignInUnavailable -> mutableState.value.copy(phase = ReturnPhase.Unavailable, message = "Sign in to generate a return trip.")
                 is TripGenerationResult.InvalidInput -> mutableState.value.copy(phase = ReturnPhase.Unavailable, message = result.message)
                 else -> mutableState.value.copy(phase = ReturnPhase.Unavailable,
                     message = "No suitable route is available with those transport choices. Your trip and starting point are saved.")

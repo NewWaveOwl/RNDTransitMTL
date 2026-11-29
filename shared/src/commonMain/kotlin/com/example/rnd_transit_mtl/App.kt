@@ -1,5 +1,15 @@
 package com.example.rnd_transit_mtl
 
+import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
+import com.example.rnd_transit_mtl.data.trips.AchievementRepository
+import com.example.rnd_transit_mtl.data.trips.LocalAchievementRepository
+import com.example.rnd_transit_mtl.data.trips.SupabaseAchievementRepository
+import com.example.rnd_transit_mtl.View.landing.WebLandingPage
+import com.example.rnd_transit_mtl.View.landing.WebEntryHeader
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -92,6 +102,7 @@ fun App(
         authRepository = remember { SupabaseAuthRepository() },
         generationEndpoint = generationEndpoint,
         tripRepository = { SupabaseTripRepository(it) },
+        achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
     )
 }
 
@@ -100,6 +111,7 @@ internal fun App(
     authRepository: AuthRepository,
     generationEndpoint: String? = null,
     tripRepository: ((UserId) -> TripRepository)? = null,
+    achievementRepository: AchievementRepository? = null,
 ) {
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
@@ -151,8 +163,11 @@ internal fun App(
     }
     LaunchedEffect(guestTransfers, guestStore) {
         if (guestTransfers != null) {
-            snapshotFlow { guestStore.completedTrips + guestStore.cancelledTrips }.collect { history ->
-                guestTransfers.saveGuest(history)
+            snapshotFlow {
+                val snapshot = guestStore.state.value
+                Triple(snapshot.completedTrips, snapshot.cancelledTrips, snapshot.guestAchievements)
+            }.collect {
+                guestTransfers.saveGuest(guestStore)
             }
         }
     }
@@ -311,6 +326,7 @@ internal fun App(
                 LocalNavigator provides navigator,
                 LocalTripsStore provides tripsStore,
                 LocalCloudTrips provides cloudTrips,
+                LocalAchievementRepository provides achievementRepository,
                 LocalTripNavigation provides tripNavigation,
                 LocalNicknameSession provides appNicknameSession,
                 LocalAuthRepository provides signupAuth,
@@ -327,38 +343,15 @@ internal fun App(
                     showAccountScreen ||
                     navigationOwner != identity
                 ) {
-                    val mapHost = LocalSharedTransitMapHost.current
-
-                    Box(Modifier.fillMaxSize()) {
-                        mapHost?.invoke(
-                            Modifier.matchParentSize(),
-                            false
-                        )
-
-                        when {
-                            accountSession.value == AccountSession.Restoring -> {
-                                androidx.compose.material3.CircularProgressIndicator()
-                            }
-
-                            showAccountScreen -> {
-                                val authViewModel = viewModel {
-                                    AuthViewModel(signupAuth)
-                                }
-
-                                MainLayout(showTopBar = false) {
-                                    AuthScreen(
-                                        authViewModel,
-                                        onContinueAsGuest = {
-                                            continueAsGuest = true
-                                            appNicknameSession.signIn("Guest")
-                                        }
-                                    )
-                                }
-                            }
-
-                            else -> Unit
-                        }
-                    }
+                    AppSessionGate(
+                        isRestoring = accountSession.value == AccountSession.Restoring,
+                        showAccountScreen = showAccountScreen,
+                        authRepository = signupAuth,
+                        onContinueAsGuest = {
+                            continueAsGuest = true
+                            appNicknameSession.signIn("Guest")
+                        },
+                    )
                 } else {
                     val activeTripId = tripsStore.activeTrip?.id
                     if (activeTripId != null) {
@@ -434,6 +427,43 @@ internal fun App(
                 }
                 DebugModeDialog(debugMode)
             }
+        }
+    }
+}
+
+/** Hosts the parked shared map alongside the session-restoring indicator or authentication screen. */
+@Composable
+private fun AppSessionGate(
+    isRestoring: Boolean,
+    showAccountScreen: Boolean,
+    authRepository: AuthRepository,
+    onContinueAsGuest: () -> Unit,
+) {
+    val mapHost = LocalSharedTransitMapHost.current
+    Box(Modifier.fillMaxSize()) {
+        mapHost?.invoke(Modifier.matchParentSize(), false)
+        when {
+            isRestoring -> CircularProgressIndicator()
+            showAccountScreen -> {
+                val authViewModel = viewModel { AuthViewModel(authRepository) }
+                if (LocalBrowserLayout.current) {
+                    var showLogin by rememberSaveable { mutableStateOf(false) }
+                    if (showLogin) {
+                        val authState by authViewModel.state.collectAsStateWithLifecycle()
+                        Column(Modifier.fillMaxSize()) {
+                            WebEntryHeader("Back", onAction = { showLogin = false }, enabled = !authState.submitting)
+                            Box(Modifier.fillMaxWidth().weight(1f)) {
+                                AuthScreen(authViewModel, onContinueAsGuest = onContinueAsGuest)
+                            }
+                        }
+                    } else {
+                        WebLandingPage(onSignIn = { showLogin = true }, onContinueAsGuest = onContinueAsGuest)
+                    }
+                } else MainLayout(showTopBar = false) {
+                    AuthScreen(authViewModel, onContinueAsGuest = onContinueAsGuest)
+                }
+            }
+            else -> Unit
         }
     }
 }

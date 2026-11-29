@@ -6,7 +6,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.math.ceil
 import kotlin.time.Instant
 
-/** Stop departure countdown and Montreal clock time, using fresh estimates or the schedule. */
+/** Labels a transit leg and adds the Montréal departure time when one is available. */
 internal fun transitDepartureSummary(leg: RouteLeg, routeLabel: String?, nowMillis: Long): String {
     val mode = when (leg.transportId.value) {
         "bus" -> "Bus"
@@ -27,11 +27,11 @@ internal fun transitDepartureSummary(leg: RouteLeg, routeLabel: String?, nowMill
     } else null
     val lineName = metroColour?.let { "$name ($it)" } ?: name
     val line = if (lineName.isBlank()) mode else "$mode $lineName"
-    val timing = leg.transitTiming ?: return "$line - time unavailable"
+    val timing = leg.transitTiming ?: return line
     val estimate = timing.estimatedDeparture.takeIf { timing.realtimeApplied && timing.predictionsFreshAt(nowMillis) }
     val departure = listOfNotNull(estimate, timing.scheduledDeparture).firstNotNullOfOrNull {
         runCatching { Instant.parse(it) }.getOrNull()
-    } ?: return "$line - time unavailable"
+    } ?: return line
     val local = departure.toLocalDateTime(TimeZone.of("America/Toronto"))
     val clock = "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
     val remaining = departure.toEpochMilliseconds() - nowMillis

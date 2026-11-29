@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="640" viewBox="0 0 800 640">
+  <rect width="800" height="640" fill="#EFF2EB"/>
+  <!-- An illustrative street grid, Mount Royal, and the St. Lawrence shoreline. -->
+  <g transform="rotate(-29 400 320)" fill="none" stroke="#FFFFFF">
+    <path stroke-width="7" d="M-80 -240V890M-30 -240V890M20 -240V890M70 -240V890M120 -240V890M170 -240V890M220 -240V890M270 -240V890M320 -240V890M370 -240V890M420 -240V890M470 -240V890M520 -240V890M570 -240V890M620 -240V890M670 -240V890M720 -240V890M770 -240V890M820 -240V890M870 -240V890M920 -240V890"/>
+    <path stroke-width="5" d="M-220 -40H1040M-220 0H1040M-220 40H1040M-220 80H1040M-220 120H1040M-220 160H1040M-220 200H1040M-220 240H1040M-220 280H1040M-220 320H1040M-220 360H1040M-220 400H1040M-220 440H1040M-220 480H1040M-220 520H1040M-220 560H1040M-220 600H1040M-220 640H1040M-220 680H1040M-220 720H1040"/>
+  </g>
+  <path fill="#C8DFB3" d="M-30 212Q50 176 97 119T194 113Q228 126 218 172T281 239Q302 269 255 301L164 342Q76 365 28 320L-30 302Z"/>
+  <g fill="none" stroke="#AECBA0" stroke-width="2">
+    <path d="M-12 254Q60 223 105 162T181 139Q203 147 188 186T245 252Q257 270 188 298T36 292"/>
+    <path d="M12 258Q74 226 116 179T166 157Q180 161 167 199T211 254Q211 270 157 287T64 283"/>
+  </g>
+  <path fill="#B4DCE3" d="M357 661Q427 583 505 550T638 464Q691 405 827 376V661Z"/>
+  <path fill="none" stroke="#FCFCF7" stroke-width="10" d="M339 657Q430 566 495 542T628 455Q696 390 829 367"/>
+  <path fill="#CCE3B9" d="M666 577Q671 544 696 521T724 488Q738 477 741 491T710 551Q688 587 666 594Z"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#DADED1" stroke-width="16" d="M-25 438L144 349L255 353L610 154L832 132M131 664L249 532L470 410L783 237"/>
+    <path stroke="#FFFFFF" stroke-width="11" d="M-25 438L144 349L255 353L610 154L832 132M131 664L249 532L470 410L783 237"/>
+    <path stroke="#FFFFFF" stroke-width="18" d="M92 471L241 389L299 389L493 280L549 280L625 237"/>
+    <path stroke="#0076B3" stroke-width="10" d="M92 471L241 389L299 389L493 280L549 280L625 237"/>
+  </g>
+  <g fill="white" stroke="#28454C" stroke-width="4">
+    <circle cx="92" cy="471" r="10"/><circle cx="241" cy="389" r="7"/>
+    <circle cx="299" cy="389" r="7"/><circle cx="493" cy="280" r="7"/>
+  </g>
+  <circle cx="625" cy="237" r="16" fill="#98CA45" stroke="#28454C" stroke-width="3"/>
+  <circle cx="625" cy="237" r="6" fill="#28454C"/>
+</svg>

@@ -53,6 +53,24 @@ sign-in, maps, and trip generation. Remote trip generation requires a running
 configured server and a signed-in account. Guest mode is available for local
 development; it cannot access the authenticated public generation service.
 
+## Serve the production web planner
+
+From the repository root, build the web distribution and serve it with Caddy 2:
+
+```sh
+./gradlew :webApp:jsBrowserDistribution
+caddy run --config webApp/Caddyfile
+```
+
+Open `https://localhost`. Caddy serves the distribution and forwards
+`POST /v1/trips/generate`, including the user's bearer token, to the Kotlin
+generation API at `127.0.0.1:18088`. For a public deployment, set `WEB_ADDRESS`
+to the site's domain and enable `PUBLIC_API=true` with Supabase authentication
+on the [generation server](backend/README.md). If that server is hosted elsewhere,
+set `TRIP_API_UPSTREAM` to its HTTPS origin (e.g. `https://routing.example.org`).
+Set `WEB_ROOT` if serving the built files from another directory. Webpack's
+development proxy accepts `-PgenerationEndpoint` for local runs.
+
 ## Current prototype limits
 
 Live GPS tracking is the default on Android, while Desktop and Web hosts without
