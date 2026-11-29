@@ -21,6 +21,9 @@ import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.example.rnd_transit_mtl.View.main.TransitOpeningScreen
 import com.example.rnd_transit_mtl.View.main.Trip33Sample
+import com.example.rnd_transit_mtl.View.main.rememberMainPlannerSession
+import com.example.rnd_transit_mtl.View.compass.WebCompassScreen
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.layout.BrowserLayout
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
@@ -102,6 +105,7 @@ class WebCompassFlowTest {
                 LocalLifecycleOwner provides lifecycleOwner,
                 LocalViewModelStoreOwner provides models,
                 com.example.rnd_transit_mtl.layout.LocalBrowserLayout provides true,
+                LocalBrowserPlatform provides true,
                 LocalDebugModeState provides debugMode,
                 LocalTripsStore provides store,
                 LocalNavigator provides navigator,
@@ -111,15 +115,34 @@ class WebCompassFlowTest {
                 LocalTransitMap provides if (liveMap) ({ data, _ -> SideEffect { mapData = data } }) else null
             ) {
                 RNDTransitTheme {
+                    val plannerSession = rememberMainPlannerSession()
+                    val transports = listOf(
+                        TransportType(TransportId("walk"), "Walk", false),
+                        TransportType(TransportId("bus"), "Bus", true),
+                        TransportType(TransportId("metro"), "Metro", true),
+                    )
                     BrowserLayout {
                         browserActions = LocalBrowserPlannerActions.current
                         when (navigator.current) {
-                            MainScreenKey -> TransitOpeningScreen(listOf(TransportType(TransportId("walk"), "Walk", false),
-                                TransportType(TransportId("bus"), "Bus", true), TransportType(TransportId("metro"), "Metro", true)), emptyList(),
-                                onOpenCurrentTrip = { navigation.openCurrentTrip(it) }, sampleOutcome = outcome)
+                            MainScreenKey -> TransitOpeningScreen(
+                                transports, emptyList(), plannerSession = plannerSession,
+                                onOpenCurrentTrip = { navigation.openCurrentTrip(it) }, sampleOutcome = outcome,
+                            )
                             EmptyTripScreenKey -> com.example.rnd_transit_mtl.layout.WebEmptyTripContent { navigation.returnToPlanner() }
-                            CompassScreenKey -> com.example.rnd_transit_mtl.View.compass.WebCompassScreen(store.activeTrip,
-                                store.pendingReviewTripId?.let { { navigation.recoverPendingReview(); Unit } }) { navigation.returnToPlanner() }
+                            CompassScreenKey -> if (store.activeTrip != null || store.pendingReviewTripId != null) {
+                                WebCompassScreen(
+                                    trip = store.activeTrip,
+                                    onReview = store.pendingReviewTripId?.let {
+                                        { navigation.recoverPendingReview(); Unit }
+                                    },
+                                    onOpenMap = { navigation.returnToPlanner() },
+                                )
+                            } else {
+                                TransitOpeningScreen(
+                                    transports, emptyList(), plannerSession = plannerSession,
+                                    onReturnToMap = { navigation.returnToPlanner() }, sampleOutcome = outcome,
+                                )
+                            }
                             else -> Unit
                         }
                     }
@@ -138,7 +161,8 @@ class WebCompassFlowTest {
         private fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
         private fun SemanticsNode.matches(label: String) =
             config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
-                config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+                config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true ||
+                config.getOrNull(SemanticsActions.OnClick)?.label == label
         fun has(label: String) = nodes().any { it.matches(label) }
         fun click(label: String) {
             val node = nodes().first { it.matches(label) }
@@ -331,11 +355,7 @@ class WebCompassFlowTest {
             assertFalse(host.has("Current trip"))
             host.click("Compass")
             host.await("Generate compass trip")
-            host.click("Trip preferences")
-            host.await("Time available (minutes)")
-            host.activate("Done")
-            host.render(24)
-            host.await("Generate compass trip")
+            assertTrue(host.has("30 min · Walk · From your trip preferences"))
             assertNull(host.store.activeTrip)
             host.click("Generate compass trip")
             host.await("Compass mode")
@@ -373,10 +393,11 @@ class WebCompassFlowTest {
             host.render()
             host.planner.setMinutes(37)
             host.render()
-            host.browserActions.compassRequested = true
-            host.render(1)
-            host.browserActions.compassRequested = true
-            host.await("Compass") { host.navigator.current == CompassScreenKey }
+            host.click("Compass")
+            host.await("Generate compass trip")
+            host.click("Generate compass trip")
+            host.await("Compass mode")
+            assertEquals(CompassScreenKey, host.navigator.current)
             val trip = assertNotNull(host.store.activeTrip)
             assertEquals(37,trip.plannedMinutes)
             assertEquals(TripActionResult.Applied,host.store.updateRouteProgress(trip.id,0.3f))
@@ -390,17 +411,53 @@ class WebCompassFlowTest {
             assertTrue(host.store.completedTrips.isEmpty())
         }
     }
+    @Test fun compassSearchShowsSharedLoadingAndCancelsWithoutOpeningMap() = runBlocking(Dispatchers.Main) {
+        val request = CompletableDeferred<BackendGenerationRequest>()
+        val cancelled = CompletableDeferred<Unit>()
+        val backend = BackendTripGenerator(post = { body, _ ->
+            request.complete(Json.decodeFromString<BackendGenerationRequest>(body))
+            try {
+                kotlinx.coroutines.awaitCancellation()
+            } finally {
+                cancelled.complete(Unit)
+            }
+        })
+        val origin = Place("Confirmed pin", GeoPoint(45.50, -73.60))
+        Host(Trip33Sample.Normal, liveMap = true, backend = backend).use { host ->
+            host.render()
+            host.planner.setOrigin(origin)
+            host.planner.setMinutes(37)
+            host.render()
+            host.click("Compass")
+            host.await("Generate compass trip")
+            host.click("Generate compass trip")
+            host.await("Looking around...")
+            assertTrue(host.has("Compass · Generating a trip"))
+            assertEquals(CompassScreenKey, host.navigator.current)
+            assertNull(host.store.activeTrip)
+            assertEquals(origin, request.await().origin)
+            assertEquals(37, request.await().plannedMinutes)
+            host.click("Cancel search")
+            host.await("Generate compass trip")
+            assertTrue(cancelled.isCompleted)
+            assertEquals(CompassScreenKey, host.navigator.current)
+        }
+    }
+
     @Test fun compassFailureKeepsPlannerChoicesAndNoActiveTrip() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.NoRoute).use { host ->
             host.render(); host.planner.setMinutes(45); host.render()
             val choices = host.planner.uiState.value
-            host.browserActions.compassRequested = true
-            host.await("No trip fits these choices")
+            host.click("Compass")
+            host.await("Generate compass trip")
+            host.click("Generate compass trip")
+            host.await("No trip fits these choices. Try more time or different transport.")
             assertNull(host.store.activeTrip)
-            assertEquals(choices,host.planner.uiState.value)
-            assertEquals(MainScreenKey,host.navigator.current)
-            host.browserActions.mapRequest++
+            assertEquals(choices, host.planner.uiState.value)
+            assertEquals(CompassScreenKey, host.navigator.current)
+            host.click("Open map")
             host.render()
+            assertEquals(MainScreenKey, host.navigator.current)
             assertTrue(host.has("GO"))
             assertEquals(choices,host.planner.uiState.value)
         }

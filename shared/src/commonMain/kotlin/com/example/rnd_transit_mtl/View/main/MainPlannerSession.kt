@@ -17,7 +17,7 @@ import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
 import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
 import com.example.rnd_transit_mtl.data.generation.WildExploration
-import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.simulation.WildModeSimulation
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
@@ -49,7 +49,7 @@ internal class MainPlannerSession(
 @Composable
 internal fun rememberMainPlannerSession(isExplorationVisible: Boolean = true): MainPlannerSession {
     val liveMap = LocalTransitMap.current != null
-    val browserSampleMap = LocalBrowserLayout.current && LocalBackendTripGenerator.current != null
+    val browserSampleMap = LocalBrowserPlatform.current && LocalBackendTripGenerator.current != null
     var savedDraft by rememberSaveable {
         val defaults = MainPlannerState()
         val origin = when {

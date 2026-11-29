@@ -143,7 +143,8 @@ fun ActiveMapContent(
         userPosition != null
     }
     val reference = trip.id.value.takeLast(3)
-    val positionLabel = resolvePositionLabel(sampleStateLabel, simulationEnabled, locationState, userPosition)
+    val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
+    val positionLabel = resolvePositionLabel(sampleStateLabel, simulationEnabled, locationState, userPosition, browser)
 
     var followPosition by rememberSaveable(trip.id) { mutableStateOf(false) }
     var retainedMapProgress by rememberSaveable(trip.id) { mutableFloatStateOf(fraction) }
@@ -395,7 +396,14 @@ private fun resolvePositionLabel(
     simulationEnabled: Boolean,
     locationState: TripLocationState,
     userPosition: GeoPoint?,
+    browser: Boolean,
 ): String? = sampleStateLabel ?: when {
+    !simulationEnabled && browser && (locationState == TripLocationState.LowAccuracy ||
+        locationState == TripLocationState.MatchedLowAccuracy) -> if (userPosition == null) {
+        "Low accuracy"
+    } else {
+        "Approximate location · Low accuracy"
+    }
     !simulationEnabled && locationState == TripLocationState.LastKnown -> "Last known position"
     !simulationEnabled && locationState == TripLocationState.LowAccuracy -> "Low GPS accuracy"
     !simulationEnabled && locationState == TripLocationState.MatchedLowAccuracy -> "Estimated position · Low GPS accuracy"

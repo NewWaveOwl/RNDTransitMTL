@@ -19,9 +19,6 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.BorderStroke
-import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
-import com.example.rnd_transit_mtl.navigation.LocalNavigator
-import com.example.rnd_transit_mtl.navigation.CompassScreenKey
 import com.example.rnd_transit_mtl.model.ids.ZoneId
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import androidx.compose.ui.text.font.FontWeight
@@ -84,8 +81,6 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
 ) {
     var recenter by rememberSaveable { mutableStateOf(0) }
     var showPreferences by rememberSaveable { mutableStateOf(false) }
-    val actions = LocalBrowserPlannerActions.current
-    val compassPreferences = actions.compassPreferencesRequested
     var expandedMode by remember { mutableStateOf<TransportId?>(null) }
     val liveMap = LocalTransitMap.current != null
     val location = LocalPlannerLocation.current
@@ -230,31 +225,16 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
             }
         }
     }
-    if ((showPreferences || compassPreferences) && controlsVisible) {
-        val navigator = LocalNavigator.current
+    if (showPreferences && controlsVisible) {
         val focus = LocalFocusManager.current
         fun closePreferences() {
             focus.clearFocus()
             showPreferences = false
-            if (compassPreferences) {
-                actions.compassPreferencesRequested = false
-                navigator.open(CompassScreenKey)
-            }
         }
         AlertDialog(
             onDismissRequest = ::closePreferences,
             title = { Text("Trip preferences") },
-            text = {
-                Column(Modifier.heightIn(max = 420.dp)) {
-                    if (compassPreferences) {
-                        TimeInput("Time available (minutes)", minutes.toString(), enabled, Modifier.fillMaxWidth()) {
-                            it.trim().toIntOrNull()?.takeIf { value -> value in 5..360 }?.let(onMinutesChange)
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Box(Modifier.weight(1f, fill = false)) { preferences() }
-                }
-            },
+            text = { Box(Modifier.heightIn(max = 420.dp)) { preferences() } },
             confirmButton = { TextButton(onClick = ::closePreferences) { Text("Done") } },
         )
     }

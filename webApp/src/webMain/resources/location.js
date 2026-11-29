@@ -1,6 +1,12 @@
 // Platform bridge used by both Kotlin/JS and Kotlin/Wasm.
 const locationOptions = { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 };
 
+function rndIsPhoneBrowser() {
+    return navigator.userAgentData?.mobile === true ||
+        /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent) ||
+        window.matchMedia("(max-width: 599px) and (pointer: coarse)").matches;
+}
+
 function readTransitLocation(onFix) {
     return ({ coords, timestamp }) => {
         onFix(coords.latitude, coords.longitude, coords.accuracy, timestamp, coords.speed ?? -1);

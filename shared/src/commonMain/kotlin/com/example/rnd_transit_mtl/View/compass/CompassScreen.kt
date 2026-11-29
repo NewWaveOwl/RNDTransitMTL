@@ -114,6 +114,7 @@ internal fun CompassScreen(
     wildExploration: WildExploration? = null,
     onEndWildMode: (() -> Unit)? = null,
 ) {
+    val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
     val setControlsVisible = LocalSetCompassControlsVisible.current
     val plannerCompass = plannedMinutes != null
     val toggle by rememberUpdatedState { setControlsVisible?.invoke(!controlsVisible) }
@@ -172,7 +173,7 @@ internal fun CompassScreen(
         CompassState.PermissionRequired -> "Location permission required"
         CompassState.LocationUnavailable -> "Location unavailable"
         CompassState.LocationStale -> "Location out of date"
-        CompassState.LowAccuracy -> "Waiting for a more accurate location"
+        CompassState.LowAccuracy -> if (browser) "Low accuracy" else "Waiting for a more accurate location"
         is CompassState.Arrived -> "Arrived"
         is CompassState.Direction -> if (state.northUp) "Device heading unavailable" else null
     }
@@ -369,7 +370,12 @@ private fun CompassPlannerActions(
                     .clip(shape)
                     .alpha(if (canGenerate) 1f else 0.6f)
                     .background(Brush.horizontalGradient(listOf(TransitMain, TransitSelected)))
-                    .clickable(enabled = canGenerate, role = Role.Button, onClick = { onGenerate?.invoke() }),
+                    .clickable(
+                        enabled = canGenerate,
+                        onClickLabel = "Generate compass trip",
+                        role = Role.Button,
+                        onClick = { onGenerate?.invoke() },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text("GO", color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)

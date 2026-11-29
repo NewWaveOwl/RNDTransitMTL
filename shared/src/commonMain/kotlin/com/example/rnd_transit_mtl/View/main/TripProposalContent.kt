@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
@@ -231,6 +233,7 @@ private fun ProposalSummarySheet(
     onEditSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
     Column(modifier = modifier) {
         if (!liveMap) SampleMapAttribution(Modifier.padding(start = 8.dp))
 
@@ -245,12 +248,17 @@ private fun ProposalSummarySheet(
         ) {
             BasicTextField(
                 value = nameDraft,
-                onValueChange = onNameChange,
+                onValueChange = { name ->
+                    onNameChange(if (browser) name.replace('\n', ' ').replace('\r', ' ') else name)
+                },
                 readOnly = !canRename,
-                singleLine = true,
+                singleLine = !browser,
+                maxLines = if (browser) 3 else 1,
+                keyboardOptions = if (browser) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
                 textStyle = TextStyle(
                     color = TransitWhite,
                     fontSize = 26.sp,
+                    lineHeight = if (browser) 34.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
                     fontWeight = FontWeight.Bold,
                 ),
                 cursorBrush = SolidColor(TransitWhite),

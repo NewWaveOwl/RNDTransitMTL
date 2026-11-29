@@ -11,12 +11,14 @@ import com.example.rnd_transit_mtl.data.location.ForegroundPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import kotlinx.coroutines.delay
 
 private typealias BrowserFix = (Double, Double, Double, Double, Double) -> Unit
+private external fun rndIsPhoneBrowser(): Boolean
 private external fun rndWatchLocation(onFix: BrowserFix, onError: (Int) -> Unit): Int
 private external fun rndRefreshLocation(onFix: BrowserFix, onError: (Int) -> Unit)
 private external fun rndClearLocation(watch: Int)
@@ -26,6 +28,7 @@ internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -
 @Composable
 fun BrowserApp(generationEndpoint: String) {
     val location = remember { BrowserLocation() }
+    val phoneBrowser = remember { rndIsPhoneBrowser() }
     val mapRenderer = browserTransitMap
     val renderer: (@Composable (TransitMapData, Modifier) -> Unit)? = remember(mapRenderer) {
         mapRenderer?.let { map ->
@@ -47,7 +50,8 @@ fun BrowserApp(generationEndpoint: String) {
         }
     }
     CompositionLocalProvider(
-        LocalBrowserLayout provides true,
+        LocalBrowserPlatform provides true,
+        LocalBrowserLayout provides !phoneBrowser,
         LocalPlannerLocation provides location.session,
         LocalTransitMap provides renderer,
     ) {

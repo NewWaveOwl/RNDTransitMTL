@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl.View.main
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -11,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.current_trip.ActiveMapSurface
@@ -42,9 +44,22 @@ internal fun WebTripProposalContent(trip: Trip,scheduled: Boolean,nowMillis: Lon
                 val summary: @Composable () -> Unit = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Your trip",color = TransitMain,fontWeight = FontWeight.Bold)
-                        OutlinedTextField(name,{ name = it; if(it.isNotBlank()) onRename?.invoke(it.trim()) },readOnly = onRename == null,singleLine = true,
-                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Trip name" }.onFocusChanged { if(!it.isFocused && name.isBlank()) name = trip.title },
-                            textStyle = LocalTextStyle.current.copy(fontSize = 28.sp,fontWeight = FontWeight.Bold))
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { value ->
+                                name = value.replace('\n', ' ').replace('\r', ' ')
+                                if (name.isNotBlank()) onRename?.invoke(name.trim())
+                            },
+                            readOnly = onRename == null,
+                            maxLines = 3,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            modifier = Modifier.fillMaxWidth()
+                                .semantics { contentDescription = "Trip name" }
+                                .onFocusChanged { if (!it.isFocused && name.isBlank()) name = trip.title },
+                            textStyle = LocalTextStyle.current.copy(
+                                fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
+                            ),
+                        )
                         Text("${resolveProposalDurationMinutes(trip, scheduled)} min · ${(trip.distanceKm * 10).roundToInt() / 10.0} km")
                         Text(if(trip.routedDurationSeconds == null) "Sample route · straight-line preview" else "Generated route")
                         error?.let { Text(it,color = MaterialTheme.colorScheme.error) }

@@ -10,6 +10,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripLifecycleEffect
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripSimulationLoopEffect
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.TripRouteGeometry
 import com.example.rnd_transit_mtl.simulation.ActiveTripSimulation
@@ -26,6 +28,14 @@ internal fun ActiveCompassScreen(
     onOpenMap: () -> Unit,
 ) {
     val playback = rememberCompassSimulation(active, isDestinationActive)
+    val location = LocalPlannerLocation.current
+    val browser = LocalBrowserPlatform.current
+    val usesLiveLocation = playback == null
+    LaunchedEffect(browser, isDestinationActive, usesLiveLocation, location) {
+        if (browser && isDestinationActive && usesLiveLocation && location?.currentUpdate == null) {
+            location?.request()
+        }
+    }
     CompassScreen(
         activeTrip = active.trip,
         onOpenMap = onOpenMap,

@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rnd_transit_mtl.View.compass.LocalCompassControlsVisible
+import com.example.rnd_transit_mtl.View.compass.LocalSetCompassControlsVisible
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLogoClick
@@ -27,18 +29,13 @@ import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
 
+// Browser capabilities remain available when a phone uses the shared mobile layout.
+internal val LocalBrowserPlatform = staticCompositionLocalOf { false }
 val LocalBrowserLayout = staticCompositionLocalOf { false }
 
 class BrowserPlannerActions {
     var compassSetupRequested by mutableStateOf(false)
-    var compassPreferencesRequested by mutableStateOf(false)
-    var compassRequested by mutableStateOf(false)
     var mapRequest by mutableStateOf(0)
-    fun clearCompassRequests() {
-        compassRequested = false
-        compassSetupRequested = false
-        compassPreferencesRequested = false
-    }
     var revealedTripIds by mutableStateOf<Set<String>>(emptySet())
 }
 
@@ -71,14 +68,23 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
     val focus = LocalFocusManager.current
     val actions = remember { BrowserPlannerActions() }
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val isCompass = navigator.current == CompassScreenKey
+    var compassControlsVisible by remember(isCompass) { mutableStateOf(false) }
 
     fun map() {
-        actions.clearCompassRequests()
+        actions.compassSetupRequested = false
         actions.mapRequest++
         navigation.returnToPlanner(preserveReviewDraft = true)
     }
 
-    CompositionLocalProvider(LocalBrowserPlannerActions provides actions, LocalContentColor provides TransitComplementary) {
+    CompositionLocalProvider(
+        LocalBrowserPlannerActions provides actions,
+        LocalContentColor provides TransitComplementary,
+        LocalCompassControlsVisible provides compassControlsVisible,
+        LocalSetCompassControlsVisible provides if (isCompass) {
+            { visible: Boolean -> compassControlsVisible = visible }
+        } else null,
+    ) {
         BoxWithConstraints(Modifier.fillMaxSize().background(TransitWhite)) {
             val overlayDrawer = maxWidth < 1000.dp
             val showRail = maxWidth >= 540.dp
@@ -127,7 +133,7 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                                 .clickable(role = Role.Button) {
                                     focus.clearFocus()
                                     if (overlayDrawer) expanded = false
-                                    actions.clearCompassRequests()
+                                    actions.compassSetupRequested = false
                                     when (label) {
                                         "Map" -> map()
                                         "Current trip" -> store.activeTrip?.let { navigation.openCurrentTrip(it, preserveReviewDraft = true) }
@@ -196,7 +202,7 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                             onClick = {
                                 focus.clearFocus()
                                 if (overlayDrawer) expanded = false
-                                actions.clearCompassRequests()
+                                actions.compassSetupRequested = false
                                 navigator.open(SharedScreenKey)
                             },
                         ) { Text("Shared", fontSize = if (smallHeader) 14.sp else LocalTextStyle.current.fontSize, maxLines = 1) }
@@ -205,7 +211,7 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                         onClick = {
                             focus.clearFocus()
                             if (overlayDrawer) expanded = false
-                            actions.clearCompassRequests()
+                            actions.compassSetupRequested = false
                             navigation.openSection(ProfileScreenKey, preserveReviewDraft = true)
                         },
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = if (smallHeader) 6.dp else 24.dp)

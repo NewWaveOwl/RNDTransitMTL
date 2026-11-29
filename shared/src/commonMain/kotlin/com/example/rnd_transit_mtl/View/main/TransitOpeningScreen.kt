@@ -33,6 +33,7 @@ import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
 import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
 import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.data.generation.WildModeOffer
+import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.awaitFreshFix
@@ -96,6 +97,7 @@ internal fun TransitOpeningScreen(
 ) {
     val browserNavigator = LocalNavigator.current
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current
+    val webPlatform = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
     val browserActions = com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions.current
     var compassGeneration by remember { mutableStateOf(false) }
     val tripsStore = LocalTripsStore.current
@@ -103,7 +105,7 @@ internal fun TransitOpeningScreen(
     val liveMap = LocalTransitMap.current != null
     val location = LocalPlannerLocation.current
     val backendGenerator = LocalBackendTripGenerator.current
-    val routeFromSampleMap = browser && !liveMap && backendGenerator != null
+    val routeFromSampleMap = webPlatform && !liveMap && backendGenerator != null
     val generator = remember(location?.containsPoint) {
         MockTripGenerator(routingService = FakeRoutingService(containsPoint = location?.containsPoint))
     }
@@ -263,8 +265,8 @@ internal fun TransitOpeningScreen(
 
     var defaultOriginStatus by remember { mutableStateOf<String?>(null) }
     var requestedBrowserLocation by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(browser, liveMap, isDestinationActive, location) {
-        if (browser && liveMap && isDestinationActive && location != null && !requestedBrowserLocation &&
+    LaunchedEffect(webPlatform, liveMap, isDestinationActive, location, onReturnToMap) {
+        if (webPlatform && onReturnToMap == null && liveMap && isDestinationActive && location != null && !requestedBrowserLocation &&
             !planner.originIsManual && planner.originPlace == null && canChangeInputs()
         ) {
             requestedBrowserLocation = true
@@ -381,7 +383,7 @@ internal fun TransitOpeningScreen(
             fun fail(kind: Trip33Failure, message: String = "", offer: WildModeOffer? = null) {
                 if (proposalGuard.complete(token, null)) {
                     failureName = kind.name
-                    wildOfferJson = offer?.takeIf { liveMap && !browser }?.let { Json.encodeToString(it) }
+                    wildOfferJson = offer?.takeIf { liveMap }?.let { Json.encodeToString(it) }
                     failureMessage = if (proposal != null) {
                         message.ifBlank { "No new trip could be generated. Your last trip is still available." }
                     } else message
@@ -484,24 +486,6 @@ internal fun TransitOpeningScreen(
                 proposal != null && proposalGuard.canStart(proposal.id) -> startProposal(proposal, openCompass = true)
                 processingAction -> compassGeneration = true
                 else -> browserNavigator.open(CompassScreenKey)
-            }
-        }
-    }
-
-    LaunchedEffect(browserActions.compassRequested, isDestinationActive, generationBounds, proposal?.id) {
-        if (browser && browserActions.compassRequested && isDestinationActive &&
-            (generationBounds != null || liveMap || proposal != null)
-        ) {
-            browserActions.compassRequested = false
-            when {
-                tripsStore.activeTrip != null || tripsStore.pendingReviewTripId != null ->
-                    browserNavigator.open(CompassScreenKey)
-                processingAction -> compassGeneration = true
-                proposal != null && proposalGuard.canStart(proposal.id) -> startProposal(proposal, openCompass = true)
-                else -> {
-                    compassGeneration = true
-                    performPrimaryAction()
-                }
             }
         }
     }
@@ -762,6 +746,9 @@ internal fun TransitOpeningScreen(
             onRequestLocation = { location?.request() },
             locationState = when {
                 simulationEnabled -> TripLocationState.Sample
+                webPlatform && location?.fix?.accuracyMeters?.let {
+                    it > TRIP_LOCATION_MAX_ACCURACY_METERS
+                } == true -> TripLocationState.LowAccuracy
                 location?.fix != null -> TripLocationState.Live
                 else -> TripLocationState.NotTracking
             },
