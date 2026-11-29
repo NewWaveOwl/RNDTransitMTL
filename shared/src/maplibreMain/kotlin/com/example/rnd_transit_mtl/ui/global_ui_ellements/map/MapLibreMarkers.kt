@@ -18,10 +18,13 @@ import com.example.rnd_transit_mtl.model.geo.uncertaintyRing
 import com.example.rnd_transit_mtl.model.trip.RouteLeg
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import org.jetbrains.compose.resources.painterResource
+import org.maplibre.compose.camera.CameraAnimation
+import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.layers.CircleLayer
 import org.maplibre.compose.layers.FillLayer
 import org.maplibre.compose.layers.LineLayer
+import org.maplibre.compose.map.MapState
 import org.maplibre.compose.overlay.MapOverlayScope
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
@@ -78,6 +81,35 @@ internal fun AccuracyArea(point: GeoPoint, meters: Double) {
         source = source,
         color = const(Color(0x88FFBA00)),
         width = const(AccuracyRingOutlineWidth),
+    )
+}
+
+/** A Wild Mode bearing uses a dashed line distinct from routed trip geometry. */
+@Composable
+internal fun WildDirectionLine(points: List<GeoPoint>) {
+    val source = rememberGeoJsonSource(remember(points) { GeoJsonData.JsonString(linesGeoJson(listOf(points))) })
+    LineLayer(
+        id = "wild-direction",
+        source = source,
+        color = const(TransitComplementary),
+        width = const(4.dp),
+        dasharray = const(listOf<Number>(2, 2)),
+    )
+}
+
+internal suspend fun MapState.fitWildDirection(data: TransitMapData) {
+    val points = data.directionLine
+    val bounds = BoundingBox(
+        west = points.minOf { it.longitude }, south = points.minOf { it.latitude },
+        east = points.maxOf { it.longitude }, north = points.maxOf { it.latitude },
+    )
+    val viewport = awaitViewport()
+    val padding = data.visibleMapPadding(viewport.size.height)
+    val margin = minOf(24.dp, viewport.size.width / 4, (viewport.size.height - padding.top - padding.bottom) / 4)
+    animateCameraToBounds(
+        bounds,
+        CameraFit(fitPadding = DpPadding(margin, padding.top + margin, margin, padding.bottom + margin)),
+        CameraAnimation.Ease.Standard,
     )
 }
 

@@ -104,7 +104,11 @@ internal fun GOBox(
             modifier = Modifier
                 .width(if (actionLabel == "Resume trip") GoBoxResumeActionWidth else GoBoxActionWidth)
                 .fillMaxHeight()
-                .clickable(enabled = actionEnabled, onClick = onGo)
+                .clickable(
+                    enabled = actionEnabled,
+                    onClickLabel = if (actionLabel == "GO") "Generate trip" else null,
+                    onClick = onGo,
+                )
                 .semantics { contentDescription = actionLabel },
             contentAlignment = Alignment.Center,
         ) {

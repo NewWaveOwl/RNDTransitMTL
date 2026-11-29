@@ -2,8 +2,11 @@ package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.AchievementRepository
-import com.example.rnd_transit_mtl.data.trips.LocalAchievementRepository
+import com.example.rnd_transit_mtl.data.trips.LocalProfileAchievementCache
+import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.ProfileAchievementCache
 import com.example.rnd_transit_mtl.data.trips.SupabaseAchievementRepository
+import com.example.rnd_transit_mtl.data.trips.WildModeAchievement
 import com.example.rnd_transit_mtl.View.landing.WebLandingPage
 import com.example.rnd_transit_mtl.View.landing.WebEntryHeader
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
@@ -51,6 +54,7 @@ import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.layout.MainLayout
+import com.example.rnd_transit_mtl.layout.aboveNavigationBar
 import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
@@ -245,15 +249,31 @@ internal fun App(
 
             val owner = (accountSession.value as? AccountSession.SignedIn)
                 ?.userId
+            val achievementCache = remember(identity, achievementRepository) {
+                achievementRepository?.let { ProfileAchievementCache(identity, it) }
+            }
+            val wildAchievement = remember(identity) { WildModeAchievement(identity) }
+            val wildAwardPending = wildAchievement.needsSync
+            LaunchedEffect(owner, achievementRepository, wildAwardPending, achievementCache) {
+                if (owner == null || achievementRepository == null || !wildAwardPending) return@LaunchedEffect
+                var retryDelay = 2_000L
+                while (!tryCloudAction { achievementRepository.recordWildModeCompletion(owner) }) {
+                    delay(retryDelay)
+                    retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
+                }
+                achievementCache?.invalidate()
+                wildAchievement.acknowledgeSync()
+            }
 
-            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox) {
+            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox, achievementCache) {
                 if (owner == null || tripRepository == null) {
                     null
                 } else {
                     outbox?.bind(owner, tripsStore)
                     CloudTrips(
                         tripRepository(UserId(owner)),
-                        tripsStore
+                        tripsStore,
+                        onAchievementProgressChanged = { achievementCache?.invalidate() },
                     )
                 }
             }
@@ -329,7 +349,8 @@ internal fun App(
                 LocalNavigator provides navigator,
                 LocalTripsStore provides tripsStore,
                 LocalCloudTrips provides cloudTrips,
-                LocalAchievementRepository provides achievementRepository,
+                LocalProfileAchievementCache provides achievementCache,
+                LocalWildModeAchievement provides wildAchievement,
                 LocalTripNavigation provides tripNavigation,
                 LocalNicknameSession provides appNicknameSession,
                 LocalAuthRepository provides signupAuth,
@@ -369,7 +390,7 @@ internal fun App(
                             }
                         }
                     }
-                    MainLayout {
+                    MainLayout(contentHandlesBarPadding = true) {
                         Box(Modifier.fillMaxSize()) {
                             val pending =
                                 tripsStore.state.value.pendingFinalTripIds
@@ -406,7 +427,7 @@ internal fun App(
                             val guestStatus = transferStatus
                             if (guestStatus != null) {
                                 Snackbar(
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
                                         TextButton(onClick = { transferRetry++ }) { Text("Retry") }
                                     }
@@ -415,7 +436,7 @@ internal fun App(
                                 }
                             } else if (cloudTrips != null && pending.isNotEmpty() && saveFailed) {
                                 Snackbar(
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
                                         TextButton(onClick = { retry++ }) { Text("Retry") }
                                     }

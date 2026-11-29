@@ -205,7 +205,10 @@ class TripsStore private constructor(
      */
     fun startReturn(trip: Trip, outboundTripId: TripId): TripActionResult = startTrip(trip, outboundTripId)
 
-    private fun startTrip(trip: Trip, outboundTripId: TripId?): TripActionResult {
+    /** An exploration has its own active UI until arrival, then finishes like any other trip. */
+    internal fun recordCompletedExploration(trip: Trip): TripActionResult = startTrip(trip, null, arrived = true)
+
+    private fun startTrip(trip: Trip, outboundTripId: TripId?, arrived: Boolean = false): TripActionResult {
         val current = mutableState.value
 
         if (outboundTripId != null) {
@@ -247,8 +250,11 @@ class TripsStore private constructor(
             )
         }
 
+        val active = ActiveTripState(ownedTrip, elapsedMillis = 0L)
+        if (arrived) return commitCompletion(current, active)
+
         mutableState.value = current.copy(
-            activeTrip = ActiveTripState(ownedTrip, elapsedMillis = 0L),
+            activeTrip = active,
             pendingReviewTripId = if (outboundTripId != null) null else current.pendingReviewTripId
         )
         return TripActionResult.Applied

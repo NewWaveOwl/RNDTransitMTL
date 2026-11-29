@@ -11,7 +11,8 @@ import kotlin.time.TimeSource
 internal class LoopSearch(
     val input: Request, private val routes: List<JsonElement>, private val zones: FareZones,
     private val route: suspend (JsonObject) -> JsonObject, private val departure: Instant,
-    private val timeoutMillis: Long, private val requestId: String, private val diagnostic: (String) -> Unit
+    private val timeoutMillis: Long, private val requestId: String, private val diagnostic: (String) -> Unit,
+    private val originLink: OriginLink? = null,
 ) {
     private val timer = TimeSource.Monotonic.markNow()
     val seed = input.generationSeed ?: Random.nextInt()
@@ -32,20 +33,25 @@ internal class LoopSearch(
                 try { candidate(); completedCandidate = true }
                 catch (cancelled: CancellationException) { throw cancelled }
                 catch (failure: ProviderError) { providerFailure = failure }
+                if (originLink?.confirmedUnavailable == true) break
                 // Cooperate even when geometry rejects a candidate without making an HTTP call.
                 delay(10)
             }
         }
         currentCoroutineContext().ensureActive()
         diagnostic("request=$requestId search=loop-end seed=$seed attempts=$attempts status=${if (best != null) "success" else "no_trip"}")
-        if (best == null && providerFailure != null) throw providerFailure!!
+        if (best == null && providerFailure != null && originLink?.confirmedUnavailable != true) throw providerFailure!!
         return JsonObject((best ?: obj("status" to if (completedCandidate) "no_trip" else "timeout",
             "message" to "No loop found within the search time. Retry or adjust your choices.")) +
             mapOf("generationSeed" to JsonPrimitive(seed), "attempts" to JsonPrimitive(attempts)))
     }
 
-    /** Retry different bearings and sizes; avoid shrinking below useful exploration distances. */
-    fun scale(): Double = 0.65.pow(((attempts - 1) % 5).toDouble())
+    /** On the first retry of each cycle, sample a walking-distance loop if no complete loop has been found. */
+    fun radius(normal: Double, nearby: Double): Double {
+        val step = (attempts - 1) % 5
+        val scaled = normal * 0.65.pow(step.toDouble())
+        return if (step == 1 && best == null) min(scaled, nearby) else scaled
+    }
 
     suspend fun leg(start: JsonObject, target: JsonObject, elapsed: Long): JsonObject? {
         val left = input.minutes * 60L - elapsed
@@ -53,7 +59,7 @@ internal class LoopSearch(
         val result = routeToDestination(input.copy(origin = start, destination = target,
             roundTrip = false, interestZoneCount = 1, compareModes = false, excluded = emptyList(),
             minutes = ((left + 59) / 60).toInt()), routes, zones, route,
-            departure.plusSeconds(elapsed), legTimeout())
+            departure.plusSeconds(elapsed), legTimeout(), originLink.takeIf { elapsed == 0L })
         return result.takeIf { it["status"].text() == "success" &&
             elapsed + it["elapsedSeconds"].number()!! <= input.minutes * 60L }
     }

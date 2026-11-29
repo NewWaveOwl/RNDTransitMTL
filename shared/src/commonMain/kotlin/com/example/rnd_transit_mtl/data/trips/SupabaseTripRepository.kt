@@ -33,6 +33,9 @@ internal class SupabaseTripRepository(
         "*,review:reviews(overall,quality,interesting,fun,comment,image_url)"
     )
     private val writeJson = Json { encodeDefaults = true }
+    // The shared database can add columns (such as group_trip_id) before this
+    // client uses them. History and save read-back both select the full row.
+    private val readJson = Json { ignoreUnknownKeys = true }
 
     override suspend fun importGuestTrips(transfer: GuestTripTransfer) {
         require(transfer.owner == ownerId.value)
@@ -155,7 +158,7 @@ internal class SupabaseTripRepository(
             } else {
                 row
             }
-            Json.decodeFromJsonElement<TripDto>(normalized)
+            readJson.decodeFromJsonElement<TripDto>(normalized)
         }
 
     private fun TripDto.requireTrip(): Trip =

@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -10,7 +11,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -18,19 +25,25 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.example.rnd_transit_mtl.View.compass.LocalCompassControlsVisible
 import com.example.rnd_transit_mtl.View.about.AboutScreen
 import com.example.rnd_transit_mtl.View.authentication.AuthScreen
+import com.example.rnd_transit_mtl.View.compass.ActiveCompassScreen
 import com.example.rnd_transit_mtl.View.compass.CompassScreen
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripScreen
 import com.example.rnd_transit_mtl.View.history.HistoryScreen
 import com.example.rnd_transit_mtl.View.main.MainScreen
+import com.example.rnd_transit_mtl.View.main.TransitOpeningScreen
+import com.example.rnd_transit_mtl.View.main.rememberMainPlannerSession
 import com.example.rnd_transit_mtl.View.profile.ProfileScreen
 import com.example.rnd_transit_mtl.View.settings.SettingsScreen
 import com.example.rnd_transit_mtl.View.trip_details.TripDetailsScreen
@@ -42,6 +55,9 @@ import com.example.rnd_transit_mtl.data.accounts.LocalAccountRepository
 import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
 import com.example.rnd_transit_mtl.data.authentication.LocalAuthRepository
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalNavigationBarPadding
+import com.example.rnd_transit_mtl.layout.navigationBarPadding
 import com.example.rnd_transit_mtl.model.review.TripReviewMode
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
@@ -53,8 +69,10 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.GO_TRIP_TR
 // Animation settings — milliseconds for lateral slides between the planner map and secondary tabs.
 // Planner/trip handoff timing is defined in ui/global_ui_ellements/transitions/TripTransition.kt.
 private const val PLANNER_TAB_SLIDE_DURATION_MILLIS = 480
+private const val COMPASS_NAVIGATION_MILLIS = 480
 private const val PLANNER_MAP_CONTENT_KEY = "planner-map"
 private const val TRIP_MAP_CONTENT_KEY_PREFIX = "current-trip-map:"
+private val COMPASS_CONTENT_KEY = CompassScreenKey.toString()
 
 val LocalNavigator = compositionLocalOf<Navigator> {
     error("Navigator must be provided by App.")
@@ -81,10 +99,11 @@ fun Router(
     val navigator = LocalNavigator.current
     val mapHost = LocalSharedTransitMapHost.current
     val destination = navigator.current
+    val barPadding = LocalNavigationBarPadding.current
 
     Box(Modifier.fillMaxSize()) {
         mapHost?.invoke(
-            Modifier.matchParentSize(),
+            Modifier.matchParentSize().standardRouteInsets(barPadding),
             destination == MainScreenKey || destination is CurrentTripScreenKey,
         )
         DestinationDisplay(
@@ -108,6 +127,22 @@ private fun DestinationDisplay(
     val navigation = LocalTripNavigation.current
     val sharedLiveMap = LocalTransitMap.current != null
     val hostedMap = LocalSharedTransitMapHost.current != null
+    val mobileCompass = !LocalBrowserLayout.current
+    val plannerSession = rememberMainPlannerSession(
+        isExplorationVisible = navigator.current == MainScreenKey || navigator.current == CompassScreenKey,
+    )
+    val routeInsets = remember {
+        NavEntryDecorator<NavKey> { entry ->
+            val bars = LocalNavigationBarPadding.current
+            val insets = if (entry.contentKey == COMPASS_CONTENT_KEY && bars != null) {
+                // The incoming Compass always has a full window. Only its own controls
+                // reserve room for the bottom bar after the user opens them.
+                val bottom = if (LocalCompassControlsVisible.current) bars.calculateBottomPadding() else 0.dp
+                Modifier.navigationBarPadding(PaddingValues(bottom = bottom))
+            } else Modifier.standardRouteInsets(bars)
+            Box(Modifier.fillMaxSize().then(insets)) { entry.Content() }
+        }
+    }
 
     NavDisplay(
         modifier = Modifier.fillMaxSize(),
@@ -115,6 +150,7 @@ private fun DestinationDisplay(
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
+            routeInsets,
         ),
         onBack = { navigation.back() },
         entryProvider = entryProvider {
@@ -125,6 +161,7 @@ private fun DestinationDisplay(
                     transportTypes = transportTypes,
                     transportRoutes = transportRoutes,
                     loadingError = loadingError,
+                    plannerSession = plannerSession,
                     isDestinationActive = navigator.current == MainScreenKey,
                     onOpenCurrentTrip = { trip ->
                         val current = navigator.current
@@ -212,8 +249,10 @@ private fun DestinationDisplay(
                 }
             }
 
-            entry<CompassScreenKey> {
+            entry<CompassScreenKey>(clazzContentKey = { COMPASS_CONTENT_KEY }) {
                 val trips by LocalTripsStore.current.state
+                val active = trips.activeTrip
+                val completedId = trips.pendingReviewTripId
                 if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
                     val previousReview = navigator.findLast { it is TripReviewScreenKey } as? TripReviewScreenKey
                     val returnToReview: (() -> Unit)? = when {
@@ -226,12 +265,31 @@ private fun DestinationDisplay(
                         onReview = returnToReview,
                         onOpenMap = { navigation.returnToPlanner(preserveReviewDraft = true) },
                     )
+                } else if (active != null) {
+                    ActiveCompassScreen(
+                        active = active,
+                        isDestinationActive = navigator.current == CompassScreenKey,
+                        onOpenMap = {
+                            if (navigator.current == CompassScreenKey) navigation.openCurrentTrip(active.trip)
+                        },
+                    )
+                } else if (completedId == null && transportTypes != null && transportRoutes != null) {
+                    TransitOpeningScreen(
+                        transportTypes = transportTypes,
+                        transportRoutes = transportRoutes,
+                        plannerSession = plannerSession,
+                        isDestinationActive = navigator.current == CompassScreenKey,
+                        onReturnToMap = {
+                            if (navigator.current == CompassScreenKey) navigation.returnToPlanner()
+                        },
+                    )
                 } else CompassScreen(
-                    activeTrip = trips.activeTrip?.trip,
+                    completedTripAvailable = completedId != null,
                     onOpenMap = {
-                        val active = trips.activeTrip?.trip
-                        if (active != null) navigation.openCurrentTrip(active)
-                        else navigation.returnToPlanner()
+                        if (navigator.current == CompassScreenKey) {
+                            if (completedId == null) navigation.returnToPlanner()
+                            else navigation.openCompletedTrip(completedId)
+                        }
                     },
                 )
             }
@@ -279,6 +337,7 @@ private fun DestinationDisplay(
                 to = targetState.entries.lastOrNull()?.contentKey,
                 sharedLiveMap = sharedLiveMap,
                 hostedMap = hostedMap,
+                mobileCompass = mobileCompass,
                 isPop = false,
             )
         },
@@ -288,6 +347,7 @@ private fun DestinationDisplay(
                 to = targetState.entries.lastOrNull()?.contentKey,
                 sharedLiveMap = sharedLiveMap,
                 hostedMap = hostedMap,
+                mobileCompass = mobileCompass,
                 isPop = true,
             )
         },
@@ -297,20 +357,31 @@ private fun DestinationDisplay(
                 to = targetState.entries.lastOrNull()?.contentKey,
                 sharedLiveMap = sharedLiveMap,
                 hostedMap = hostedMap,
+                mobileCompass = mobileCompass,
                 isPop = true,
             )
         },
     )
 }
 
+@Composable
+private fun Modifier.standardRouteInsets(padding: PaddingValues?): Modifier =
+    if (padding == null) this else {
+        navigationBarPadding(padding).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+    }
+
 /** Selects the coordinated map crossfade, tab slide, or standard horizontal slide transition. */
-private fun routerTransition(
+private fun AnimatedContentTransitionScope<*>.routerTransition(
     from: Any?,
     to: Any?,
     sharedLiveMap: Boolean,
     hostedMap: Boolean,
+    mobileCompass: Boolean,
     isPop: Boolean,
 ): ContentTransform = when {
+    mobileCompass && (from == COMPASS_CONTENT_KEY || to == COMPASS_CONTENT_KEY) ->
+        compassSlide(enteringCompass = to == COMPASS_CONTENT_KEY, isPop = isPop)
+
     isPlannerToTripTransition(from, to) || (sharedLiveMap && isPlannerMapTransition(from, to)) ->
         EnterTransition.None togetherWith ExitTransition.None
 
@@ -328,6 +399,18 @@ private fun routerTransition(
 
     else ->
         slideInHorizontally(initialOffsetX = { it }) togetherWith slideOutHorizontally(targetOffsetX = { -it })
+}
+
+/** Slides the opaque Compass over the parked route, then reverses when returning to it. */
+private fun AnimatedContentTransitionScope<*>.compassSlide(enteringCompass: Boolean, isPop: Boolean): ContentTransform {
+    val slide = tween<IntOffset>(COMPASS_NAVIGATION_MILLIS, easing = FastOutSlowInEasing)
+    return if (enteringCompass) {
+        slideInHorizontally(slide) { it } togetherWith
+            if (isPop) slideOutHorizontally(slide) { -it } else ExitTransition.KeepUntilTransitionsFinished
+    } else {
+        val enter = if (isPop) EnterTransition.None else slideInHorizontally(slide) { -it }
+        enter togetherWith slideOutHorizontally(slide) { it }
+    }
 }
 
 private fun isPlannerMapTransition(initialKey: Any?, targetKey: Any?): Boolean =

@@ -68,6 +68,7 @@ internal fun TripLoadingContent(
     liveOrigin: Place? = null,
     originIsManual: Boolean = true,
     liveRecenterRequest: Int = 0,
+    wildWalkingPreference: String? = null,
 ) {
     val liveMap = LocalTransitMap.current != null
     Box(modifier.fillMaxSize()) {
@@ -95,48 +96,15 @@ internal fun TripLoadingContent(
                 .widthIn(max = ProposalPanelMaxWidth),
         )
 
-        Column(
+        TripSearchPanel(
+            minutes = minutes,
+            transportSummary = transportSummary,
+            onCancel = onCancel,
+            wildWalkingPreference = wildWalkingPreference,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .widthIn(max = ProposalPanelMaxWidth)
-                .fillMaxWidth()
-                .heightIn(max = LoadingPanelMaximumHeight)
-                .tripPanelEntrance(liveMap)
-                .background(TransitComplementary)
-                .verticalScroll(rememberScrollState())
-                .padding(LoadingPanelPadding),
-            verticalArrangement = Arrangement.spacedBy(LoadingPanelSpacing),
-        ) {
-            // Indeterminate: the synchronous search cannot report a truthful percentage.
-            TripSearchBar()
-            val searchMessage by produceState(0) {
-                while (true) {
-                    delay(SEARCH_STATUS_ROTATION_DURATION_MILLIS)
-                    value = (value + 1) % 3
-                }
-            }
-            Crossfade(searchMessage, label = "Search status") { message ->
-                Text(
-                    listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message],
-                    color = TransitWhite,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-
-            Text(
-                text = "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved.",
-                color = TransitWhite,
-                fontSize = 16.sp,
-            )
-
-            ProposalButton(
-                label = "Cancel search",
-                primary = false,
-                onClick = onCancel,
-            )
-        }
+                .tripPanelEntrance(liveMap),
+        )
 
         if (!liveMap) {
             SampleMapAttribution(
@@ -146,5 +114,57 @@ internal fun TripLoadingContent(
                 ),
             )
         }
+    }
+}
+
+/** The same indeterminate route search, whether shown over the map or below the compass. */
+@Composable
+internal fun TripSearchPanel(
+    minutes: Int,
+    transportSummary: String,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    wildWalkingPreference: String? = null,
+    showWildModeLabel: Boolean = true,
+) {
+    Column(
+        modifier = modifier
+            .widthIn(max = ProposalPanelMaxWidth)
+            .fillMaxWidth()
+            .heightIn(max = LoadingPanelMaximumHeight)
+            .background(TransitComplementary)
+            .verticalScroll(rememberScrollState())
+            .padding(LoadingPanelPadding),
+        verticalArrangement = Arrangement.spacedBy(LoadingPanelSpacing),
+    ) {
+        if (wildWalkingPreference != null && showWildModeLabel) WildModeLabel()
+        TripSearchBar()
+        val searchMessage by produceState(0) {
+            while (true) {
+                delay(SEARCH_STATUS_ROTATION_DURATION_MILLIS)
+                value = (value + 1) % 3
+            }
+        }
+        Crossfade(searchMessage, label = "Search status") { message ->
+            Text(
+                if (wildWalkingPreference == null) {
+                    listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message]
+                } else {
+                    listOf("Looking around...", "Checking the area...", "Choosing a mystery point...")[message]
+                },
+                color = TransitWhite,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        Text(
+            text = if (wildWalkingPreference == null) {
+                "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved."
+            } else "$minutes min · $wildWalkingPreference pace",
+            color = TransitWhite,
+            fontSize = 16.sp,
+        )
+        ProposalButton(label = "Cancel search", primary = false, onClick = onCancel)
     }
 }

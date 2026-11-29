@@ -25,7 +25,8 @@ Open this repository folder in Android Studio, let Gradle sync, and install any 
 
 ## Build and launch Android in Android Studio
 
-In the repository root's **`gradle.properties`**, add your current server URL:
+Android debug and release builds default to the project's public routing tunnel.
+To use another server, set its address in the repository root's **`local.properties`**:
 
 ```properties
 # Local backend endpoint; replace YOUR-HOST with the launcher's Public HTTPS host
@@ -37,8 +38,6 @@ The endpoint is embedded at build time; an installed APK does not pick up later
 property edits. Leave personal/temporary endpoint edits uncommitted. Use the current
 launcher address rather than another developer's old `trycloudflare.com` URL.
 
-Without a configured endpoint, Android debug builds use the emulator's host PC at
-`http://10.0.2.2:18088` and send generation requests without a Supabase session.
 For a custom debug endpoint served by a local backend without Supabase, set
 `generationRequiresAuth=false` in `local.properties` or pass
 `-PgenerationRequiresAuth=false`. Configured endpoints require a Supabase token

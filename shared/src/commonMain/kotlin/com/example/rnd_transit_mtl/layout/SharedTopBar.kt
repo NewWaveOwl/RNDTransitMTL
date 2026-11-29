@@ -47,10 +47,9 @@ private val HeaderBottomCornerRadius = 16.dp
 
 /** Connects the shared header to the application's navigation owner. */
 @Composable
-fun SharedTopBar() {
+fun SharedTopBar(currentKey: ScreenKey? = LocalNavigator.current.current as? ScreenKey) {
     val navigator = LocalNavigator.current
     val navigation = LocalTripNavigation.current
-    val currentKey = navigator.current as? ScreenKey
 
     SharedTopBarContent(
         currentKey = currentKey,

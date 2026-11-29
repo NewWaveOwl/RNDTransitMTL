@@ -28,6 +28,26 @@ internal class PreparedGeometry(geometry: JsonElement) {
             }
             return inside
         }
+
+        fun intersects(a: Point, b: Point, check: () -> Unit): Boolean {
+            val left = min(a.longitude, b.longitude)
+            val right = max(a.longitude, b.longitude)
+            val bottom = min(a.latitude, b.latitude)
+            val top = max(a.latitude, b.latitude)
+            if (right < west || left > east || top < south || bottom > north) return false
+            for (i in 1 until vertices.size) {
+                if (i % 256 == 1) check()
+                val (cx, cy) = vertices[i - 1]
+                val (dx, dy) = vertices[i]
+                if (right < min(cx, dx) || left > max(cx, dx) || top < min(cy, dy) || bottom > max(cy, dy)) continue
+                val sideC = (b.longitude - a.longitude) * (cy - a.latitude) - (b.latitude - a.latitude) * (cx - a.longitude)
+                val sideD = (b.longitude - a.longitude) * (dy - a.latitude) - (b.latitude - a.latitude) * (dx - a.longitude)
+                val sideA = (dx - cx) * (a.latitude - cy) - (dy - cy) * (a.longitude - cx)
+                val sideB = (dx - cx) * (b.latitude - cy) - (dy - cy) * (b.longitude - cx)
+                if (sideC * sideD <= 0 && sideA * sideB <= 0) return true
+            }
+            return false
+        }
     }
     private val polygons: List<List<Ring>>
     init {
@@ -42,5 +62,11 @@ internal class PreparedGeometry(geometry: JsonElement) {
     }
     fun contains(point: Point, check: ()->Unit = {}): Boolean = polygons.any { rings ->
         rings.first().contains(point,check) && rings.drop(1).none { it.contains(point,check) }
+    }
+
+    fun containsSegment(from: Point, to: Point, check: () -> Unit = {}): Boolean = polygons.any { rings ->
+        rings.first().contains(from, check) && rings.first().contains(to, check) &&
+            rings.none { it.intersects(from, to, check) } &&
+            rings.drop(1).none { it.contains(from, check) }
     }
 }
