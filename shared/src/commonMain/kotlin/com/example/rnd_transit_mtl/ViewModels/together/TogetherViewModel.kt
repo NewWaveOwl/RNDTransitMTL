@@ -94,6 +94,47 @@ internal fun togetherTripAction(state: TogetherUiState, userId: UserId, activeTr
     }
 }
 
+/** What the planner lets the user do while they are in a group. */
+internal sealed interface PlannerGroupGate {
+    /** Not in a group, or hosting it: plan and start trips as usual. */
+    data object Open : PlannerGroupGate
+
+    /**
+     * A member waiting for the host to share the next trip; starting a trip is blocked.
+     *
+     * @property hostName The host's display name.
+     */
+    data class WaitForHost(val hostName: String) : PlannerGroupGate
+
+    /**
+     * The host shared a trip this member hasn't taken yet; they join it from Together.
+     *
+     * @property hostName The host's display name.
+     */
+    data class JoinSharedTrip(val hostName: String) : PlannerGroupGate
+}
+
+/**
+ * Decides whether the planner may start a trip. Only the host plans trips for a group;
+ * members follow the trip the host shares.
+ *
+ * @param group The open group the user is in, or null.
+ * @param userId The signed-in user, or null for a guest.
+ * @param pastTrips The user's completed and cancelled trips, so a group trip they already
+ * took isn't offered again.
+ */
+internal fun plannerGroupGate(group: Group?, userId: UserId?, pastTrips: List<Trip>): PlannerGroupGate {
+    if (group == null || userId == null || group.isHost(userId)) return PlannerGroupGate.Open
+    val hostName = group.host?.displayName ?: "the host"
+    val sharedId = group.currentTripId
+    val alreadyTaken = sharedId != null && pastTrips.any { it.groupTripId == sharedId }
+    return if (sharedId == null || alreadyTaken) {
+        PlannerGroupGate.WaitForHost(hostName)
+    } else {
+        PlannerGroupGate.JoinSharedTrip(hostName)
+    }
+}
+
 /**
  * Owns the Together screen: finding, creating, joining and leaving a group, following it
  * live, and sharing or starting the group trip.

@@ -112,6 +112,7 @@ private const val PlannerMaximumScale = 1.5f
  * @param inputsEnabled Whether planner choices and sheet gestures can change.
  * @param activeTripSummary Description of an unfinished trip.
  * @param pendingReviewSummary Description of a completed trip awaiting review.
+ * @param groupNotice Why the user can't plan a trip while in a group, or null.
  * @param onPrimaryAction Invokes the existing trip coordinator.
  * @param onOpenDetailedSettings Opens detailed Settings.
  * @param modifier Layout supplied by the caller.
@@ -166,6 +167,7 @@ internal fun MainPlannerContent(
     onTapLiveOrigin: (GeoPoint) -> Unit = {},
     roundTrip: Boolean = false,
     onRoundTripChange: (Boolean) -> Unit = {},
+    groupNotice: String? = null,
 ) {
     val liveLocation = LocalPlannerLocation.current
     // Expansion is presentation state, separate from transport and zone selections.
@@ -319,7 +321,7 @@ internal fun MainPlannerContent(
                 )
 
                 LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list, userScrollEnabled = enabled) {
-                    val summary = activeTripSummary ?: pendingReviewSummary
+                    val summary = activeTripSummary ?: pendingReviewSummary ?: groupNotice
                     if (summary != null || validationMessage.isNotEmpty()) {
                         item(key = "feedback") {
                             Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {

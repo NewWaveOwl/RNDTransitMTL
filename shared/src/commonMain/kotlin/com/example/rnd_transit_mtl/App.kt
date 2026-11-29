@@ -8,6 +8,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -19,7 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.TogetherViewModel
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.example.rnd_transit_mtl.View.authentication.AuthScreen
 import com.example.rnd_transit_mtl.ViewModels.authentication.AuthViewModel
@@ -38,7 +43,6 @@ import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.data.group.GroupRepository
-import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
 import com.example.rnd_transit_mtl.data.group.SupabaseGroupRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.layout.MainLayout
@@ -221,6 +225,19 @@ internal fun App(
             val accountGroups = remember(owner, groupRepository) {
                 owner?.let { groupRepository?.invoke(UserId(it)) }
             }
+            // One group state per account, shared by the Together tab and the planner.
+            // Its store is cleared when the account changes, which stops live updates.
+            val groupStateOwner = remember(accountGroups, tripsStore) {
+                object : ViewModelStoreOwner {
+                    override val viewModelStore = ViewModelStore()
+                }
+            }
+            DisposableEffect(groupStateOwner) {
+                onDispose { groupStateOwner.viewModelStore.clear() }
+            }
+            val togetherViewModel = accountGroups?.let { repository ->
+                viewModel(viewModelStoreOwner = groupStateOwner) { TogetherViewModel(repository, tripsStore) }
+            }
 
             val inactivityRefresh = rememberInactivityRefresh(identity) {
                 val catalogueOk = tryCloudAction {
@@ -269,7 +286,7 @@ internal fun App(
                 LocalAuthRepository provides authRepository,
                 LocalAccountSession provides accountSession.value,
                 LocalAccountRepository provides accountRepository,
-                LocalGroupRepository provides accountGroups,
+                LocalTogetherViewModel provides togetherViewModel,
             ) {
                 Box(Modifier.fillMaxSize()) {
                 val showAccountScreen =

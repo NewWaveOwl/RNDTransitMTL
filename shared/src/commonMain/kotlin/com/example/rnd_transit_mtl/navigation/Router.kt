@@ -36,8 +36,7 @@ import com.example.rnd_transit_mtl.View.settings.SettingsScreen
 import com.example.rnd_transit_mtl.View.trip_details.TripDetailsScreen
 import com.example.rnd_transit_mtl.View.trip_review.TripReviewScreen
 import com.example.rnd_transit_mtl.View.together.TogetherScreen
-import com.example.rnd_transit_mtl.ViewModels.together.TogetherViewModel
-import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
+import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
 import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.ViewModels.Accounts.ProfileViewModel
 import com.example.rnd_transit_mtl.ViewModels.Settings.SettingsViewModel
@@ -214,15 +213,10 @@ private fun DestinationDisplay(
             }
 
             entry<TogetherScreenKey> {
-                val groupRepository = LocalGroupRepository.current
-                val tripsStore = LocalTripsStore.current
                 val userId = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
-                // Guests have no group repository, so they get no ViewModel.
-                val togetherViewModel = groupRepository?.let {
-                    viewModel { TogetherViewModel(it, tripsStore) }
-                }
+                // Guests have no group state; the screen shows them the sign-in invitation.
                 TogetherScreen(
-                    viewModel = togetherViewModel,
+                    viewModel = LocalTogetherViewModel.current,
                     currentUserId = userId,
                     onGo = { navigation.returnToPlanner() },
                     onSignIn = { navigator.open(AuthScreenKey()) },

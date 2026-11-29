@@ -1,9 +1,11 @@
 package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.ViewModels.together.GroupConnection
+import com.example.rnd_transit_mtl.ViewModels.together.PlannerGroupGate
 import com.example.rnd_transit_mtl.ViewModels.together.TogetherTripAction
 import com.example.rnd_transit_mtl.ViewModels.together.TogetherUiState
 import com.example.rnd_transit_mtl.ViewModels.together.TogetherViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.plannerGroupGate
 import com.example.rnd_transit_mtl.ViewModels.together.togetherTripAction
 import com.example.rnd_transit_mtl.data.group.GroupFailure
 import com.example.rnd_transit_mtl.data.group.GroupRepository
@@ -258,5 +260,23 @@ class TogetherViewModelTest {
         assertEquals(TogetherTripAction.FinishCurrentTripFirst, togetherTripAction(sharedGroup, member, trip))
         assertEquals(TogetherTripAction.OnGroupTrip, togetherTripAction(sharedGroup, member, onGroupTrip))
         assertTrue(TogetherUiState(codeInput = "K7MQ2X").codeValid)
+    }
+
+    @Test
+    fun onlyTheHostCanStartTripsFromThePlanner() {
+        val withBen = group.copy(members = group.members + GroupMember(member, "Ben", 2L))
+        val sharedGroup = withBen.copy(currentTripId = shared)
+        val takenCopy = trip.copy(id = TripId("taken"), status = TripStatus.Completed, completedAt = 3_000L, groupTripId = shared)
+
+        assertEquals(PlannerGroupGate.Open, plannerGroupGate(null, member, emptyList()))
+        assertEquals(PlannerGroupGate.Open, plannerGroupGate(withBen, null, emptyList()))
+        assertEquals(PlannerGroupGate.Open, plannerGroupGate(sharedGroup, host, emptyList()))
+        assertEquals(PlannerGroupGate.WaitForHost("Ana"), plannerGroupGate(withBen, member, emptyList()))
+        assertEquals(PlannerGroupGate.JoinSharedTrip("Ana"), plannerGroupGate(sharedGroup, member, emptyList()))
+        // A member who already took the shared trip waits for the host's next one.
+        assertEquals(PlannerGroupGate.WaitForHost("Ana"), plannerGroupGate(sharedGroup, member, listOf(takenCopy)))
+        // The host's entry can be missing from a partial snapshot.
+        val noHostEntry = withBen.copy(members = listOf(GroupMember(member, "Ben", 2L)))
+        assertEquals(PlannerGroupGate.WaitForHost("the host"), plannerGroupGate(noHostEntry, member, emptyList()))
     }
 }
