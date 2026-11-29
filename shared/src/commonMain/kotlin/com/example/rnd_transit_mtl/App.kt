@@ -268,7 +268,7 @@ internal fun App(
                 while (true) {
                     val transferred = tryCloudAction {
                         val pending = guestTransfers.forAccount(signedIn, guestStore)
-                        if (pending.isNotEmpty()) transferStatus = "Transferring your guest trips and reviews…"
+                        if (pending.isNotEmpty()) transferStatus = "Transferring your guest trips and reviewsâ€¦"
                         for (transfer in pending) {
                             cloudTrips.importGuestTrips(transfer)
                             guestTransfers.acknowledge(transfer)

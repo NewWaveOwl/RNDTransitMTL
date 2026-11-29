@@ -252,7 +252,7 @@ fun HistoryScreen(
             },
             text = {
                 Text(
-                    "Remove ì${pendingRemovalTrip.title}î from History? " +
+                    "Remove ‚Äú${pendingRemovalTrip.title}‚Äù from History? " +
                         "Its saved review will also be removed. " +
                         "This cannot be undone." + if (errorMessage != null) "\n${errorMessage.orEmpty()}" else ""
                 )
