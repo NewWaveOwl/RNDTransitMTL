@@ -1,5 +1,7 @@
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
+import com.example.rnd_transit_mtl.model.group.GroupMapMarker
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -27,7 +29,9 @@ internal data class TransitMapData(
     val centerOnPin: Boolean = true,
     val onPick: ((GeoPoint) -> Unit)? = null,
     val followPosition: Boolean = false,
-    val onManualCameraMove: () -> Unit = {}
+    val onManualCameraMove: () -> Unit = {},
+    /** Other group members on the trip (#90); empty for a solo trip. */
+    val groupMarkers: List<GroupMapMarker> = emptyList(),
 )
 
 internal val LocalTransitMap = staticCompositionLocalOf<(@Composable (TransitMapData, Modifier) -> Unit)?> {

@@ -347,6 +347,7 @@ private fun AndroidTransitMap(
                         UserPointer(it, session.movementHeading.degrees - map.cameraPosition.bearing.toFloat())
                     }
                     selectedOrigin?.let { OriginMarker(it) }
+                    data.groupMarkers.forEach { GroupMemberMarker(it) }
                     if (trip != null && map.style.loadState == StyleLoadState.Ready) {
                         if (trip.explorationWaypoints.isEmpty()) DestinationMarker(trip.destination.point)
                         else trip.explorationWaypoints.forEach { DestinationMarker(it.point) }

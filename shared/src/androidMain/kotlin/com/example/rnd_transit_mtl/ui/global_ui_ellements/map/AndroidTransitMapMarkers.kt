@@ -1,5 +1,7 @@
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
+import com.example.rnd_transit_mtl.model.group.GroupMapMarker
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
@@ -102,6 +104,17 @@ internal fun MapOverlayScope.UserPointer(point: GeoPoint, rotation: Float = 0f) 
     Canvas(Modifier.placedAt(point.position()).zIndex(1f).size(UserPointerSize)) {
         drawDirectedTripPointer(pointer, center, size.width, rotation)
     }
+}
+
+/**
+ * Draws another group member's labeled pin at their shared position (#90).
+ *
+ * @receiver MapLibre overlay scope positioning composable markers over the map viewport.
+ * @param marker The member's position, label and staleness.
+ */
+@Composable
+internal fun MapOverlayScope.GroupMemberMarker(marker: GroupMapMarker) {
+    GroupMemberPin(marker, Modifier.placedAt(marker.point.position()).zIndex(0.5f))
 }
 
 /**

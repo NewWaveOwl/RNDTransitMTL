@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Whether the user's position is going to the group. */
-internal enum class SharingStatus {
+enum class SharingStatus {
     /** Not on the group trip, so nothing is shared. */
     Off,
 
