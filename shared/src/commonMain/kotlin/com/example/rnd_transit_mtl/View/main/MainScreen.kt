@@ -26,10 +26,11 @@ import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
  * Navigation is supplied by Router rather than owned by planner components.
  */
 @Composable
-fun MainScreen(
+internal fun MainScreen(
     transportTypes: List<TransportType>?,
     transportRoutes: List<TransportRoute>?,
     loadingError: Boolean,
+    plannerSession: MainPlannerSession,
     onOpenCurrentTrip: ((Trip) -> Boolean)? = null,
     onOpenCompletedTrip: ((TripId) -> Boolean)? = null,
     isDestinationActive: Boolean = true
@@ -43,6 +44,7 @@ fun MainScreen(
                 TransitOpeningScreen(
                     transportTypes = transportTypes,
                     transportRoutes = transportRoutes,
+                    plannerSession = plannerSession,
                     onOpenCurrentTrip = onOpenCurrentTrip,
                     onOpenCompletedTrip = onOpenCompletedTrip,
                     isDestinationActive = isDestinationActive

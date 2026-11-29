@@ -7,9 +7,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.Modifier
+import com.example.rnd_transit_mtl.View.compass.LocalCompassControlsVisible
+import com.example.rnd_transit_mtl.View.compass.LocalSetCompassControlsVisible
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
@@ -59,18 +59,7 @@ fun MainLayout(
     }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize().pointerInput(isCompass) {
-            if (isCompass) {
-                try {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            controlsVisible = event.changes.any { it.pressed }
-                        }
-                    }
-                } finally { controlsVisible = false }
-            }
-        },
+        modifier = Modifier.fillMaxSize(),
         containerColor = TransitMain,
         // Top and bottom bars handle their respective system insets.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -107,8 +96,9 @@ fun MainLayout(
                                 }
                             }
 
-                            MainViewTab.Compass ->
-                                openCompass()
+                            MainViewTab.Compass -> {
+                                if (isCompass) controlsVisible = false else openCompass()
+                            }
 
                             MainViewTab.Together ->
                                 onOpenTogether?.invoke()
@@ -131,7 +121,10 @@ fun MainLayout(
                 )
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
-                com.example.rnd_transit_mtl.View.compass.LocalCompassControlsVisible provides controlsVisible
+                LocalCompassControlsVisible provides controlsVisible,
+                LocalSetCompassControlsVisible provides if (isCompass) {
+                    { visible: Boolean -> controlsVisible = visible }
+                } else null,
             ) { content() }
         }
     }

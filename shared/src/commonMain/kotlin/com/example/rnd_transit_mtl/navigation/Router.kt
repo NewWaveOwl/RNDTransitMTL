@@ -31,6 +31,8 @@ import com.example.rnd_transit_mtl.View.compass.CompassScreen
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripScreen
 import com.example.rnd_transit_mtl.View.history.HistoryScreen
 import com.example.rnd_transit_mtl.View.main.MainScreen
+import com.example.rnd_transit_mtl.View.main.TransitOpeningScreen
+import com.example.rnd_transit_mtl.View.main.rememberMainPlannerSession
 import com.example.rnd_transit_mtl.View.profile.ProfileScreen
 import com.example.rnd_transit_mtl.View.settings.SettingsScreen
 import com.example.rnd_transit_mtl.View.trip_details.TripDetailsScreen
@@ -108,6 +110,7 @@ private fun DestinationDisplay(
     val navigation = LocalTripNavigation.current
     val sharedLiveMap = LocalTransitMap.current != null
     val hostedMap = LocalSharedTransitMapHost.current != null
+    val plannerSession = rememberMainPlannerSession()
 
     NavDisplay(
         modifier = Modifier.fillMaxSize(),
@@ -125,6 +128,7 @@ private fun DestinationDisplay(
                     transportTypes = transportTypes,
                     transportRoutes = transportRoutes,
                     loadingError = loadingError,
+                    plannerSession = plannerSession,
                     isDestinationActive = navigator.current == MainScreenKey,
                     onOpenCurrentTrip = { trip ->
                         val current = navigator.current
@@ -226,11 +230,27 @@ private fun DestinationDisplay(
                         onReview = returnToReview,
                         onOpenMap = { navigation.returnToPlanner(preserveReviewDraft = true) },
                     )
+                } else if (
+                    trips.activeTrip == null && trips.pendingReviewTripId == null &&
+                    transportTypes != null && transportRoutes != null
+                ) {
+                    TransitOpeningScreen(
+                        transportTypes = transportTypes,
+                        transportRoutes = transportRoutes,
+                        plannerSession = plannerSession,
+                        isDestinationActive = navigator.current == CompassScreenKey,
+                        onReturnToMap = {
+                            if (navigator.current == CompassScreenKey) navigation.returnToPlanner()
+                        },
+                    )
                 } else CompassScreen(
                     activeTrip = trips.activeTrip?.trip,
                     onOpenMap = {
                         val active = trips.activeTrip?.trip
                         if (active != null) navigation.openCurrentTrip(active)
+                        else if (trips.pendingReviewTripId != null) {
+                            trips.pendingReviewTripId?.let { navigation.openCompletedTrip(it) }
+                        }
                         else navigation.returnToPlanner()
                     },
                 )

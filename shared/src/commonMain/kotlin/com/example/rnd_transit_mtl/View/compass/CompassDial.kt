@@ -38,8 +38,10 @@ fun CompassDial(
     directionDegrees: Float?,
     modifier: Modifier = Modifier,
     northUp: Boolean = true,
+    showIdleNeedle: Boolean = false,
 ) {
     val angle = directionDegrees?.takeIf { it.isFinite() }
+    val needleAngle = angle ?: 52f.takeIf { showIdleNeedle }
     Box(
         modifier.semantics {
             val reference = if (northUp) "north" else "the top of the screen"
@@ -52,7 +54,7 @@ fun CompassDial(
             val radius = size.minDimension / 2f - CompassDialOuterInset.toPx()
             drawCircle(TransitWhite, radius)
             drawCircle(TransitMain, radius, style = Stroke(CompassDialRingStrokeWidth.toPx()))
-            if (angle != null) rotate(angle) {
+            if (needleAngle != null) rotate(needleAngle) {
                 val tip = Offset(center.x, center.y - radius * 0.7f)
                 val tail = Offset(center.x + radius * 0.42f, center.y + radius * 0.32f)
                 drawPath(

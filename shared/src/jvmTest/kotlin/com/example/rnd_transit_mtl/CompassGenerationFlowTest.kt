@@ -1,0 +1,186 @@
+package com.example.rnd_transit_mtl
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
+import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
+import com.example.rnd_transit_mtl.data.generation.BackendGenerationRequest
+import com.example.rnd_transit_mtl.data.generation.BackendGenerationResponse
+import com.example.rnd_transit_mtl.data.generation.BackendTripGenerator
+import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
+import com.example.rnd_transit_mtl.layout.MainLayout
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.ids.TransportId
+import com.example.rnd_transit_mtl.model.transport.TransportType
+import com.example.rnd_transit_mtl.model.trip.Place
+import com.example.rnd_transit_mtl.navigation.CompassScreenKey
+import com.example.rnd_transit_mtl.navigation.LocalNavigator
+import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
+import com.example.rnd_transit_mtl.navigation.MainScreenKey
+import com.example.rnd_transit_mtl.navigation.Navigator
+import com.example.rnd_transit_mtl.navigation.Router
+import com.example.rnd_transit_mtl.navigation.TripNavigation
+import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
+import com.example.rnd_transit_mtl.state.trip.TripsStore
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
+import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalComposeUiApi::class)
+class CompassGenerationFlowTest {
+    @Test
+    fun compassCancelsThenStartsAMysteryTripWithTheMapDraft() = runBlocking(Dispatchers.Main) {
+        val requests = Channel<BackendGenerationRequest>(Channel.UNLIMITED)
+        val routeReady = CompletableDeferred<Unit>()
+        val origin = Place("Selected pin", GeoPoint(45.5, -73.6))
+        val destination = Place("Hidden destination", GeoPoint(45.505, -73.6))
+        val backend = BackendTripGenerator(post = { body, _ ->
+            requests.send(Json.decodeFromString<BackendGenerationRequest>(body))
+            routeReady.await()
+            Json.encodeToString(BackendGenerationResponse(
+                status = "success", origin = origin, destination = destination, elapsedSeconds = 600,
+                otp = Json.parseToJsonElement("""{"data":{"planConnection":{"edges":[{"node":{
+                    "duration":600,"waitingTime":0,"legs":[{"mode":"WALK","distance":560,"duration":600,
+                    "from":{"name":"Start"},"to":{"name":"Hidden destination"},
+                    "legGeometry":{"length":2,"points":"_vutG~~e`Mg^?"}}]
+                }}]}}}""").jsonObject,
+            ))
+        })
+        val owner = object : LifecycleOwner, ViewModelStoreOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply {
+                currentState = Lifecycle.State.RESUMED
+            }
+            override val viewModelStore = ViewModelStore()
+        }
+        val backStack = NavBackStack<NavKey>(MainScreenKey)
+        val navigator = Navigator(backStack)
+        val store = TripsStore(nowEpochMillis = { 2_000L })
+        val navigation = TripNavigation(navigator, store)
+        val scene = ImageComposeScene(412, 892) {
+            CompositionLocalProvider(
+                LocalNavigationEventDispatcherOwner provides rememberNavigationEventDispatcherOwner(parent = null),
+                LocalLifecycleOwner provides owner,
+                LocalViewModelStoreOwner provides owner,
+                LocalNavigator provides navigator,
+                LocalTripNavigation provides navigation,
+                LocalTripsStore provides store,
+                LocalBackendTripGenerator provides backend,
+                LocalTransitMap provides { _, _ -> },
+            ) {
+                RNDTransitTheme {
+                    MainLayout(showTopBar = false) {
+                        Router(
+                            backStack = backStack,
+                            transportTypes = listOf(TransportType(TransportId("walk"), "Walk", false)),
+                            transportRoutes = emptyList(),
+                            loadingError = false,
+                            shakeToOpenCompass = false,
+                            onShakeToOpenCompassChange = {},
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            var time = 0L
+            fun nodes() = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
+            fun find(text: String) = nodes().firstOrNull { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == text } == true
+            }
+            suspend fun render() {
+                time += 16_000_000L
+                scene.render(time).close()
+                delay(5)
+            }
+            suspend fun await(label: String, ready: () -> Boolean = { find(label) != null }) {
+                repeat(150) {
+                    render()
+                    if (ready()) return
+                }
+                val labels = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+                error("Timed out waiting for $label on ${navigator.current}. Visible text: $labels")
+            }
+            fun tap(point: Offset) {
+                scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
+                scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
+            }
+            fun click(label: String) {
+                val target = assertNotNull(find(label))
+                val action = generateSequence(target) { it.parent }
+                    .firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }
+                assertTrue(action())
+            }
+
+            await("Compass")
+            val model = owner.viewModelStore.keys().mapNotNull { owner.viewModelStore[it] as? MainPlannerViewModel }.single()
+            model.setOrigin(origin)
+            model.setMinutes(37)
+            click("Compass")
+            await("37 min · Walk · From your trip preferences")
+            // Let the Map-to-Compass slide settle before using screen coordinates.
+            repeat(32) { render() }
+            tap(Offset(206f, 400f))
+            await("revealed controls") { find("Tap to hide controls") != null && find("Open map") != null }
+            tap(Offset(206f, 400f))
+            await("hidden controls") { find("Tap to show controls") != null && find("Open map") == null }
+
+            click("GO")
+            await("Looking around...")
+            assertEquals(37, withTimeout(2_000) { requests.receive() }.plannedMinutes)
+            click("Cancel search")
+            await("cancelled search") { find("GO") != null && find("Cancel search") == null }
+            assertNull(store.activeTrip)
+
+            click("GO")
+            await("Looking around...")
+            val request = withTimeout(2_000) { requests.receive() }
+            assertEquals(37, request.plannedMinutes)
+            assertEquals(origin, request.origin)
+            routeReady.complete(Unit)
+            await("active mystery trip") { store.activeTrip != null && find("Cancel search") == null }
+            assertEquals(CompassScreenKey, navigator.current)
+            assertEquals(destination, store.activeTrip?.destination)
+            assertFalse(nodes().any { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any {
+                    it.text == "Start Trip" || it.text.contains(destination.label)
+                } == true
+            })
+        } finally {
+            scene.close()
+            owner.viewModelStore.clear()
+        }
+    }
+
+    private fun descendants(node: SemanticsNode): List<SemanticsNode> =
+        listOf(node) + node.children.flatMap(::descendants)
+}
