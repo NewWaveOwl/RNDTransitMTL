@@ -22,6 +22,7 @@ import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.model.trip.TripTransportSnapshot
 import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.state.trip.TripsStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -63,11 +64,13 @@ class GroupLocationsViewModelTest {
         val shares = mutableListOf<Share>()
         var stops = 0
         var shareFailure: GroupFailure? = null
+        var shareGate: CompletableDeferred<Unit>? = null
         val live = MutableSharedFlow<LocationSync>(replay = 4)
         val followed = mutableListOf<GroupId>()
 
         override suspend fun shareLocation(id: GroupId, point: GeoPoint, accuracyMeters: Double?, simulated: Boolean) {
             shareFailure?.let { throw it }
+            shareGate?.await()
             shares += Share(id, point, accuracyMeters, simulated)
         }
         override suspend fun stopSharingLocation(id: GroupId) { stops++ }
@@ -153,6 +156,26 @@ class GroupLocationsViewModelTest {
             advanceUntilIdle()
             assertEquals(1, repository.shares.size)
             assertEquals(SharingStatus.Sharing, viewModel.state.value.sharing)
+        }
+
+    @Test
+    fun aSendThatLandsAfterStopIsDeletedAgain() =
+        withViewModel(storeWith(groupTrip)) { viewModel, repository, _ ->
+            viewModel.onGroupChanged(group)
+            val gate = CompletableDeferred<Unit>()
+            repository.shareGate = gate
+            viewModel.onPosition(here, 5.0, simulated = false)
+            advanceUntilIdle()
+            viewModel.stopSharing()
+            advanceUntilIdle()
+            assertEquals(1, repository.stops)
+
+            // The send reaches the server only now, after the stop: it must be undone.
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(1, repository.shares.size)
+            assertEquals(2, repository.stops)
+            assertEquals(SharingStatus.Stopped, viewModel.state.value.sharing)
         }
 
     @Test

@@ -10,6 +10,7 @@ import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.MemberLocation
 import com.example.rnd_transit_mtl.model.group.SentLocation
 import com.example.rnd_transit_mtl.model.group.shouldSendLocation
+import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import kotlin.time.Clock
@@ -102,6 +103,7 @@ internal class GroupLocationsViewModel(
         // Throttle failures too, so an outage doesn't turn into a request per reading.
         lastSent = SentLocation(point, time)
         sending = true
+        val trip = onTrip
         viewModelScope.launch {
             val status = try {
                 repository.shareLocation(groupId, point, accuracyMeters, simulated)
@@ -113,7 +115,13 @@ internal class GroupLocationsViewModel(
             } finally {
                 sending = false
             }
-            if (onTrip != null && stoppedFor != onTrip) mutableState.update { it.copy(sharing = status) }
+            if (stoppedFor == trip) {
+                // The user stopped while this send was on its way, and it may have landed after
+                // the stop's delete: delete again so the position doesn't come back.
+                deleteSharedLocation(groupId)
+            } else if (onTrip != null) {
+                mutableState.update { it.copy(sharing = status) }
+            }
         }
     }
 
@@ -123,14 +131,16 @@ internal class GroupLocationsViewModel(
         val groupId = group?.id ?: return
         stoppedFor = trip
         mutableState.update { it.copy(sharing = SharingStatus.Stopped) }
-        viewModelScope.launch {
-            // Best effort: if it fails, the old position simply turns stale for the others.
-            try {
-                repository.stopSharingLocation(groupId)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-            }
+        viewModelScope.launch { deleteSharedLocation(groupId) }
+    }
+
+    /** Best effort: if it fails, the old position simply turns stale for the others. */
+    private suspend fun deleteSharedLocation(groupId: GroupId) {
+        try {
+            repository.stopSharingLocation(groupId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
         }
     }
 
