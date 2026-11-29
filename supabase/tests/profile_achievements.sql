@@ -3,7 +3,8 @@ begin;
 
 insert into auth.users (id, is_anonymous) values ('95000000-0000-4000-8000-000000000001', true);
 set local role authenticated;
-select set_config('request.jwt.claim.sub', '95000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claims',
+    '{"role":"authenticated","sub":"95000000-0000-4000-8000-000000000001","is_anonymous":true}', true);
 do $$
 begin
     if (select count(*) from public.profile_achievements() where total_users = 0 and percentage is null) <> 6 then
@@ -14,7 +15,8 @@ reset role;
 insert into auth.users (id, is_anonymous) values
     ('95000000-0000-4000-8000-000000000002', false), ('95000000-0000-4000-8000-000000000003', false);
 set local role authenticated;
-select set_config('request.jwt.claim.sub', '95000000-0000-4000-8000-000000000002', true);
+select set_config('request.jwt.claims',
+    '{"role":"authenticated","sub":"95000000-0000-4000-8000-000000000002","is_anonymous":false}', true);
 insert into public.trips (id, status, title, description, origin, destination, legs, planned_minutes,
                          transports, routes, attraction_intensity, created_at, cancelled_at)
 select gen_random_uuid(), 'cancelled', 'Trip', 'Check', '{}', '{}', '[{"transport_id":"walk","distance_meters":100},{"transport_id":"bus","distance_meters":9900}]',
@@ -68,14 +70,15 @@ end;
 $$;
 set local role authenticated;
 delete from public.trips;
-select set_config('request.jwt.claim.sub', '95000000-0000-4000-8000-000000000003', true);
+select set_config('request.jwt.claims',
+    '{"role":"authenticated","sub":"95000000-0000-4000-8000-000000000003","is_anonymous":false}', true);
 do $$
 begin
     if (select count(*) from public.profile_achievements() where not earned and earned_users = 1) <> 5 then
         raise exception 'Awards leaked between accounts or were lost when history was deleted'; end if;
 end;
 $$;
-select set_config('request.jwt.claim.sub', '', true);
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
 set local role anon;
 do $$
 begin

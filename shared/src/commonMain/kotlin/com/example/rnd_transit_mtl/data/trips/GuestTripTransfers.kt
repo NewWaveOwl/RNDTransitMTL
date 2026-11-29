@@ -99,7 +99,7 @@ internal class GuestTripTransfers(
                 pending += signup.copy(owner = session.userId, trips = trips)
                 val claimedIds = trips.map { it.id }.toSet()
                 val remaining = history.filter { it.id !in claimedIds }
-                val nextGuest = remaining.fold(GuestAchievementProgress(), GuestAchievementProgress::record)
+                val nextGuest = current.achievements.withoutClaimedTrips(trips, claimedIds, remaining)
                 write(Journal(remaining, pending, nextGuest))
                 guest.restoreGuestHistory(remaining, nextGuest)
             }

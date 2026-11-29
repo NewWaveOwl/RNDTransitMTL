@@ -38,6 +38,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class SupabaseTripRepositoryTest {
     private val owner = UserId("owner")
@@ -103,6 +104,44 @@ class SupabaseTripRepositoryTest {
         restored.restoreFinalTrip(later)
         assertTrue(reopened.forAccount(session, restored).isEmpty())
         assertEquals(listOf(later), restored.completedTrips)
+    }
+
+    @Test
+    fun confirmedSignupKeepsDeletedNightReceiptWhileTransferringDaytimeTrip() {
+        val storage = ChunkedTripSettings(PropertiesSettings(Properties()))
+        val transfers = GuestTripTransfers(storage)
+        val night = pending.copy(
+            ownerId = null,
+            completedAt = Instant.parse("2026-11-02T03:00:00Z").toEpochMilliseconds(),
+            legs = listOf(pending.legs.single().copy(distanceMeters = 900.0)),
+        )
+        val day = night.copy(
+            id = TripId("daytime"),
+            completedAt = Instant.parse("2026-11-02T15:00:00Z").toEpochMilliseconds(),
+            legs = listOf(pending.legs.single().copy(distanceMeters = 600.0)),
+        )
+        val guest = TripsStore().apply { restoreGuestHistory(listOf(night)) }
+        assertEquals(TripActionResult.Applied, guest.removeFromHistory(night.id))
+        guest.restoreFinalTrip(day)
+        val before = assertNotNull(guest.state.value.guestAchievements)
+        assertEquals(setOf("first_trip", "first_km", "night"), before.earnedBadges())
+
+        val email = "guest@example.com"
+        val session = AccountSession.SignedIn(owner.value, email, transfers.stage(email, guest))
+        val claimed = transfers.forAccount(session, guest).single()
+        assertEquals(listOf(day), claimed.trips)
+        assertTrue(guest.completedTrips.isEmpty())
+
+        val reopened = GuestTripTransfers(storage)
+        val restored = TripsStore().also(reopened::restoreGuest)
+        assertTrue(restored.completedTrips.isEmpty())
+        val retained = assertNotNull(restored.state.value.guestAchievements)
+        assertEquals(setOf(night.id), retained.receipts)
+        assertEquals(900.0, retained.walkingMeters)
+        assertEquals(900.0, retained.totalMeters)
+        assertEquals(setOf("first_trip", "night"), retained.earnedBadges())
+        assertEquals(retained, guest.state.value.guestAchievements)
+        assertEquals(listOf(claimed), reopened.forAccount(session, restored))
     }
 
     @Test
@@ -261,10 +300,26 @@ class SupabaseTripRepositoryTest {
     @Test
     fun emailConfirmationImportsCurrentSavedReviewsAndOmitsDeletedTrips() {
         val storage = ChunkedTripSettings(PropertiesSettings(Properties()))
-        val original = pending.copy(ownerId = null, review = TripReview(4, comment = "Original"))
-        val deleted = original.copy(id = TripId("deleted"))
-        val guest = TripsStore().apply { restoreGuestHistory(listOf(original, deleted)) }
+        val original = pending.copy(
+            ownerId = null,
+            review = TripReview(4, comment = "Original"),
+            legs = listOf(pending.legs.single().copy(distanceMeters = 600.0)),
+        )
+        val deleted = original.copy(
+            id = TripId("deleted"),
+            completedAt = Instant.parse("2026-11-02T03:00:00Z").toEpochMilliseconds(),
+        )
+        // Older journals saved cumulative distances and a single night flag.
+        storage.write(
+            "transit_guest_trip_transfers",
+            """
+            {"guest":${Json.encodeToString(listOf(original, deleted))},
+             "achievements":{"receipts":${Json.encodeToString(setOf(original.id, deleted.id))},
+                             "walkingMeters":1200.0,"totalMeters":1200.0,"completedAtNight":true}}
+            """.trimIndent(),
+        )
         val transfers = GuestTripTransfers(storage)
+        val guest = TripsStore().also(transfers::restoreGuest)
         val email = "guest@example.com"
         val token = assertNotNull(transfers.stage(email, guest))
         val edited = original.copy(review = TripReview(5, comment = "Edited"))
@@ -277,6 +332,10 @@ class SupabaseTripRepositoryTest {
 
         val reopened = GuestTripTransfers(storage)
         val restored = TripsStore().also(reopened::restoreGuest)
+        val retained = assertNotNull(restored.state.value.guestAchievements)
+        assertEquals(setOf(deleted.id), retained.receipts)
+        assertEquals(600.0, retained.walkingMeters)
+        assertEquals(setOf("first_trip", "night"), retained.earnedBadges())
         val otherEmail = "another@example.com"
         val otherToken = reopened.stage(otherEmail, restored)
         val otherSession = AccountSession.SignedIn("other-owner", otherEmail, otherToken)
