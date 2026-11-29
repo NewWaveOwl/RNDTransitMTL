@@ -20,7 +20,9 @@ import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import com.russhwolf.settings.PropertiesSettings
 import java.io.File
+import java.util.Properties
 import javax.imageio.ImageIO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -34,17 +36,22 @@ class ProfileAchievementsTest {
         val records = listOf("first_trip", "first_km", "hundred_km", "group", "ten_trips", "night")
             .mapIndexed { index, id -> ProfileAchievement(id, index < 2, 97, 100, 97.0) }
         var calls = 0
-        val repository = AchievementRepository {
-            if (++calls == 1) error("Offline")
-            records
+        val repository = object : AchievementRepository {
+            override suspend fun list(): List<ProfileAchievement> {
+                if (++calls == 1) error("Offline")
+                return records
+            }
+
+            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
         }
         var web by mutableStateOf(false)
         var session by mutableStateOf<AccountSession>(AccountSession.SignedIn("test-owner", "test@example.test"))
         val store = TripsStore()
-        val scene = ImageComposeScene(700, 540) {
+        val wildAchievement = WildModeAchievement("guest", PropertiesSettings(Properties()))
+        val scene = ImageComposeScene(700, 650) {
             RNDTransitTheme {
                 CompositionLocalProvider(LocalTripsStore provides store, LocalAccountSession provides session,
-                    LocalAchievementRepository provides repository) {
+                    LocalAchievementRepository provides repository, LocalWildModeAchievement provides wildAchievement) {
                     Column(Modifier.width(if (web) 690.dp else 390.dp).background(TransitWhite).padding(12.dp)) {
                         if (web) WebAchievementOverlay { ProfileAchievements(true) } else ProfileAchievements(false)
                     }
@@ -66,14 +73,19 @@ class ProfileAchievementsTest {
         val detail = "97% of RND Transit users have earned this achievement"
         try {
             render()
-            assertNull(label("0 of 6 earned"))
+            assertNull(label("0 of 7 earned"))
             tap("Retry")
-            assertNotNull(label("2 of 6 earned"))
+            assertNotNull(label("2 of 7 earned"))
             for (browser in listOf(false, true)) {
                 web = browser
                 render()
                 val before = assertNotNull(label("10 trips")).boundsInRoot
                 assertEquals(before.top, assertNotNull(label("Night trip")).boundsInRoot.top, 1f)
+                val wild = assertNotNull(label("First Wild Mode trip"))
+                assertTrue(wild.boundsInRoot.top > before.bottom)
+                assertTrue(generateSequence(wild) { it.parent }.any {
+                    it.config.getOrNull(SemanticsProperties.StateDescription) == "Locked"
+                })
                 assertEquals(assertNotNull(label("First trip")).boundsInRoot.top,
                     assertNotNull(label("100 kilometres")).boundsInRoot.top, 1f)
                 tap("First trip")
@@ -84,7 +96,7 @@ class ProfileAchievementsTest {
                 scene.render(++time).use { image ->
                     image.encodeToData()!!.use { data ->
                         val png = ImageIO.read(data.bytes.inputStream())
-                        val crop = png.getSubimage(0, 0, if (browser) 690 else 390, before.bottom.toInt() + 12)
+                        val crop = png.getSubimage(0, 0, if (browser) 690 else 390, wild.boundsInRoot.bottom.toInt() + 12)
                         ImageIO.write(crop, "png", File(folder, "achievement-$name.png"))
                     }
                 }
@@ -93,9 +105,15 @@ class ProfileAchievementsTest {
             }
             session = AccountSession.Guest
             render()
-            assertNotNull(label("0 of 6 earned"))
+            assertNotNull(label("0 of 7 earned"))
             tap("Night trip")
             assertNotNull(label(detail))
+            wildAchievement.unlock()
+            render()
+            assertNotNull(label("1 of 7 earned"))
+            assertTrue(generateSequence(assertNotNull(label("First Wild Mode trip"))) { it.parent }.any {
+                it.config.getOrNull(SemanticsProperties.StateDescription) == "Earned"
+            })
         } finally { scene.close() }
     }
 
@@ -107,5 +125,20 @@ class ProfileAchievementsTest {
             row.copy(totalUsers = 3, percentage = 0.0).detail())
         assertEquals("33.3% of RND Transit users have earned this achievement",
             row.copy(totalUsers = 3, earnedUsers = 1, percentage = 33.3).detail())
+    }
+
+    @Test
+    fun wildAwardSurvivesRestartsAndSyncIsScopedToTheAccount() {
+        val settings = PropertiesSettings(Properties())
+        WildModeAchievement("account:first", settings).unlock()
+        val restored = WildModeAchievement("account:first", settings)
+        assertTrue(restored.earned)
+        assertTrue(restored.needsSync)
+        assertFalse(WildModeAchievement("account:second", settings).earned)
+        assertFalse(WildModeAchievement("guest", settings).earned)
+        restored.acknowledgeSync()
+        val synced = WildModeAchievement("account:first", settings)
+        assertTrue(synced.earned)
+        assertFalse(synced.needsSync)
     }
 }

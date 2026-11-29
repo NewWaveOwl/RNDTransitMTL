@@ -15,4 +15,4 @@ internal data class WildModeOffer(
 
 /** A compass bearing, kept separate from routed trips and their trip history. */
 @Serializable
-internal data class WildExploration(val origin: Place, val destination: GeoPoint)
+internal data class WildExploration(val origin: Place, val destination: GeoPoint, val startedAtMillis: Long = 0L)

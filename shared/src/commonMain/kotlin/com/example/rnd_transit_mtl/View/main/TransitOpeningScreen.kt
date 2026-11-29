@@ -64,6 +64,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.time.Clock
 
 // Timing settings — milliseconds before surfacing an automatic-origin timeout notice.
 private const val AUTOMATIC_ORIGIN_TIMEOUT_MILLIS = 15_000L
@@ -316,7 +317,9 @@ internal fun TransitOpeningScreen(
                 if (latestDestinationActive && tripsStore.activeTrip == null &&
                     tripsStore.pendingReviewTripId == null && proposalGuard.complete(token, null)
                 ) {
-                    plannerSession.wildExploration = WildExploration(offer.origin, destination)
+                    plannerSession.wildExploration = WildExploration(
+                        offer.origin, destination, startedAtMillis = Clock.System.now().toEpochMilliseconds(),
+                    )
                     failureName = null
                     failureMessage = ""
                     wildOfferJson = null
@@ -558,6 +561,7 @@ internal fun TransitOpeningScreen(
         .map { it.label }
 
     if (wildExploration != null && activeState == null && pendingReviewId == null) {
+        if (isDestinationActive && !simulationEnabled) ObserveWildModeArrival(wildExploration)
         val end = { if (latestDestinationActive) plannerSession.wildExploration = null }
         val simulation = plannerSession.wildSimulation.takeIf { simulationEnabled }
         val simulatedPosition = simulation?.position(wildExploration)

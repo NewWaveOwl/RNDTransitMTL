@@ -2,6 +2,9 @@ package com.example.rnd_transit_mtl
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
@@ -28,6 +31,11 @@ import com.example.rnd_transit_mtl.data.generation.BackendGenerationRequest
 import com.example.rnd_transit_mtl.data.generation.BackendGenerationResponse
 import com.example.rnd_transit_mtl.data.generation.BackendTripGenerator
 import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import com.example.rnd_transit_mtl.data.location.PlannerLocation
+import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.WildModeAchievement
 import com.example.rnd_transit_mtl.layout.MainLayout
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.ids.TransportId
@@ -50,7 +58,9 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import com.russhwolf.settings.PropertiesSettings
 import java.io.ByteArrayInputStream
+import java.util.Properties
 import javax.imageio.ImageIO
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +77,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 @OptIn(ExperimentalComposeUiApi::class)
 class CompassGenerationFlowTest {
@@ -269,6 +280,12 @@ class CompassGenerationFlowTest {
         val store = TripsStore(nowEpochMillis = { 2_000L })
         val navigation = TripNavigation(navigator, store)
         val debugMode = DebugModeState()
+        val achievement = WildModeAchievement("guest", PropertiesSettings(Properties()))
+        val location = object : PlannerLocation {
+            override var fix by mutableStateOf<LocationUpdate.Fix?>(null)
+            override val containsPoint: (GeoPoint) -> Boolean = { true }
+            override fun request(onResult: ((LocationUpdate.Fix?) -> Unit)?) { onResult?.invoke(fix) }
+        }
         var lastMap: TransitMapData? = null
         val scene = ImageComposeScene(412, 892) {
             CompositionLocalProvider(
@@ -279,6 +296,8 @@ class CompassGenerationFlowTest {
                 LocalTripNavigation provides navigation,
                 LocalTripsStore provides store,
                 LocalDebugModeState provides debugMode,
+                LocalPlannerLocation provides location,
+                LocalWildModeAchievement provides achievement,
                 LocalBackendTripGenerator provides backend,
                 LocalTransitMap provides { data, _ -> lastMap = data },
             ) {
@@ -384,11 +403,20 @@ class CompassGenerationFlowTest {
             assertEquals(MainScreenKey, navigator.current)
             assertNull(store.activeTrip)
             assertTrue(store.state.value.completedTrips.isEmpty())
+            assertFalse(achievement.earned)
 
             click("Replay simulation")
             await("playback restarted") { lastMap?.userPosition?.latitude?.let { it < destination.latitude } == true }
             debugMode.selectSimulation(false)
             await("live map restored") { lastMap?.userPosition == null && find("Pause simulation") == null }
+            location.fix = LocationUpdate.Fix(destination, 10.0, Clock.System.now().toEpochMilliseconds() - 60_000)
+            repeat(4) { render() }
+            assertFalse(achievement.earned)
+            location.fix = LocationUpdate.Fix(destination, 100.0, Clock.System.now().toEpochMilliseconds())
+            repeat(4) { render() }
+            assertFalse(achievement.earned)
+            location.fix = LocationUpdate.Fix(destination, 10.0, Clock.System.now().toEpochMilliseconds())
+            await("first Wild Mode achievement earned") { achievement.earned }
             click("End exploration")
             await("Generate trip")
             assertNull(store.activeTrip)

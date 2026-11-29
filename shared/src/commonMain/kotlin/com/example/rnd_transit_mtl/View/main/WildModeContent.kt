@@ -18,10 +18,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
@@ -31,18 +33,53 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.rnd_transit_mtl.View.current_trip.TripActionButton
 import com.example.rnd_transit_mtl.data.generation.WildExploration
+import com.example.rnd_transit_mtl.data.location.LOCATION_FIX_MAX_AGE_MILLIS
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import com.example.rnd_transit_mtl.data.location.TRIP_ARRIVAL_TOLERANCE_METERS
+import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
+import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.wild_pine
+
+@Composable
+internal fun ObserveWildModeArrival(exploration: WildExploration) {
+    val award = LocalWildModeAchievement.current ?: return
+    val location = LocalPlannerLocation.current ?: return
+    if (award.earned) return
+    val debugMode = LocalDebugModeState.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(exploration, award, location, debugMode, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow {
+                location.fix.takeIf { debugMode?.simulationEnabled != true && location.currentUpdate is LocationUpdate.Fix }
+            }.first { fix ->
+                val measuredAt = fix?.timestampEpochMillis ?: return@first false
+                measuredAt >= exploration.startedAtMillis &&
+                    Clock.System.now().toEpochMilliseconds() - measuredAt in 0L..LOCATION_FIX_MAX_AGE_MILLIS &&
+                    fix.accuracyMeters <= TRIP_LOCATION_MAX_ACCURACY_METERS &&
+                    fix.point.distanceMetersTo(exploration.destination) <= TRIP_ARRIVAL_TOLERANCE_METERS
+            }
+            award.unlock()
+        }
+    }
+}
 
 @Composable
 internal fun WildModeLabel(fontSize: TextUnit = 24.sp) {
