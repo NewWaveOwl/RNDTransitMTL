@@ -52,6 +52,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.main.TripSearchPanel
+import com.example.rnd_transit_mtl.View.main.ProposalButton
+import com.example.rnd_transit_mtl.View.main.WildModeLabel
+import com.example.rnd_transit_mtl.View.main.WildModeRecovery
+import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
@@ -104,6 +108,11 @@ internal fun CompassScreen(
     isSimulationPlaying: Boolean = false,
     onToggleSimulation: (() -> Unit)? = null,
     completedTripAvailable: Boolean = false,
+    wildWalkingPreference: String? = null,
+    onChooseNewStart: (() -> Unit)? = null,
+    onWildMode: (() -> Unit)? = null,
+    wildExploration: WildExploration? = null,
+    onEndWildMode: (() -> Unit)? = null,
 ) {
     val setControlsVisible = LocalSetCompassControlsVisible.current
     val plannerCompass = plannedMinutes != null
@@ -121,11 +130,13 @@ internal fun CompassScreen(
     val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
     val model = viewModel { CompassViewModel() }
-    val state = if (activeTrip == null) {
+    val wildDestination = wildExploration?.destination
+    val destination = activeTrip?.destination?.point ?: wildDestination
+    val wild = wildDestination != null || wildWalkingPreference != null
+    val state = if (destination == null) {
         CompassState.NoActiveTrip
     } else {
-        key(activeTrip.id) {
-            val destination = activeTrip.destination.point
+        key(activeTrip?.id, destination) {
             val updates = remember(location) {
                 snapshotFlow {
                     if (location == null) {
@@ -145,7 +156,15 @@ internal fun CompassScreen(
             state
         }
     }
-    val direction = state as? CompassState.Direction
+    val liveDirection = state as? CompassState.Direction
+    val wildFromStart = wildExploration != null && liveDirection == null && state !is CompassState.Arrived
+    val wildReference = if (wildFromStart) wildExploration.origin.point else location?.fix?.point
+    val wildBearing = if (wildDestination != null && state !is CompassState.Arrived) {
+        wildReference?.initialBearingDegreesTo(wildDestination)
+    } else null
+    val direction = liveDirection ?: if (wildFromStart && wildDestination != null && wildReference != null && wildBearing != null) {
+        CompassState.Direction(wildReference.distanceMetersTo(wildDestination), wildBearing.toFloat(), northUp = true)
+    } else null
     val distanceMeters = direction?.distanceMeters ?: (state as? CompassState.Arrived)?.distanceMeters
     val status = when (state) {
         CompassState.NoActiveTrip -> if (completedTripAvailable) "Arrived" else "No active trip"
@@ -169,17 +188,18 @@ internal fun CompassScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.alpha(if (plannerCompass || controlsVisible) 1f else 0f),
+                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible) 1f else 0f),
             ) {
-                Text(
+                if (wild) WildModeLabel(28.sp)
+                else Text(
                     if (activeTrip != null) "Find your next direction" else "Follow your curiosity",
-                    color = TransitWhite,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     when {
+                        wildWalkingPreference != null -> "Finding a mystery point"
+                        wildDestination != null -> "Mystery destination"
                         activeTrip != null -> "Trip · Mystery destination"
                         completedTripAvailable -> "Trip complete"
                         searching -> "Compass · Generating a trip"
@@ -204,7 +224,12 @@ internal fun CompassScreen(
                         .alpha(if (plannerCompass || (activeTrip == null && controlsVisible)) 0.6f else 1f),
                 )
             }
-            if (plannedMinutes != null && !searching) {
+            if (onChooseNewStart != null && !searching) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (searchError != null) Text(searchError, color = TransitWhite, fontSize = 14.sp)
+                    WildModeRecovery(onChooseNewStart, onWildMode)
+                }
+            } else if (plannedMinutes != null && !searching) {
                 CompassPlannerActions(plannedMinutes, transportLabels, onGenerate, searchError, onSignIn)
                 Spacer(Modifier.height(16.dp))
             } else if (status != null && !searching) {
@@ -212,7 +237,19 @@ internal fun CompassScreen(
             }
             if (distanceMeters != null) {
                 val meters = distanceMeters.roundToInt()
-                Text("Straight-line distance · $meters m", color = TransitWhite, fontSize = 14.sp)
+                if (wildDestination != null) Text("$meters m", color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (wildBearing != null) {
+                        val heading = wildBearing.roundToInt() % 360
+                        val cardinal = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[(heading / 45f).roundToInt() % 8]
+                        "Straight-line distance · $cardinal $heading°"
+                    } else if (wildDestination != null) "Straight-line distance" else "Straight-line distance · $meters m",
+                    color = TransitWhite, fontSize = 14.sp,
+                )
+            }
+            if (wildDestination != null) {
+                if (wildFromStart) Text("Bearing from starting point", color = TransitWhite, fontSize = 12.sp)
+                Text("Direction only. Follow marked trails.", color = TransitWhite, fontSize = 14.sp)
             }
             if (!searching) {
                 Text(
@@ -228,7 +265,14 @@ internal fun CompassScreen(
                 transportSummary = transportLabels.joinToString(" and "),
                 onCancel = onCancelSearch,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
+                wildWalkingPreference = wildWalkingPreference,
+                showWildModeLabel = false,
             )
+        } else if (onEndWildMode != null) {
+            Column(Modifier.fillMaxWidth().padding(CompassControlsPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (controlsVisible) CompassAction("Back to map", onOpenMap, Modifier.fillMaxWidth())
+                ProposalButton("End exploration", primary = false, onClick = onEndWildMode)
+            }
         } else if (controlsVisible) {
             Column(Modifier.fillMaxWidth().background(TransitMain).padding(CompassControlsPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

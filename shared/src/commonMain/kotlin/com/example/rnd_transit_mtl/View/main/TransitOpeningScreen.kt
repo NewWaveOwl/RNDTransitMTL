@@ -25,11 +25,14 @@ import com.example.rnd_transit_mtl.View.current_trip.TripLocationState
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
 import com.example.rnd_transit_mtl.View.compass.CompassScreen
 import com.example.rnd_transit_mtl.View.compass.LocalSetCompassControlsVisible
+import com.example.rnd_transit_mtl.View.main.components.TripSearchSweepMillis
 import com.example.rnd_transit_mtl.data.fake.FakeRoutingService
 import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
 import com.example.rnd_transit_mtl.data.generation.MockTripGenerator
 import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
 import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
+import com.example.rnd_transit_mtl.data.generation.WildExploration
+import com.example.rnd_transit_mtl.data.generation.WildModeOffer
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.awaitFreshFix
@@ -151,6 +154,10 @@ internal fun TransitOpeningScreen(
     val proposal = remember(proposalJson) { proposalJson?.let { Json.decodeFromString<Trip>(it) } }
     var failureName by rememberSaveable { mutableStateOf<String?>(null) }
     var failureMessage by rememberSaveable { mutableStateOf("") }
+    var wildOfferJson by rememberSaveable { mutableStateOf<String?>(null) }
+    val wildOffer = remember(wildOfferJson) { wildOfferJson?.let { Json.decodeFromString<WildModeOffer>(it) } }
+    var wildSearch by remember { mutableStateOf<WildModeOffer?>(null) }
+    val wildExploration = plannerSession.wildExploration
     var requestSummary by rememberSaveable { mutableStateOf("") }
     var pickingOrigin by rememberSaveable { mutableStateOf(false) }
     val failure = Trip33Failure.entries.firstOrNull { it.name == failureName }
@@ -167,6 +174,8 @@ internal fun TransitOpeningScreen(
         proposalJson = null
         failureName = null
         failureMessage = ""
+        wildOfferJson = null
+        wildSearch = null
         pickingOrigin = false
         originMode = "planner"
         originMessage = null
@@ -286,6 +295,41 @@ internal fun TransitOpeningScreen(
         }
     }
 
+    fun cancelWildSearch() {
+        proposalGuard.cancel()
+        generationJob?.cancel()
+        generationJob = null
+        processingAction = false
+        wildSearch = null
+    }
+
+    fun startWildMode(offer: WildModeOffer) {
+        if (!latestDestinationActive || processingAction || tripsStore.activeTrip != null) return
+        val token = proposalGuard.begin()
+        processingAction = true
+        wildSearch = offer
+        generationJob = generationScope.launch {
+            try {
+                val destination = offer.destinations.random()
+                // Show one normal search sweep even when choosing an eligible point locally.
+                delay(TripSearchSweepMillis)
+                if (latestDestinationActive && tripsStore.activeTrip == null &&
+                    tripsStore.pendingReviewTripId == null && proposalGuard.complete(token, null)
+                ) {
+                    plannerSession.wildExploration = WildExploration(offer.origin, destination)
+                    failureName = null
+                    failureMessage = ""
+                    wildOfferJson = null
+                }
+            } finally {
+                if (proposalGuard.isCurrent(token)) {
+                    processingAction = false
+                    wildSearch = null
+                }
+            }
+        }
+    }
+
     fun performPrimaryAction() {
         // A browser submit can commit a focused input in the same event, before recomposition.
         val planner = plannerViewModel.uiState.value
@@ -315,6 +359,7 @@ internal fun TransitOpeningScreen(
         val token = proposalGuard.begin()
         failureName = null
         failureMessage = ""
+        wildOfferJson = null
         validationMessage = ""
         processingAction = true
 
@@ -325,9 +370,10 @@ internal fun TransitOpeningScreen(
             (planner.originPlace?.label ?: planner.origin?.label ?: "Choose starting point")
 
         generationJob = generationScope.launch {
-            fun fail(kind: Trip33Failure, message: String = "") {
+            fun fail(kind: Trip33Failure, message: String = "", offer: WildModeOffer? = null) {
                 if (proposalGuard.complete(token, null)) {
                     failureName = kind.name
+                    wildOfferJson = offer?.takeIf { liveMap && !browser }?.let { Json.encodeToString(it) }
                     failureMessage = if (proposal != null) {
                         message.ifBlank { "No new trip could be generated. Your last trip is still available." }
                     } else message
@@ -388,6 +434,9 @@ internal fun TransitOpeningScreen(
                                 "A unique trip ID could not be created. Try again.",
                             )
                             TripGenerationResult.NoRoute -> fail(Trip33Failure.NoRoute)
+                            is TripGenerationResult.UnlinkedWalkingOrigin -> fail(
+                                Trip33Failure.UnlinkedWalkingOrigin, offer = generated.offer,
+                            )
                             TripGenerationResult.GuestSignInUnavailable -> fail(
                                 Trip33Failure.SignInRequired, "Guest trip generation is unavailable. Sign in to plan a trip.",
                             )
@@ -479,7 +528,11 @@ internal fun TransitOpeningScreen(
     }
 
     fun closeCurrentProposalScreen() {
-        if (pickingOrigin) pickingOrigin = false else closeProposalFlow()
+        when {
+            wildSearch != null -> cancelWildSearch()
+            pickingOrigin -> pickingOrigin = false
+            else -> closeProposalFlow()
+        }
     }
 
     val proposalScreenVisible = processingAction || proposal != null || failure != null
@@ -504,12 +557,27 @@ internal fun TransitOpeningScreen(
         .filter { it.id in selectedTransportIds }
         .map { it.label }
 
+    if (wildExploration != null && activeState == null && pendingReviewId == null) {
+        val end = { if (latestDestinationActive) plannerSession.wildExploration = null }
+        if (onReturnToMap == null) {
+            WildExplorationMap(wildExploration, onEnd = end, modifier = modifier)
+        } else {
+            CompassScreen(
+                wildExploration = wildExploration,
+                onOpenMap = onReturnToMap,
+                onEndWildMode = end,
+                modifier = modifier,
+            )
+        }
+        return
+    }
+
     if (onReturnToMap != null) {
         val setControlsVisible = LocalSetCompassControlsVisible.current
         CompassScreen(
             onOpenMap = { onReturnToMap() },
             onOpenPresets = { onReturnToMap() },
-            plannedMinutes = boundedMinutes,
+            plannedMinutes = wildSearch?.minutes ?: boundedMinutes,
             transportLabels = transportLabels,
             onGenerate = if (isDestinationActive) {
                 {
@@ -518,11 +586,15 @@ internal fun TransitOpeningScreen(
                 }
             } else null,
             searching = processingAction,
-            onCancelSearch = { closeProposalFlow() },
+            onCancelSearch = { if (wildSearch == null) closeProposalFlow() else cancelWildSearch() },
+            wildWalkingPreference = wildSearch?.walkingPreference,
+            onChooseNewStart = onReturnToMap.takeIf { failure == Trip33Failure.UnlinkedWalkingOrigin },
+            onWildMode = wildOffer?.let { offer -> { startWildMode(offer) } },
             searchError = failure?.let {
                 failureMessage.ifBlank {
                     when (it) {
                         Trip33Failure.NoRoute -> "No trip fits these choices. Try more time or different transport."
+                        Trip33Failure.UnlinkedWalkingOrigin -> "No walking route from this start. Choose a mapped trail or entrance."
                         Trip33Failure.PermissionDenied -> "Allow location access or choose a starting point on the map."
                         Trip33Failure.LocationUnavailable -> "Location is unavailable. Choose a starting point on the map."
                         Trip33Failure.SignInRequired -> "Sign in to generate a trip."
@@ -539,7 +611,7 @@ internal fun TransitOpeningScreen(
         return
     }
 
-    if (failure != null && proposal == null && isDestinationActive && !pickingLiveOriginFromFailure) {
+    if (failure != null && proposal == null && isDestinationActive && !pickingLiveOriginFromFailure && wildSearch == null) {
         Trip33FallbackContent(
             failure = failure,
             detail = failureMessage,
@@ -578,6 +650,7 @@ internal fun TransitOpeningScreen(
             },
             onCancelPicking = { pickingOrigin = false },
             onSignIn = { closeProposalFlow(); navigator.navigate(AuthScreenKey()) },
+            onWildMode = wildOffer?.let { offer -> { startWildMode(offer) } },
             sampleLabel = if (sampleOutcome != Trip33Sample.Normal) "Sample · ${sampleOutcome.name}" else null,
             modifier = proposalModifier,
         )
@@ -588,11 +661,12 @@ internal fun TransitOpeningScreen(
         TripLoadingContent(
             liveRecenterRequest = liveRecenterRequest,
             origin = planner.origin,
-            liveOrigin = planner.originPlace,
-            originIsManual = planner.originIsManual,
-            minutes = boundedMinutes,
+            liveOrigin = wildSearch?.origin ?: planner.originPlace,
+            originIsManual = wildSearch != null || planner.originIsManual,
+            minutes = wildSearch?.minutes ?: boundedMinutes,
             transportSummary = transportLabels.joinToString(" and "),
-            onCancel = { closeProposalFlow() },
+            onCancel = { if (wildSearch == null) closeProposalFlow() else cancelWildSearch() },
+            wildWalkingPreference = wildSearch?.walkingPreference,
             modifier = proposalModifier,
         )
         return

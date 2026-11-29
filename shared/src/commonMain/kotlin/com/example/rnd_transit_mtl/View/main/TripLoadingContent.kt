@@ -68,6 +68,7 @@ internal fun TripLoadingContent(
     liveOrigin: Place? = null,
     originIsManual: Boolean = true,
     liveRecenterRequest: Int = 0,
+    wildWalkingPreference: String? = null,
 ) {
     val liveMap = LocalTransitMap.current != null
     Box(modifier.fillMaxSize()) {
@@ -99,6 +100,7 @@ internal fun TripLoadingContent(
             minutes = minutes,
             transportSummary = transportSummary,
             onCancel = onCancel,
+            wildWalkingPreference = wildWalkingPreference,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .tripPanelEntrance(liveMap),
@@ -122,6 +124,8 @@ internal fun TripSearchPanel(
     transportSummary: String,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    wildWalkingPreference: String? = null,
+    showWildModeLabel: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -133,6 +137,7 @@ internal fun TripSearchPanel(
             .padding(LoadingPanelPadding),
         verticalArrangement = Arrangement.spacedBy(LoadingPanelSpacing),
     ) {
+        if (wildWalkingPreference != null && showWildModeLabel) WildModeLabel()
         TripSearchBar()
         val searchMessage by produceState(0) {
             while (true) {
@@ -142,7 +147,11 @@ internal fun TripSearchPanel(
         }
         Crossfade(searchMessage, label = "Search status") { message ->
             Text(
-                listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message],
+                if (wildWalkingPreference == null) {
+                    listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message]
+                } else {
+                    listOf("Looking around...", "Checking the area...", "Choosing a mystery point...")[message]
+                },
                 color = TransitWhite,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
@@ -150,7 +159,9 @@ internal fun TripSearchPanel(
             )
         }
         Text(
-            text = "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved.",
+            text = if (wildWalkingPreference == null) {
+                "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved."
+            } else "$minutes min · $wildWalkingPreference pace",
             color = TransitWhite,
             fontSize = 16.sp,
         )

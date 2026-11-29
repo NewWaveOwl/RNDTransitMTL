@@ -181,6 +181,45 @@ class GenerationTest {
         assertEquals(fallback.toJson(), result.field("destination").field("point"))
     }
 
+    @Test fun disconnectedWalkingOriginOffersOutdoorPointsButAnUnreachableDestinationDoesNot() = runBlocking {
+        val ring = listOf(listOf(-73.62,45.48),listOf(-73.58,45.48),listOf(-73.58,45.52),
+            listOf(-73.62,45.52),listOf(-73.62,45.48))
+        val areas = WildAreas(obj("features" to listOf(obj("geometry" to obj("type" to "Polygon", "coordinates" to listOf(ring))))))
+        val request = parseRequest(input()).copy(minutes = 15, pace = "Walk")
+        val disconnected = Point(45.501, -73.6)
+        val routeWithSnap = Generator(emptyList(), zones(), {
+            response(minutes = 10.0, points = listOf(disconnected, end))
+        }, { now }, { listOf(end) }, wildAreas = areas)
+        val result = routeWithSnap.generate(request)
+        assertEquals("no_trip", result["status"].text())
+        assertEquals("unlinked_walking_origin", result["reason"].text())
+        val targets = result["wildDestinations"].items().map(::point)
+        assertTrue(targets.isNotEmpty())
+        assertTrue(targets.all { distance(start, it) in 50.0..660.0 })
+        assertNull(result["otp"])
+        assertTrue(routeWithSnap.generate(request.copy(origin = obj(
+            "label" to "Outside coverage", "point" to Point(45.53, -73.60).toJson(),
+        )))["wildDestinations"].items().isEmpty())
+
+        val destinationOnly = Generator(emptyList(), zones(), {
+            obj("data" to obj("planConnection" to obj("edges" to emptyList<Any>(),
+                "routingErrors" to listOf(obj("code" to "LOCATION_NOT_FOUND", "inputField" to "TO")))))
+        }, { now }, { listOf(end) }, maxAttempts = 1, wildAreas = areas)
+        assertNull(destinationOnly.generate(request)["wildDestinations"])
+    }
+
+    @Test fun directionLineRejectsAHoleEvenWhenBothEndpointsAreOnLand() {
+        val outer = listOf(listOf(-73.62,45.48),listOf(-73.58,45.48),listOf(-73.58,45.52),
+            listOf(-73.62,45.52),listOf(-73.62,45.48))
+        val water = listOf(listOf(-73.601,45.501),listOf(-73.599,45.501),listOf(-73.599,45.502),
+            listOf(-73.601,45.502),listOf(-73.601,45.501))
+        val land = PreparedGeometry(obj("type" to "Polygon", "coordinates" to listOf(outer, water)))
+        assertTrue(land.contains(start))
+        assertTrue(land.contains(end))
+        assertFalse(land.containsSegment(start, end))
+        assertTrue(land.containsSegment(start, Point(45.507, -73.615)))
+    }
+
     private fun timedLeg(mode: String, from: Point, to: Point, boarding: Long, arrival: Long, delay: Long? = null): JsonObject {
         fun time(seconds: Long) = obj("scheduledTime" to now.plusSeconds(seconds).toString(),
             "estimated" to delay?.let { obj("time" to now.plusSeconds(seconds + it).toString()) })

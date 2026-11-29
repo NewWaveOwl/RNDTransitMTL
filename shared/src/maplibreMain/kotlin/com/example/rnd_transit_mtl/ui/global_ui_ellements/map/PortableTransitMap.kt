@@ -107,8 +107,14 @@ internal fun PortableTransitMap(data: TransitMapData, modifier: Modifier, isOffl
                 }
             }
             trip?.let { TripDot("trip-start", it.origin.point, TransitMain, 7) }
+            if (data.directionLine.size == 2) WildDirectionLine(data.directionLine)
         }
         val style = map.style.loadState
+        LaunchedEffect(map, style, data.directionLine, data.cameraInsetsReady) {
+            if (style == StyleLoadState.Ready && data.directionLine.size == 2 && data.cameraInsetsReady) {
+                map.fitWildDirection(data)
+            }
+        }
         LaunchedEffect(map, style) {
             if (offline || style == StyleLoadState.Ready) return@LaunchedEffect
             if (style !is StyleLoadState.Failed) delay(10_000)
@@ -121,8 +127,8 @@ internal fun PortableTransitMap(data: TransitMapData, modifier: Modifier, isOffl
         val displayedPin = data.pin.takeIf { data.centerOnPin || data.pickerOpen }
         val recenterTargetAvailable = recenter > 0 && position != null
         val defaultPositionAvailable = data.browsing && !data.pickerOpen && displayedPin == null && position != null
-        LaunchedEffect(map, trip?.id, displayedPin, recenter, recenterTargetAvailable, defaultPositionAvailable, data.cameraInsetsReady) {
-            if (!data.cameraInsetsReady) return@LaunchedEffect
+        LaunchedEffect(map, trip?.id, displayedPin, recenter, recenterTargetAvailable, defaultPositionAvailable, data.cameraInsetsReady, data.directionLine) {
+            if (!data.cameraInsetsReady || data.directionLine.isNotEmpty()) return@LaunchedEffect
             val viewport = map.awaitViewport()
             val padding = data.visibleMapPadding(viewport.size.height)
             val target = when {

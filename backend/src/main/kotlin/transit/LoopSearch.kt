@@ -11,7 +11,8 @@ import kotlin.time.TimeSource
 internal class LoopSearch(
     val input: Request, private val routes: List<JsonElement>, private val zones: FareZones,
     private val route: suspend (JsonObject) -> JsonObject, private val departure: Instant,
-    private val timeoutMillis: Long, private val requestId: String, private val diagnostic: (String) -> Unit
+    private val timeoutMillis: Long, private val requestId: String, private val diagnostic: (String) -> Unit,
+    private val originLink: OriginLink? = null,
 ) {
     private val timer = TimeSource.Monotonic.markNow()
     val seed = input.generationSeed ?: Random.nextInt()
@@ -57,7 +58,7 @@ internal class LoopSearch(
         val result = routeToDestination(input.copy(origin = start, destination = target,
             roundTrip = false, interestZoneCount = 1, compareModes = false, excluded = emptyList(),
             minutes = ((left + 59) / 60).toInt()), routes, zones, route,
-            departure.plusSeconds(elapsed), legTimeout())
+            departure.plusSeconds(elapsed), legTimeout(), originLink.takeIf { elapsed == 0L })
         return result.takeIf { it["status"].text() == "success" &&
             elapsed + it["elapsedSeconds"].number()!! <= input.minutes * 60L }
     }

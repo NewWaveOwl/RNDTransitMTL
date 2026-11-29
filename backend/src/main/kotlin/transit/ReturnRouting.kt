@@ -23,7 +23,8 @@ internal suspend fun routeToDestination(
     zones: FareZones,
     route: suspend (JsonObject) -> JsonObject,
     departure: Instant,
-    timeoutMillis: Long
+    timeoutMillis: Long,
+    originLink: OriginLink? = null,
 ): JsonObject {
     val target = requireNotNull(input.destination)
     val end = point(target["point"])
@@ -44,9 +45,13 @@ internal suspend fun routeToDestination(
             val body = try {
                 attempts++
                 val seed = route(otpRequest(candidate, end, departure, allowed))
-                if (candidate.walkBike) walkBikeResponse(seed, candidate, end, departure, zones) { query ->
-                    attempts++
-                    route(query)
+                if (candidate.walkBike) {
+                    val context = currentCoroutineContext()
+                    originLink?.observeWalkingSeed(seed, candidate.start) { context.ensureActive() }
+                    walkBikeResponse(seed, candidate, end, departure, zones) { query ->
+                        attempts++
+                        route(query)
+                    }
                 } else bikeResponse(seed, candidate)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -59,11 +64,12 @@ internal suspend fun routeToDestination(
                 failures++
                 continue
             }
+            originLink?.observeErrors(plan)
             for (edge in plan["edges"].items()) {
                 val itinerary = edge.field("node") ?: continue
                 val travel = elapsed(itinerary, departure) ?: continue
                 val context = currentCoroutineContext()
-                if (!accepts(itinerary, candidate, end, zones, allowed) { context.ensureActive() }) continue
+                if (!accepts(itinerary, candidate, end, zones, allowed, originLink) { context.ensureActive() }) continue
                 val meters = itinerary.field("legs").items().sumOf { it.field("distance").number() ?: 0.0 }
                 val buffer = orientationSeconds(meters)
                 val total = travel + buffer

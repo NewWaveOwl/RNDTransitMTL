@@ -13,6 +13,7 @@ import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
 import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
+import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import kotlinx.serialization.json.Json
@@ -21,9 +22,13 @@ import kotlinx.serialization.json.Json
 internal class MainPlannerSession(
     val viewModel: MainPlannerViewModel,
     recentDestinations: MutableState<List<String>>,
+    private val savedExploration: MutableState<String?>,
 ) {
     var previousDestinations by recentDestinations
     var generationBounds by mutableStateOf<TripGenerationBounds?>(null)
+    var wildExploration: WildExploration?
+        get() = savedExploration.value?.let { Json.decodeFromString<WildExploration>(it) }
+        set(value) { savedExploration.value = value?.let { Json.encodeToString(it) } }
 }
 
 @Composable
@@ -49,5 +54,6 @@ internal fun rememberMainPlannerSession(): MainPlannerSession {
         model.uiState.collect { savedDraft = Json.encodeToString(it) }
     }
     val destinations = rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
-    return remember(model, destinations) { MainPlannerSession(model, destinations) }
+    val exploration = rememberSaveable { mutableStateOf<String?>(null) }
+    return remember(model, destinations, exploration) { MainPlannerSession(model, destinations, exploration) }
 }

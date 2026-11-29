@@ -68,7 +68,8 @@ internal fun bikeResponse(body: JsonObject, input: Request): JsonObject {
     }
     return JsonObject(body + ("data" to JsonObject(data + ("planConnection" to JsonObject(plan + ("edges" to JsonArray(converted)))))))
 }
-internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: FareZones,allowed: Set<String>?, check: ()->Unit = {}): Boolean = try {
+internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: FareZones,allowed: Set<String>?,
+    originLink: OriginLink? = null, check: ()->Unit = {}): Boolean = try {
     var previous=input.start; var meters=0.0
     val legs=itinerary.field("legs").items()
     require(legs.isNotEmpty())
@@ -79,7 +80,7 @@ internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: Far
         val walkingTime=amount("WALK","duration"); val cyclingTime=amount("BICYCLE","duration")
         require(walking>0 && cycling>walking && walkingTime>0 && cyclingTime>walkingTime)
     }
-    legs.forEach { leg ->
+    legs.forEachIndexed { index, leg ->
         check()
         val mode=modeNames.entries.firstOrNull { it.value==leg.field("mode").text() }?.key ?: error("Unknown mode")
         val access=mode=="walk" && input.modes.any { it !in listOf("walk","bike") }
@@ -88,7 +89,10 @@ internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: Far
         val duration=leg.field("duration").number() ?: error("Missing duration")
         require(distance.isFinite() && distance>=0 && duration.isFinite() && duration>=0); meters+=distance
         val points=decodePolyline(leg.field("legGeometry").field("points").text() ?: error("Missing geometry"),check)
-        require(points.size>=2 && points.size.toDouble()==leg.field("legGeometry").field("length").number() && distance(previous,points.first())<=35)
+        require(points.size>=2 && points.size.toDouble()==leg.field("legGeometry").field("length").number())
+        val connects = distance(previous, points.first()) <= 35
+        if (index == 0) originLink?.observe(connects)
+        require(connects)
         require(points.all(::inServiceArea))
         if(mode !in listOf("walk","bike")) {
             val route=leg.field("route").field("gtfsId").text() ?: error("Missing route")
@@ -211,12 +215,17 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
     private val sample: (suspend (Request)->List<Point>)? = null, private val timeoutMillis: Long?=null,
     private val maxAttempts: Int=128,
     private val diagnostic: (String)->Unit = { println("RndTransitGeneration $it") },
-    private val preparationDispatcher: CoroutineDispatcher = Dispatchers.Default) {
+    private val preparationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val wildAreas: WildAreas? = null) {
     suspend fun generate(input: Request, requestId: String = "internal"): JsonObject {
-        if (input.roundTrip) return generateRoundTrip(
-            input, routes, zones, route, now(), sample,
-            timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000, requestId, diagnostic,
-        )
+        val originLink = if (wildAreas != null && "walk" in input.modes && input.destination == null) OriginLink() else null
+        if (input.roundTrip) {
+            val result = generateRoundTrip(
+                input, routes, zones, route, now(), sample,
+                timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000, requestId, diagnostic, originLink,
+            )
+            return wildFallback(input, result, originLink, wildAreas)
+        }
         if (input.destination != null) return routeToDestination(
             input, routes, zones, route, now(), timeoutMillis ?: 30_000,
         )
@@ -257,6 +266,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                 val body = try {
                     val initial = route(otpRequest(input, end, departure, allowed))
                     val planned = if (input.walkBike) {
+                        originLink?.observeWalkingSeed(initial, input.start) { searchContext.ensureActive() }
                         walkBikeResponse(initial, input, end, departure, zones) { query ->
                             if (attempts >= maxAttempts) emptyPlanningResponse() else {
                                 attempts++
@@ -286,6 +296,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     }
                     continue
                 }
+                originLink?.observeErrors(plan)
                 if (!queuedNearby && plan.field("routingErrors").items().any(::unreachableDestination)) {
                     val nearby = candidates(input, nearby = true) { searchContext.ensureActive() }.filter {
                         fitsDestinationZones(input, it) { searchContext.ensureActive() }
@@ -302,11 +313,11 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     val buffer = orientationSeconds(meters)
                     val total = travel + buffer
                     if (total > input.minutes * 60) {
+                        originLink?.observeGeometry(itinerary, input.start) { searchContext.ensureActive() }
                         maybeQueueShortenedCandidate(itinerary, input, total, pending) { searchContext.ensureActive() }
                         continue
                     }
-                    val context = currentCoroutineContext()
-                    if (!accepts(itinerary, input, end, zones, allowed) { context.ensureActive() }) {
+                    if (!accepts(itinerary, input, end, zones, allowed, originLink) { searchContext.ensureActive() }) {
                         log("attempt=$attempts rejected=geometry-mode-line-zone")
                         continue
                     }
@@ -324,8 +335,9 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
         currentCoroutineContext().ensureActive()
         val accepted = result ?: best
         log("search=end deadline=${result == null} attempts=$attempts status=${accepted?.field("status").text() ?: "timeout"}")
-        return accepted?.let { JsonObject(it + ("attempts" to JsonPrimitive(attempts))) }
+        val payload = accepted?.let { JsonObject(it + ("attempts" to JsonPrimitive(attempts))) }
             ?: obj("status" to "timeout", "message" to "Trip search timed out. Try again.", "attempts" to attempts)
+        return wildFallback(input, payload, originLink, wildAreas)
     }
 
     /** Reserves up to one quarter of the deadline for a single direct-mode fallback candidate when mixed modes include walk or bike. */

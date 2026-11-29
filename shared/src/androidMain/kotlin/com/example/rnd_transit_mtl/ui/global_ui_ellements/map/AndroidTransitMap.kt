@@ -307,9 +307,16 @@ private fun AndroidTransitMap(
                 }
                 TripDot("trip-start", trip.origin.point, TransitMain, 7)
             }
+            if (data.directionLine.size == 2) WildDirectionLine(data.directionLine)
         }
 
         val styleLoadState = map.style.loadState
+        LaunchedEffect(map, styleLoadState, data.directionLine, data.cameraInsetsReady) {
+            if (styleLoadState == StyleLoadState.Ready && data.directionLine.size == 2 && data.cameraInsetsReady) {
+                session.autoCenterPending = false
+                map.fitWildDirection(data)
+            }
+        }
         if (onFirstFrame != null) {
             LaunchedEffect(map) {
                 snapshotFlow { map.style.loadState == StyleLoadState.Ready && map.viewport != null }.first { it }
@@ -551,7 +558,8 @@ private fun AndroidBrowsingCameraEffects(
         }
     }
 
-    LaunchedEffect(map, cameraReady, styleLoadState, hasLocalFix, session.recenter, data.recenterRequest, data.pickerOpen, data.interactive, confirmedPin) {
+    LaunchedEffect(map, cameraReady, styleLoadState, hasLocalFix, session.recenter, data.recenterRequest, data.pickerOpen, data.interactive, confirmedPin, data.directionLine) {
+        if (data.directionLine.isNotEmpty()) return@LaunchedEffect
         if (data.pickerOpen) {
             centeredPin = null
             return@LaunchedEffect

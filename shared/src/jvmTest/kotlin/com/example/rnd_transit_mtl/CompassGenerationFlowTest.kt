@@ -46,6 +46,7 @@ import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalSharedTransitMapHost
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
@@ -244,4 +245,116 @@ class CompassGenerationFlowTest {
 
     private fun descendants(node: SemanticsNode): List<SemanticsNode> =
         listOf(node) + node.children.flatMap(::descendants)
+
+    @Test
+    fun wildModeUsesThePlannerPaceAndTimeAndStaysOnMapUntilTheUserSelectsCompass() = runBlocking(Dispatchers.Main) {
+        val origin = Place("Forest clearing", GeoPoint(45.5, -73.6))
+        val destination = GeoPoint(45.503, -73.599)
+        var request: BackendGenerationRequest? = null
+        val backend = BackendTripGenerator(post = { body, _ ->
+            request = Json.decodeFromString<BackendGenerationRequest>(body)
+            Json.encodeToString(BackendGenerationResponse(
+                status = "no_trip",
+                reason = "unlinked_walking_origin",
+                wildDestinations = listOf(destination),
+            ))
+        })
+        val owner = object : LifecycleOwner, ViewModelStoreOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val viewModelStore = ViewModelStore()
+        }
+        val backStack = NavBackStack<NavKey>(MainScreenKey)
+        val navigator = Navigator(backStack)
+        val store = TripsStore(nowEpochMillis = { 2_000L })
+        val navigation = TripNavigation(navigator, store)
+        var lastMap: TransitMapData? = null
+        val scene = ImageComposeScene(412, 892) {
+            CompositionLocalProvider(
+                LocalNavigationEventDispatcherOwner provides rememberNavigationEventDispatcherOwner(parent = null),
+                LocalLifecycleOwner provides owner,
+                LocalViewModelStoreOwner provides owner,
+                LocalNavigator provides navigator,
+                LocalTripNavigation provides navigation,
+                LocalTripsStore provides store,
+                LocalBackendTripGenerator provides backend,
+                LocalTransitMap provides { data, _ -> lastMap = data },
+            ) {
+                RNDTransitTheme {
+                    MainLayout(showTopBar = false, contentHandlesBarPadding = true) {
+                        Router(backStack = backStack,
+                            transportTypes = listOf(TransportType(TransportId("walk"), "Walk", false)),
+                            transportRoutes = emptyList(), loadingError = false, shakeToOpenCompass = false,
+                            onShakeToOpenCompassChange = {},
+                        )
+                    }
+                }
+            }
+        }
+        try {
+            var time = 0L
+            fun nodes() = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
+            fun find(label: String) = nodes().firstOrNull { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
+                    node.config.getOrNull(SemanticsActions.OnClick)?.label == label
+            }
+            suspend fun await(label: String) {
+                withTimeout(8_000) {
+                    while (find(label) == null) {
+                        time += 16_000_000L
+                        scene.render(time).close()
+                        delay(10)
+                    }
+                }
+            }
+            suspend fun click(label: String) {
+                await(label)
+                val target = assertNotNull(find(label))
+                val action = generateSequence(target) { it.parent }
+                    .firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }
+                assertTrue(action())
+            }
+
+            await("Generate trip")
+            val planner = owner.viewModelStore.keys().mapNotNull { owner.viewModelStore[it] as? MainPlannerViewModel }.single()
+            planner.setOrigin(origin)
+            planner.setMinutes(37)
+            planner.setWalkingPreference("Dash")
+            delay(50)
+            time += 16_000_000L
+            scene.render(time).close()
+
+            click("Generate trip")
+            await("No walking route from this start")
+            assertEquals(origin, request?.origin)
+            assertEquals(37, request?.plannedMinutes)
+            assertEquals("Dash", request?.walkingPreference)
+            click("WILD MODE")
+            await("37 min · Dash pace")
+            click("Cancel search")
+            await("Choose a new start")
+            click("WILD MODE")
+            await("End exploration")
+            assertEquals(MainScreenKey, navigator.current)
+            assertEquals(listOf(origin.point, destination), lastMap?.directionLine)
+            assertNull(lastMap?.trip)
+            assertNull(store.activeTrip)
+
+            click("Compass")
+            await("Mystery destination")
+            await("Bearing from starting point")
+            assertEquals(CompassScreenKey, navigator.current)
+            // Both views can remain composed until the Compass slide has covered Map.
+            repeat(32) {
+                time += 16_000_000L
+                scene.render(time).close()
+            }
+            click("End exploration")
+            await("Ready to explore?")
+            assertEquals(CompassScreenKey, navigator.current)
+            assertNull(store.activeTrip)
+        } finally {
+            scene.close()
+            owner.viewModelStore.clear()
+        }
+    }
 }
