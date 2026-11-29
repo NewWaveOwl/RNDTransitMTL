@@ -1,10 +1,13 @@
 package com.example.rnd_transit_mtl
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -42,7 +45,12 @@ import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalSharedTransitMapHost
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
+import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
+import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import java.io.ByteArrayInputStream
+import javax.imageio.ImageIO
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -89,6 +97,7 @@ class CompassGenerationFlowTest {
         val store = TripsStore(nowEpochMillis = { 2_000L })
         val debugMode = DebugModeState()
         val navigation = TripNavigation(navigator, store)
+        val mapHeights = mutableSetOf<Int>()
         val scene = ImageComposeScene(412, 892) {
             CompositionLocalProvider(
                 LocalNavigationEventDispatcherOwner provides rememberNavigationEventDispatcherOwner(parent = null),
@@ -100,9 +109,12 @@ class CompassGenerationFlowTest {
                 LocalDebugModeState provides debugMode,
                 LocalBackendTripGenerator provides backend,
                 LocalTransitMap provides { _, _ -> },
+                LocalSharedTransitMapHost provides { modifier, _ ->
+                    Box(modifier.onSizeChanged { mapHeights += it.height })
+                },
             ) {
                 RNDTransitTheme {
-                    MainLayout(showTopBar = false) {
+                    MainLayout(showTopBar = false, contentHandlesBarPadding = true) {
                         Router(
                             backStack = backStack,
                             transportTypes = listOf(TransportType(TransportId("walk"), "Walk", false)),
@@ -125,6 +137,9 @@ class CompassGenerationFlowTest {
                 time += 16_000_000L
                 scene.render(time).close()
                 delay(5)
+            }
+            fun imageAtCurrentFrame() = scene.render(time).use { image ->
+                image.encodeToData()!!.use { ImageIO.read(ByteArrayInputStream(it.bytes)) }
             }
             suspend fun await(label: String, ready: () -> Boolean = { find(label) != null }) {
                 repeat(150) {
@@ -155,10 +170,25 @@ class CompassGenerationFlowTest {
             val model = owner.viewModelStore.keys().mapNotNull { owner.viewModelStore[it] as? MainPlannerViewModel }.single()
             model.setOrigin(origin)
             model.setMinutes(37)
+            val mapHeight = mapHeights.single()
             click("Compass")
+            var sawBrieflyExposedBottom = false
+            repeat(32) { frame ->
+                render()
+                if (frame in 7..23 && frame % 4 == 3) {
+                    val image = imageAtCurrentFrame()
+                    // Compass reaches the old bar area while the white bar is still
+                    // visible lower on the screen and the outgoing map stays in place.
+                    sawBrieflyExposedBottom = sawBrieflyExposedBottom || (
+                        image.getRGB(410, 838) == TransitComplementary.toArgb() &&
+                            image.getRGB(410, 891) == TransitWhite.toArgb()
+                        )
+                }
+            }
             await("37 min · Walk · From your trip preferences")
-            // Let the Map-to-Compass slide settle before using screen coordinates.
-            repeat(32) { render() }
+            assertTrue(sawBrieflyExposedBottom, "The Compass should slide into the space exposed by the moving bar.")
+            assertEquals(TransitComplementary.toArgb(), imageAtCurrentFrame().getRGB(410, 891))
+            assertEquals(setOf(mapHeight), mapHeights, "Moving the bars must preserve the map viewport.")
             tap(Offset(206f, 400f))
             delay(350)
             render()

@@ -51,6 +51,7 @@ import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.layout.MainLayout
+import com.example.rnd_transit_mtl.layout.aboveNavigationBar
 import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
@@ -369,7 +370,7 @@ internal fun App(
                             }
                         }
                     }
-                    MainLayout {
+                    MainLayout(contentHandlesBarPadding = true) {
                         Box(Modifier.fillMaxSize()) {
                             val pending =
                                 tripsStore.state.value.pendingFinalTripIds
@@ -406,7 +407,7 @@ internal fun App(
                             val guestStatus = transferStatus
                             if (guestStatus != null) {
                                 Snackbar(
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
                                         TextButton(onClick = { transferRetry++ }) { Text("Retry") }
                                     }
@@ -415,7 +416,7 @@ internal fun App(
                                 }
                             } else if (cloudTrips != null && pending.isNotEmpty() && saveFailed) {
                                 Snackbar(
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
                                         TextButton(onClick = { retry++ }) { Text("Retry") }
                                     }
