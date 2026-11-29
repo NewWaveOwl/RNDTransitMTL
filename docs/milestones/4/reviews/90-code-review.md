@@ -22,7 +22,7 @@ Deviations from the plan: `GroupLocationFeed` takes the debug state as a paramet
   pin that turns stale after 60 s instead of disappearing at once.
 - suggestion: when a send finishes and the user stopped meanwhile, call `stopSharingLocation` again. Add a
   ViewModel test with a share that completes after Stop.
-- outcome: _pending_
+- outcome: **fixed** in `50a0ac8` (the new test failed before the fix)
 
 ### 2. A filtered Realtime subscription may not receive DELETE events
 - severity: medium (unverified)
@@ -32,21 +32,22 @@ Deviations from the plan: `GroupLocationFeed` takes the debug state as a paramet
   their own updates every 5 s trigger rereads, so the pin goes within ~5 s; in a quiet group it stays until it turns
   stale. The desk check's step 9 would show it.
 - suggestion: also reread the locations every 15 s on that channel (a fallback, not a replacement for Realtime).
-- outcome: _pending_
+- outcome: **fixed** in `ce73dc5` (`withPeriodicRefresh`, 15 s; `PeriodicRefreshTest`)
 
 ### 3. The same DELETE limitation applies to #88's member list (pre-existing)
 - severity: low (pre-existing)
 - file: `GroupChangeSource.kt` (group_members subscription, from #88)
 - detail: a member leaving deletes their `group_members` row; others may not see it until the next group change.
 - suggestion: the same periodic reread for the group channel, or defer to a follow-up.
-- outcome: _pending_
+- outcome: **fixed** in `ce73dc5` (30 s for the member list)
 
 ### 4. No sharing while the app is in the background
 - severity: low (documented out of scope)
 - detail: positions are read and sent only while the app runs; a phone in a pocket with the screen off may stop
   sending, and its pin goes stale. Background sharing needs an Android foreground service.
 - suggestion: keep it out of scope; note it in the PR and the testing guide (done).
-- outcome: _pending_
+- outcome: **scope change** at Gate 3, implemented in `5364a97` (location foreground service). The user: "make it
+  so that it continues tracking in the background, as people won't always be walking with their phones on." 
 
 ### 5. Staleness compares server time with the device clock
 - severity: low
@@ -54,7 +55,9 @@ Deviations from the plan: `GroupLocationFeed` takes the debug state as a paramet
 - detail: a device clock more than ~60 s off would show live pins as stale (or the reverse). Ordinary skew is a few
   seconds; documented in the KDoc.
 - suggestion: accept.
-- outcome: _pending_
+- outcome: **accepted** by the user
 
 ## Summary
 **Needs revision:** 0 critical, 0 high, 2 medium (one race, one unverified Realtime limitation), 3 low.
+
+**After Gate 3:** findings 1–3 fixed, 4 implemented as a scope change, 5 accepted. Nothing open.

@@ -205,13 +205,20 @@ ViewModels, App, active trip UI, Android map, sample map | **New dependencies:**
 - [ ] Given members sharing fresh locations, when their positions update, then distinct labeled markers move on the map.
 - [ ] Given a member disconnects or stops sharing, when a location becomes stale, then the marker shows stale/unavailable status without pretending it is live.
 
+## Scope change (Gate 3, 2026-11-29)
+Review finding 4 ("no sharing in the background") became part of #90 at the user's request: "make it so that it
+continues tracking in the background, as people won't always be walking with their phones on." Android runs a
+location foreground service (`GroupTripLocationService`, ongoing notification) while a real position is shared on
+the group trip, and the location session keeps collecting after the app stops. Started while the app is open, so
+no background-location permission is needed. Desktop and web are unchanged.
+
 ## Out of Scope
 - Location history, trails or replay; sharing outside an active group trip; markers on the planner or History.
-- Background sharing while the app is closed (Android foreground service). The app shares while it's open.
+- Restarting sharing after Android kills the app or the user swipes it away (the trip state lives in the app).
 - iOS (no live map target in this project).
 
 ## Open questions
-- None from Gate 1. Background sharing (above) is the main limit for the outdoor test: keep the app open.
+- None from Gate 1.
 
 ## Confidence: 6/10 for one pass
 The data path reuses #88's patterns and is well tested. The risks are the Android marker overlay (new map code) and

@@ -9,7 +9,8 @@ the other stays put (A, real GPS). The outdoor run with two phones comes after.
   (`npx supabase migration list --remote`).
 - Two accounts: A on the phone, B on the desktop app (`./gradlew :desktopApp:run`).
 - The phone build has a working `generationEndpoint` (only the host needs to generate a trip).
-- Keep both apps open and in the foreground: the app shares only while it's open.
+- On the phone, allow notifications when asked: the "Sharing your location with your group"
+  notification shows that sharing continues with the screen off.
 
 ## 1. Group and shared trip (#88)
 1. A: Together tab → **Create a group**. Note the code.
@@ -35,10 +36,15 @@ the other stays put (A, real GPS). The outdoor run with two phones comes after.
 12. A finishes the trip → everyone sees "Everyone finished the group trip, so the group has ended",
     both planners show GO again, and both Histories show the trip with "Party of 2".
 
-## 4. Outdoors (two phones)
-Repeat steps 1–4 and 7 with two phones and simulation off on both. Walk apart: each phone shows the
-other's labeled pin following them. Turn off one phone's location: its pin goes faded after about a
-minute on the other.
+## 4. Background (phone)
+13. During step 7, lock phone A or switch to another app. The notification "Sharing your location
+    with your group" stays. On B, A's pin stays live (not faded) as long as A keeps a GPS fix.
+14. Tap the notification: the app opens on A. **Stop sharing** removes the notification.
+
+## 5. Outdoors (two phones)
+Repeat steps 1–4 and 7 with two phones and simulation off on both. Put one phone in your pocket with
+the screen off and walk apart: the other phone shows its labeled pin following. Turn off one phone's
+location: its pin goes faded after about a minute on the other.
 
 ## What to record
 Screenshots of steps 5, 7, 10 and 12 for the PRs, and anything that differs from the expected result.
