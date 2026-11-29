@@ -38,7 +38,7 @@ pins only because the fixture route lay under the bottom sheet; the fixture now 
 Overall: **PASS for the Gradle and SQL gates; the live gate (desk check) is still open.**
 
 ## Re-validation after Gate 3 (fixes 1–3, background tracking)
-Commits `50a0ac8`, `ce73dc5`, `5364a97`. Full run: jvmTest 427/427 · testAndroidHostTest 333/333 ·
+Commits `50a0ac8`, `ce73dc5`, `5364a97`. Full run: jvmTest 428/428 · testAndroidHostTest 334/334 ·
 assembleDebug, desktop, both web targets and lintDebug pass (no lint issue in the new service or manifest entries).
 Added: `GroupLocationsViewModelTest` +2 (send landing after Stop, which failed before the fix; when background
 tracking runs), `PeriodicRefreshTest` (2). The foreground service itself has no automated test: steps 13–14 of
