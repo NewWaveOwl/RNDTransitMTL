@@ -10,6 +10,7 @@ import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.merge
@@ -38,6 +39,34 @@ internal fun interface GroupChangeSource {
      * @return Signals until the collector stops; collecting opens the live subscription.
      */
     fun changes(id: GroupId): Flow<GroupChange>
+}
+
+/** Reread the member list at least this often (review finding 3). */
+internal const val GROUP_REFRESH_MILLIS = 30_000L
+
+/** Reread members' positions at least this often (review finding 2). */
+internal const val LOCATION_REFRESH_MILLIS = 15_000L
+
+/**
+ * Adds a [GroupChange.Changed] every [intervalMillis] to this source's signals. Realtime can't
+ * filter DELETE events, so a member who leaves or stops sharing may produce no signal on a
+ * filtered channel; the periodic reread makes that show within the interval anyway.
+ *
+ * @param intervalMillis Time between extra rereads, in milliseconds.
+ */
+internal fun GroupChangeSource.withPeriodicRefresh(intervalMillis: Long): GroupChangeSource {
+    val source = this
+    return GroupChangeSource { id ->
+        channelFlow {
+            launch {
+                while (true) {
+                    delay(intervalMillis)
+                    send(GroupChange.Changed)
+                }
+            }
+            source.changes(id).collect { send(it) }
+        }
+    }
 }
 
 /**
