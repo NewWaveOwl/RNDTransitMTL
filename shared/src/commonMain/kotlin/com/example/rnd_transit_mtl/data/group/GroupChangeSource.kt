@@ -41,11 +41,15 @@ internal fun interface GroupChangeSource {
     fun changes(id: GroupId): Flow<GroupChange>
 }
 
-/** Reread the member list at least this often (review finding 3). */
-internal const val GROUP_REFRESH_MILLIS = 30_000L
+/**
+ * Reread the group (members, shared trip) at least this often. Realtime makes it faster when its
+ * connection holds, but it can drop for seconds at a time (seen in the desk check), so the app
+ * must not depend on it (review finding 3, desk check).
+ */
+internal const val GROUP_REFRESH_MILLIS = 5_000L
 
-/** Reread members' positions at least this often (review finding 2). */
-internal const val LOCATION_REFRESH_MILLIS = 15_000L
+/** Reread members' positions at least this often, as fast as they are sent (review finding 2, desk check). */
+internal const val LOCATION_REFRESH_MILLIS = 2_000L
 
 /**
  * Adds a [GroupChange.Changed] every [intervalMillis] to this source's signals. Realtime can't

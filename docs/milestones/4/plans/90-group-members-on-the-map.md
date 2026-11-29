@@ -212,6 +212,13 @@ location foreground service (`GroupTripLocationService`, ongoing notification) w
 the group trip, and the location session keeps collecting after the app stops. Started while the app is open, so
 no background-location permission is needed. Desktop and web are unchanged.
 
+## Timing change (desk check, 2026-11-29)
+On two emulators the Realtime websocket dropped every 15–30 s ("Heartbeat timeout", "Connection reset" in logcat),
+so updates arrived only at the fallback rereads. At the user's request ("we should also poll the server more
+often"), positions are now sent every 2 s (was 5 s, 90.Q4) and reread every 2 s, and the group every 5 s; Realtime
+still makes updates faster when its connection holds. Group trip simulations play over 3 minutes instead of 10 s,
+so the simulated member's position can be watched.
+
 ## Out of Scope
 - Location history, trails or replay; sharing outside an active group trip; markers on the planner or History.
 - Restarting sharing after Android kills the app or the user swipes it away (the trip state lives in the app).

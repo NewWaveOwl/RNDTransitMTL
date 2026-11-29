@@ -4,6 +4,7 @@ import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
 import com.example.rnd_transit_mtl.model.group.GroupMember
+import com.example.rnd_transit_mtl.model.group.LOCATION_SEND_INTERVAL_MILLIS
 import com.example.rnd_transit_mtl.model.group.LOCATION_STALE_AFTER_MILLIS
 import com.example.rnd_transit_mtl.model.group.MemberLocation
 import com.example.rnd_transit_mtl.model.group.SentLocation
@@ -72,7 +73,13 @@ class MemberLocationTest {
         assertTrue(shouldSendLocation(null, oldPort, now))
         assertFalse(shouldSendLocation(last, elevenMetresNorth, now + 999L), "Never more than once per second")
         assertTrue(shouldSendLocation(last, elevenMetresNorth, now + 1_000L), "Moving 10 m sends after 1 s")
-        assertFalse(shouldSendLocation(last, fiveMetresNorth, now + 4_999L), "A small move waits for 5 s")
-        assertTrue(shouldSendLocation(last, oldPort, now + 5_000L), "Standing still still sends every 5 s")
+        assertFalse(
+            shouldSendLocation(last, fiveMetresNorth, now + LOCATION_SEND_INTERVAL_MILLIS - 1),
+            "A small move waits for the send interval",
+        )
+        assertTrue(
+            shouldSendLocation(last, oldPort, now + LOCATION_SEND_INTERVAL_MILLIS),
+            "Standing still still sends every interval",
+        )
     }
 }

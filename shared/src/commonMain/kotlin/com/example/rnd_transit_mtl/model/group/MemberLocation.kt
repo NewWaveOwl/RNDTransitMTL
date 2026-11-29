@@ -6,8 +6,8 @@ import com.example.rnd_transit_mtl.model.ids.UserId
 /** A marker turns stale after this long without an update (decision 90.Q4). */
 const val LOCATION_STALE_AFTER_MILLIS: Long = 60_000L
 
-/** Send a position at least this often while on the group trip. */
-const val LOCATION_SEND_INTERVAL_MILLIS: Long = 5_000L
+/** Send a position at least this often while on the group trip (5 s at Gate 1; 2 s after the desk check). */
+const val LOCATION_SEND_INTERVAL_MILLIS: Long = 2_000L
 
 /** Or sooner, once the user has moved this far since the last send. */
 const val LOCATION_SEND_DISTANCE_METERS: Double = 10.0
@@ -104,7 +104,7 @@ data class SentLocation(val point: GeoPoint, val atMillis: Long)
 
 /**
  * Whether a new reading should be sent: the first one always; then at most once per
- * second, and only once 5 s have passed or the user has moved 10 m.
+ * second, and only once [LOCATION_SEND_INTERVAL_MILLIS] has passed or the user has moved 10 m.
  *
  * @param last The last position sent, or null.
  * @param point The new reading.
