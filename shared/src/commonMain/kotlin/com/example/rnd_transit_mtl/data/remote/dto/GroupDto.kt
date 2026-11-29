@@ -1,9 +1,11 @@
 package com.example.rnd_transit_mtl.data.remote.dto
 
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
 import com.example.rnd_transit_mtl.model.group.GroupMember
 import com.example.rnd_transit_mtl.model.group.GroupParticipant
+import com.example.rnd_transit_mtl.model.group.MemberLocation
 import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.ids.UserId
@@ -34,6 +36,32 @@ data class GroupDto(
 /** The part of a group_trips row the app needs besides the shared route. */
 @Serializable
 data class GroupTripRefDto(val id: String)
+
+/** One group_member_locations row. */
+@Serializable
+data class MemberLocationDto(
+    @SerialName("user_id") val userId: String,
+    val latitude: Double,
+    val longitude: Double,
+    @SerialName("accuracy_meters") val accuracyMeters: Double? = null,
+    val simulated: Boolean = false,
+    @SerialName("updated_at") val updatedAt: String,
+)
+
+/**
+ * Converts a shared position.
+ *
+ * @return The position, or null when the row breaks a model rule.
+ */
+fun MemberLocationDto.toDomainOrNull(): MemberLocation? = runCatchingInvalid {
+    MemberLocation(
+        userId = UserId(userId),
+        point = GeoPoint(latitude, longitude),
+        accuracyMeters = accuracyMeters,
+        simulated = simulated,
+        updatedAtMillis = Instant.parse(updatedAt).toEpochMilliseconds(),
+    )
+}
 
 /** The host of a group trip, embedded in a participants read. */
 @Serializable

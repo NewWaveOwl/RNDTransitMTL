@@ -25,7 +25,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.time.Instant
 import kotlinx.serialization.json.jsonObject
 import kotlin.reflect.KClass
 import kotlin.test.Test
@@ -67,6 +70,7 @@ class SupabaseGroupRepositoryTest {
             "GROUP_NOT_MEMBER" to GroupFailure.NotMember::class,
             "GROUP_TRIP_INVALID" to GroupFailure.TripUnavailable::class,
             "GROUP_CODE_GENERATION_FAILED" to GroupFailure.CodeGenerationFailed::class,
+            "GROUP_NOT_SHARING" to GroupFailure.NotSharing::class,
             "permission denied for table groups" to GroupFailure.Unexpected::class,
         )
         expected.forEach { (text, failure) ->
@@ -200,6 +204,54 @@ class SupabaseGroupRepositoryTest {
     }
 
     @Test
+    fun sharingSendsThePositionAccuracyAndSimulatedFlag() = runTest {
+        val server = FakeServer().apply {
+            respond("/rest/v1/rpc/share_location", 200, "null")
+            respond("/rest/v1/rpc/stop_sharing_location", 200, "null")
+        }
+        server.use { repository ->
+            repository.shareLocation(groupId, GeoPoint(45.5075, -73.554), 8.5, simulated = true)
+            repository.stopSharingLocation(groupId)
+        }
+
+        val shared = server.lastBody("/rest/v1/rpc/share_location")
+        assertEquals(groupId.value, shared["p_group_id"]?.jsonPrimitive?.content)
+        assertEquals(45.5075, shared["p_latitude"]?.jsonPrimitive?.double)
+        assertEquals(-73.554, shared["p_longitude"]?.jsonPrimitive?.double)
+        assertEquals(8.5, shared["p_accuracy"]?.jsonPrimitive?.double)
+        assertEquals(true, shared["p_simulated"]?.jsonPrimitive?.boolean)
+        assertEquals(groupId.value, server.lastBody("/rest/v1/rpc/stop_sharing_location")["p_group_id"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun liveLocationsAreReadOnEverySignalAndReportReconnects() = runTest {
+        val rows = """[{"user_id":"ana","latitude":45.5,"longitude":-73.56,"accuracy_meters":null,
+            "simulated":true,"updated_at":"2026-11-29T18:00:05+00:00"}]"""
+        val server = FakeServer().apply { respond("/rest/v1/group_member_locations", 200, rows) }
+        val signals = flowOf(GroupChange.Connected, GroupChange.Disconnected, GroupChange.Changed)
+        lateinit var emitted: List<LocationSync>
+        server.use(locationChanges = { signals }) { repository -> emitted = repository.observeLocations(groupId).toList() }
+
+        val first = assertIs<LocationSync.Live>(emitted[0]).locations.single()
+        assertEquals(UserId("ana"), first.userId)
+        assertEquals(GeoPoint(45.5, -73.56), first.point)
+        assertNull(first.accuracyMeters)
+        assertTrue(first.simulated)
+        assertEquals(Instant.parse("2026-11-29T18:00:05Z").toEpochMilliseconds(), first.updatedAtMillis)
+        assertEquals(LocationSync.Reconnecting, emitted[1])
+        assertIs<LocationSync.Live>(emitted[2])
+        assertTrue("group_id=eq.${groupId.value}" in server.lastQuery("/rest/v1/group_member_locations"))
+    }
+
+    @Test
+    fun aFailedLocationReadReportsReconnecting() = runTest {
+        val server = FakeServer().apply { respond("/rest/v1/group_member_locations", 500, """{"message":"down"}""") }
+        server.use(locationChanges = { flowOf(GroupChange.Connected) }) { repository ->
+            assertEquals(listOf<LocationSync>(LocationSync.Reconnecting), repository.observeLocations(groupId).toList())
+        }
+    }
+
+    @Test
     fun noGroupTripsMakeNoRequest() = runTest {
         val server = FakeServer()
         server.use { repository -> assertEquals(emptyMap(), repository.participants(emptySet())) }
@@ -254,6 +306,7 @@ class SupabaseGroupRepositoryTest {
             changes: GroupChangeSource = GroupChangeSource { flowOf() },
             newTripId: () -> String = { "trip-id" },
             now: () -> Long = { 0L },
+            locationChanges: GroupChangeSource = GroupChangeSource { flowOf() },
             block: suspend (SupabaseGroupRepository) -> Unit,
         ) {
             val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -277,7 +330,7 @@ class SupabaseGroupRepositoryTest {
                 install(Postgrest)
             }
             try {
-                block(SupabaseGroupRepository(me, client, changes, newTripId, now))
+                block(SupabaseGroupRepository(me, client, changes, newTripId, now, locationChanges))
             } finally {
                 client.close()
                 server.stop(0)
