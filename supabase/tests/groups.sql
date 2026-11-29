@@ -224,5 +224,128 @@ begin
     end if;
     insert into public.groups(host_id, join_code)
     values (current_setting('rnd.outsider')::uuid, current_setting('rnd.code'));
+    if (select closed_reason from public.groups where id = current_setting('rnd.group')::uuid)
+        is distinct from 'host_left' then
+        raise exception 'Host leaving did not record why the group closed';
+    end if;
+end $$;
+
+-- 9. A group ends only when every member still in it has finished its trip.
+-- The leaver hosts; the outsider and the (earlier) host join as members.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);
+select set_config('rnd.group2', (public.create_group()).id::text, true);
+select set_config('rnd.code2', (select join_code from public.groups
+    where id = current_setting('rnd.group2')::uuid), true);
+select set_config('request.jwt.claim.sub', current_setting('rnd.outsider'), true);
+select public.join_group(current_setting('rnd.code2'));
+select set_config('request.jwt.claim.sub', current_setting('rnd.host'), true);
+select public.join_group(current_setting('rnd.code2'));
+select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);
+select set_config('rnd.trip2', (public.share_group_trip(current_setting('rnd.group2')::uuid, jsonb_build_object(
+    'title', 'Plateau loop', 'description', 'Second group route', 'origin', '{}'::jsonb,
+    'destination', '{}'::jsonb, 'legs', '[{}]'::jsonb, 'planned_minutes', 37,
+    'transports', '[{}]'::jsonb, 'routes', '[]'::jsonb, 'attraction_intensity', 50))).id::text, true);
+select set_config('request.jwt.claim.sub', current_setting('rnd.outsider'), true);
+select public.start_group_trip(current_setting('rnd.trip2')::uuid);
+
+-- Only someone who started the trip can finish it.
+select set_config('request.jwt.claim.sub', current_setting('rnd.host'), true);
+do $$
+begin
+    begin
+        perform public.finish_group_trip(current_setting('rnd.trip2')::uuid);
+        raise exception 'A member who never started the trip finished it';
+    exception when raise_exception then
+        if sqlerrm <> 'GROUP_TRIP_INVALID' then raise; end if;
+    end;
+    begin
+        perform public.finish_group_trip(gen_random_uuid());
+        raise exception 'An unknown group trip was finished';
+    exception when raise_exception then
+        if sqlerrm <> 'GROUP_TRIP_INVALID' then raise; end if;
+    end;
+end $$;
+select public.start_group_trip(current_setting('rnd.trip2')::uuid);
+
+-- The host and then the outsider finish; the group waits for the third participant.
+select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);
+select public.finish_group_trip(current_setting('rnd.trip2')::uuid);
+select public.finish_group_trip(current_setting('rnd.trip2')::uuid);
+select set_config('request.jwt.claim.sub', current_setting('rnd.outsider'), true);
+select public.finish_group_trip(current_setting('rnd.trip2')::uuid);
+do $$
+begin
+    if (select closed_at from public.groups where id = current_setting('rnd.group2')::uuid) is not null then
+        raise exception 'The group ended before every participant finished';
+    end if;
+end $$;
+
+-- The last unfinished participant leaves mid-trip, so nobody is left to wait for.
+select set_config('request.jwt.claim.sub', current_setting('rnd.host'), true);
+select public.leave_group(current_setting('rnd.group2')::uuid);
+select set_config('request.jwt.claim.sub', current_setting('rnd.outsider'), true);
+do $$
+declare ended public.groups;
+begin
+    select * into ended from public.groups where id = current_setting('rnd.group2')::uuid;
+    if ended.closed_at is null or ended.closed_reason is distinct from 'trip_done' then
+        raise exception 'A participant leaving mid-trip kept the group open';
+    end if;
+end $$;
+
+-- 10. The last participant to finish ends the group for everyone, who can still read why.
+select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);
+select set_config('rnd.group3', (public.create_group()).id::text, true);
+select set_config('rnd.code3', (select join_code from public.groups
+    where id = current_setting('rnd.group3')::uuid), true);
+select set_config('request.jwt.claim.sub', current_setting('rnd.outsider'), true);
+select public.join_group(current_setting('rnd.code3'));
+select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);
+select set_config('rnd.trip3', (public.share_group_trip(current_setting('rnd.group3')::uuid, jsonb_build_object(
+    'title', 'Canal ride', 'description', 'Third group route', 'origin', '{}'::jsonb,
+    'destination', '{}'::jsonb, 'legs', '[{}]'::jsonb, 'planned_minutes', 45,
+    'transports', '[{}]'::jsonb, 'routes', '[]'::jsonb, 'attraction_intensity', 50))).id::text, true);
+select public.finish_group_trip(current_setting('rnd.trip3')::uuid);
+select set_config('request.jwt.claim.sub', current_setting('rnd.outsider'), true);
+select public.start_group_trip(current_setting('rnd.trip3')::uuid);
+do $$
+begin
+    if (select closed_at from public.groups where id = current_setting('rnd.group3')::uuid) is not null then
+        raise exception 'The group ended while a participant was still on the trip';
+    end if;
+end $$;
+select public.finish_group_trip(current_setting('rnd.trip3')::uuid);
+
+do $$
+declare
+    trip_id uuid := current_setting('rnd.trip3')::uuid;
+    ended public.groups;
+begin
+    select * into ended from public.groups where id = current_setting('rnd.group3')::uuid;
+    if ended.id is null then
+        raise exception 'The member can no longer read the group that ended';
+    end if;
+    if ended.closed_at is null or ended.closed_reason is distinct from 'trip_done' then
+        raise exception 'The last finisher did not end the group with reason trip_done';
+    end if;
+    begin
+        perform public.join_group(current_setting('rnd.code3'));
+        raise exception 'The code of a finished group still joins';
+    exception when raise_exception then
+        if sqlerrm <> 'GROUP_CODE_INVALID' then raise; end if;
+    end;
+    begin
+        perform public.start_group_trip(trip_id);
+        raise exception 'The finished group trip was started again';
+    exception when raise_exception then
+        if sqlerrm <> 'GROUP_TRIP_INVALID' then raise; end if;
+    end;
+    -- Participants save History for the trip after the group ended.
+    insert into public.trips(id, owner_id, status, title, description, completed_at, group_trip_id)
+    values (gen_random_uuid(), current_setting('rnd.outsider')::uuid, 'completed',
+        'Canal ride', 'Done together', now(), trip_id);
+    -- Everyone is back to normal and can host a new group.
+    perform public.create_group();
 end $$;
 rollback;
