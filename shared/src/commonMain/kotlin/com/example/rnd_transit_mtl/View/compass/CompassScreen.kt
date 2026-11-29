@@ -107,6 +107,7 @@ internal fun CompassScreen(
         }
     }
     val direction = state as? CompassState.Direction
+    val distanceMeters = direction?.distanceMeters ?: (state as? CompassState.Arrived)?.distanceMeters
     val status = when (state) {
         CompassState.NoActiveTrip -> "No active trip"
         CompassState.WaitingForLocation -> "Waiting for location"
@@ -114,6 +115,7 @@ internal fun CompassScreen(
         CompassState.LocationUnavailable -> "Location unavailable"
         CompassState.LocationStale -> "Location out of date"
         CompassState.LowAccuracy -> "Waiting for a more accurate location"
+        is CompassState.Arrived -> "Arrived"
         is CompassState.Direction -> if (state.northUp) "Device heading unavailable" else null
     }
 
@@ -157,8 +159,8 @@ internal fun CompassScreen(
                 )
             }
             if (status != null) Text(status, color = TransitWhite, fontSize = 14.sp)
-            if (direction != null) {
-                val meters = direction.distanceMeters.roundToInt()
+            if (distanceMeters != null) {
+                val meters = distanceMeters.roundToInt()
                 Text("Straight-line distance · $meters m", color = TransitWhite, fontSize = 14.sp)
             }
             Text(

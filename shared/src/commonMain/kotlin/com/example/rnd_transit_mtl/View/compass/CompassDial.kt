@@ -41,9 +41,11 @@ fun CompassDial(
 ) {
     val angle = directionDegrees?.takeIf { it.isFinite() }
     Box(
-        if (angle == null) modifier else modifier.semantics {
+        modifier.semantics {
             val reference = if (northUp) "north" else "the top of the screen"
-            contentDescription = "Compass direction ${angle.toInt()} degrees clockwise from $reference"
+            contentDescription = if (angle == null) "Compass dial" else {
+                "Compass direction ${angle.toInt()} degrees clockwise from $reference"
+            }
         },
     ) {
         Canvas(Modifier.fillMaxSize()) {

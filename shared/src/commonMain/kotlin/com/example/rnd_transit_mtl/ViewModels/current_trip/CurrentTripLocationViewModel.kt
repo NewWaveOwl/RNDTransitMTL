@@ -5,6 +5,7 @@ import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
 import com.example.rnd_transit_mtl.data.location.LOCATION_FIX_MAX_AGE_MILLIS
 import com.example.rnd_transit_mtl.data.location.LOCATION_UPDATE_TIMEOUT_MILLIS
+import com.example.rnd_transit_mtl.data.location.TRIP_ARRIVAL_TOLERANCE_METERS
 import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
@@ -21,7 +22,6 @@ internal const val TRIP_LOCATION_GRACE_MILLIS = LOCATION_UPDATE_TIMEOUT_MILLIS
 private const val PredictionDelayMillis = 4_000L
 private const val MotionWindowMillis = 10_000L
 private const val TripRouteToleranceMeters = 35.0
-private const val TripArrivalToleranceMeters = 20.0
 
 /** Estimates are explicit and never become recorded GPS progress. */
 internal enum class TripLocationAvailability { Waiting, LastKnown, Available, LowAccuracy, Estimated, Stale, PermissionDenied, Unsupported }
@@ -180,7 +180,7 @@ internal class CurrentTripLocationViewModel(
         progressRecovery = null
         recordMotion(fix, matched.progress, measuredAt)
         var progress = matched.progress
-        val atDestination = fix.point.distanceMetersTo(trip.destination.point) <= TripArrivalToleranceMeters
+        val atDestination = fix.point.distanceMetersTo(trip.destination.point) <= TRIP_ARRIVAL_TOLERANCE_METERS
         if (progress >= 0.98f && atDestination && hasObservedRoute) progress = 1f
         if (progress >= 0.999f && (!hasObservedRoute || !atDestination)) progress = 0.999f
         previousProgress = progress

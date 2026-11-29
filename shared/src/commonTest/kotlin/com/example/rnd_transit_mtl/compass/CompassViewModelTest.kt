@@ -17,7 +17,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,9 +55,25 @@ class CompassViewModelTest {
 
         locations.value = LocationUpdate.Fix(north, 5.0, 0L)
         runCurrent()
-        val atDestination = assertIs<CompassState.Direction>(state)
+        val atDestination = assertIs<CompassState.Arrived>(state)
         assertEquals(0.0, atDestination.distanceMeters)
-        assertNull(atDestination.pointerDegrees)
+    }
+
+    @Test
+    fun arrivalUsesNearbyUsableFixesEvenWithoutHeading() = runTest {
+        val nearby = GeoPoint(0.0, 0.00017)
+        val locations = MutableStateFlow<LocationUpdate?>(LocationUpdate.Fix(nearby, 50.0, 0L))
+        val headings = MutableStateFlow<CompassHeading?>(null)
+        val states = CompassViewModel { 0L }.observe(origin, locations, headings)
+
+        val arrived = assertIs<CompassState.Arrived>(states.first())
+        assertEquals(18.9, arrived.distanceMeters, absoluteTolerance = 0.1)
+
+        locations.value = LocationUpdate.Fix(GeoPoint(0.0, 0.00019), 5.0, 0L)
+        assertIs<CompassState.Direction>(states.first())
+
+        locations.value = LocationUpdate.Fix(nearby, 51.0, 0L)
+        assertEquals(CompassState.LowAccuracy, states.first())
     }
 
     @Test

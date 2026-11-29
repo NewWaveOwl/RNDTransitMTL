@@ -122,6 +122,16 @@ class CompassInteractionTest {
             assertTrue(hasDistance())
             assertFalse(firstDistance in texts())
 
+            location.fix = fix.copy(point = firstLeg.end)
+            render()
+            assertContains(texts(), "Arrived")
+            assertFalse("Device heading unavailable" in texts())
+            assertFalse(hasPointer())
+            assertTrue(hasDistance())
+            assertTrue(nodes().any {
+                "Compass dial" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+            })
+
             location.fix = fix.copy(timestampEpochMillis = 0L)
             render()
             assertContains(texts(), "Location out of date")

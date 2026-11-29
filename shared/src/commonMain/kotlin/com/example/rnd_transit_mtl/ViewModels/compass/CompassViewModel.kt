@@ -3,6 +3,7 @@ package com.example.rnd_transit_mtl.ViewModels.compass
 import androidx.lifecycle.ViewModel
 import com.example.rnd_transit_mtl.data.location.LOCATION_FIX_MAX_AGE_MILLIS
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import com.example.rnd_transit_mtl.data.location.TRIP_ARRIVAL_TOLERANCE_METERS
 import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.geo.normalizeBearing
@@ -42,11 +43,12 @@ internal sealed interface CompassState {
     data object LocationUnavailable : CompassState
     data object LocationStale : CompassState
     data object LowAccuracy : CompassState
+    data class Arrived(val distanceMeters: Double) : CompassState
 
-    /** A null pointer denotes arrival. North-up mode uses true north at the top of the dial. */
+    /** North-up mode uses true north at the top of the dial. */
     data class Direction(
         val distanceMeters: Double,
-        val pointerDegrees: Float?,
+        val pointerDegrees: Float,
         val northUp: Boolean,
     ) : CompassState
 }
@@ -94,11 +96,13 @@ internal class CompassViewModel(
         if (locationAge > LOCATION_FIX_MAX_AGE_MILLIS) return CompassState.LocationStale
         if (location.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS) return CompassState.LowAccuracy
 
-        val deviceHeading = heading.freshDegrees(now)
         val distance = location.point.distanceMetersTo(destination)
-        val pointer = if (distance == 0.0) null else {
-            normalizeBearing(location.point.initialBearingDegreesTo(destination) - (deviceHeading ?: 0.0)).toFloat()
-        }
+        if (distance <= TRIP_ARRIVAL_TOLERANCE_METERS) return CompassState.Arrived(distance)
+
+        val deviceHeading = heading.freshDegrees(now)
+        val pointer = normalizeBearing(
+            location.point.initialBearingDegreesTo(destination) - (deviceHeading ?: 0.0),
+        ).toFloat()
         return CompassState.Direction(distance, pointer, northUp = deviceHeading == null)
     }
 }

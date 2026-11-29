@@ -1,6 +1,7 @@
 package com.example.rnd_transit_mtl.data.location
 
 internal const val TRIP_LOCATION_MAX_ACCURACY_METERS = 50.0
+internal const val TRIP_ARRIVAL_TOLERANCE_METERS = 20.0
 internal const val LOCATION_FIX_MAX_AGE_MILLIS = 15_000L
 internal const val LOCATION_UPDATE_TIMEOUT_MILLIS = 30_000L
 private const val MaximumRetryIntervalMillis = 120_000L
