@@ -18,7 +18,7 @@ Push-Location -LiteralPath $repo
 $previousAndroidHome = $env:ANDROID_HOME
 try {
     $env:ANDROID_HOME = $sdk
-    & .\gradlew.bat :androidApp:assembleDebug "-PgenerationEndpoint=http://127.0.0.1:$Port/v1/trips/generate"
+    & .\gradlew.bat :androidApp:assembleDebug "-PgenerationEndpoint=http://127.0.0.1:$Port/v1/trips/generate" '-PgenerationRequiresAuth=false'
     if ($LASTEXITCODE -ne 0) { throw 'Android build failed.' }
     & $adb $device install -r (Join-Path $repo 'androidApp\build\outputs\apk\debug\androidApp-debug.apk')
     if ($LASTEXITCODE -ne 0) { throw 'APK installation failed.' }

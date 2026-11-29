@@ -3,13 +3,121 @@ package transit
 import org.junit.Test
 import org.junit.Assert.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.serialization.json.*
+import java.nio.file.Files
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 class GenerationTest {
+    @Test fun localModeAllowsMoreThanFiveSuccessesWithoutAuthorization() = runBlocking {
+        var time = 0L
+        val api = Api(generator { response() }, userLimit = UserGenerationLimit { time })
+        val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
+        repeat(6) {
+            val (status, proposal) = api.handle("application/json", null) { body }
+            assertEquals(200, status)
+            assertEquals("success", proposal.field("status").text())
+            time += 3000
+        }
+    }
+
+    @Test fun guestAllowanceRejectsSixthSuccessButDoesNotAffectAnotherIdentity() = runBlocking {
+        var time = 0L
+        var calls = 0
+        val api = Api(generator { calls++; response() }, authorize = { it ?: "guest:a" },
+            userLimit = UserGenerationLimit { time })
+        // A fixed destination models repeated requests without destination-history exclusions.
+        val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
+        repeat(5) {
+            assertEquals("success", api.handle("application/json", null) { body }.second.field("status").text())
+            time += 3000
+        }
+        time -= 3000 // Daily-limit copy takes precedence even during the existing cooldown.
+        val completedCalls = calls
+        val limited = api.handle("application/json", null) { body }
+        assertEquals(429, limited.first)
+        assertEquals("guest_daily_limit", limited.second.field("reason").text())
+        assertTrue(limited.second.field("retryAfterSeconds").number()!! > 0)
+        assertEquals(completedCalls, calls)
+        val before = calls
+        assertEquals("success", api.handle("application/json", "guest:b") { body }.second.field("status").text())
+        assertTrue(calls > before)
+    }
+
+    @Test fun deadlineDuringQuotaPersistenceStillReturnsTheCommittedProposal() =
+        quotaPersistenceAt(40_001, expectedStatus = 200)
+
+    @Test fun clientDeadlineDuringQuotaPersistenceLeavesGuestQuotaUntouched() =
+        quotaPersistenceAt(45_001, expectedStatus = 503)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun quotaPersistenceAt(elapsed: Long, expectedStatus: Int) = runTest {
+        val folder = Files.createTempDirectory("generation-timeout")
+        val path = folder.resolve("quota.json")
+        val persisting = CountDownLatch(1)
+        val finishPersistence = CountDownLatch(1)
+        var clockReads = 0
+        val ledger = GenerationLedger(path) {
+            if (++clockReads == 2) {
+                // The first read checks eligibility. The second is inside the quota commit.
+                persisting.countDown()
+                check(finishPersistence.await(5, TimeUnit.SECONDS))
+            }
+            now
+        }
+        val generator = Generator(emptyList(), zones(), { response() }, { now }, { listOf(end) },
+            preparationDispatcher = StandardTestDispatcher(testScheduler))
+        val api = Api(generator, authorize = { "guest:a" }, ledger = ledger,
+            elapsedMillis = { testScheduler.currentTime })
+        val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
+        try {
+            val pending = async { api.handle("application/json", null) { body } }
+            try {
+                runCurrent()
+                assertTrue("Quota persistence did not start", persisting.await(5, TimeUnit.SECONDS))
+                testScheduler.advanceTimeBy(elapsed)
+            } finally {
+                finishPersistence.countDown()
+            }
+            val (status, proposal) = pending.await()
+            assertEquals(expectedStatus, status)
+            if (expectedStatus == 200) {
+                assertEquals("success", proposal.field("status").text())
+                val persisted = json.parseToJsonElement(Files.readString(path))
+                assertEquals(1.0, persisted.field("guest:a").field("count").number()!!, 0.0)
+            } else {
+                assertEquals("unavailable", proposal.field("status").text())
+                assertFalse(Files.exists(path))
+                assertTrue(ledger.request("guest:a", parseRequest(input())).excluded.isEmpty())
+                assertEquals(0L, Files.list(folder).use { it.count() })
+            }
+        } finally {
+            Files.deleteIfExists(path)
+            Files.delete(folder)
+        }
+    }
+
+    @Test fun eachCandidateFetchRefreshesDepartureAndAcceptedEstimates() = runBlocking {
+        var current = now
+        val departures = mutableListOf<Instant>()
+        val generator = Generator(emptyList(), zones(), { query ->
+            val departure = Instant.parse(query.field("variables").field("departure").text())
+            departures += departure
+            if (departures.size == 1) {
+                current = now.plusSeconds(30)
+                obj("data" to obj("planConnection" to obj("routingErrors" to emptyList<Any>(), "edges" to emptyList<Any>())))
+            } else response(20.5)
+        }, { current }, { listOf(Point(45.52, -73.6), end) })
+        val result = generator.generate(parseRequest(input()))
+        assertEquals(listOf(now, now.plusSeconds(30)), departures)
+        assertEquals(now.plusSeconds(30).toString(), result.field("departure").text())
+        assertEquals(1260.0, result.field("elapsedSeconds").number()!!, 0.0)
+    }
     private val start=Point(45.5,-73.6)
     private val end=Point(45.51,-73.6)
     private val now=Instant.parse("2026-11-13T15:00:00Z")

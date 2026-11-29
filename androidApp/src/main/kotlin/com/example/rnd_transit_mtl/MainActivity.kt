@@ -33,8 +33,11 @@ class MainActivity : ComponentActivity() {
 
         val showStartup = savedInstanceState == null &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
-        val generationEndpoint = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
-            .metaData?.getString("com.example.rnd_transit_mtl.GENERATION_ENDPOINT")?.takeIf { it.isNotBlank() }
+        val metadata = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
+        val generationEndpoint = metadata?.getString("com.example.rnd_transit_mtl.GENERATION_ENDPOINT")
+            ?.takeIf { it.isNotBlank() }
+        val generationRequiresAuth = metadata?.getBoolean("com.example.rnd_transit_mtl.GENERATION_REQUIRES_AUTH", true)
+            ?: true
         setContent {
             var mapReady by remember { mutableStateOf(false) }
             ProvideAndroidTransitMap(
@@ -43,7 +46,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 Box(Modifier.fillMaxSize()) {
                     App(
-                        generationEndpoint = generationEndpoint
+                        generationEndpoint = generationEndpoint,
+                        generationRequiresAuth = generationRequiresAuth,
                     )
                     if (showStartup) AnimatedStartupOverlay(readyToReveal = { mapReady })
                 }
