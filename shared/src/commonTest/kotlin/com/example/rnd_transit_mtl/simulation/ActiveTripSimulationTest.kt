@@ -66,6 +66,27 @@ class ActiveTripSimulationTest {
     }
 
     @Test
+    fun aGroupTripPlaysTheSameTripOverThreeMinutes() {
+        val trip = sampleTrip()
+        val store = TripsStore(nowEpochMillis = { 2_000L })
+        val timeSource = TestTimeSource()
+        store.start(trip)
+        val simulation = ActiveTripSimulation(store, trip.id, timeSource, playbackDurationMillis = GROUP_TRIP_PLAYBACK_MILLIS)
+        val session = assertNotNull(simulation.resume())
+
+        timeSource += 90_000.milliseconds
+        assertTrue(simulation.checkpoint(session))
+        assertEquals(0.5f, store.progressFor(trip.id), "Half the playback is half the trip")
+
+        timeSource += 89_000.milliseconds
+        assertTrue(simulation.checkpoint(session), "Still on the trip just before three minutes")
+
+        timeSource += 1_000.milliseconds
+        assertFalse(simulation.checkpoint(session))
+        assertEquals(trip.id, store.completedTrips.single().id)
+    }
+
+    @Test
     fun pausedTimeIsExcludedAndRestorationKeepsElapsedAndEndpoints() {
         val trip = sampleTrip()
         val store = TripsStore(nowEpochMillis = { 2_000L })

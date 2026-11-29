@@ -44,6 +44,7 @@ import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.simulation.ActiveTripSimulation
+import com.example.rnd_transit_mtl.simulation.GROUP_TRIP_PLAYBACK_MILLIS
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
@@ -153,7 +154,15 @@ fun CurrentTripScreen(
         (elapsedMillis.toFloat() / TRIP_SIMULATION_DURATION_MILLIS.toFloat()).coerceIn(0f, 1f)
     }
     val hasActiveTrip = activeState != null
-    val simulation = remember(tripsStore, trip.id) { ActiveTripSimulation(tripsStore = tripsStore, tripId = trip.id) }
+    // Group trips play slowly so the other members see the simulated position move (#90).
+    val groupTrip = (currentState.activeTrip?.trip?.takeIf { it.id == trip.id } ?: trip).groupTripId != null
+    val simulation = remember(tripsStore, trip.id, groupTrip) {
+        ActiveTripSimulation(
+            tripsStore = tripsStore,
+            tripId = trip.id,
+            playbackDurationMillis = if (groupTrip) GROUP_TRIP_PLAYBACK_MILLIS else TRIP_SIMULATION_DURATION_MILLIS,
+        )
+    }
     var isAppResumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     var operationMessage by remember(trip.id) { mutableStateOf<String?>(null) }
 
