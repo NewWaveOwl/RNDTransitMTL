@@ -31,9 +31,9 @@ internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) 
     val store by LocalTripsStore.current.state
     val cloud = LocalCloudTrips.current
     var history by remember(cloud) { mutableStateOf<List<Trip>?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(cloud) { if (cloud != null) failed = !tryCloudAction { history = cloud.history() } }
-    val trips = (store.completedTrips + history.orEmpty()).distinctBy { it.id }
+
+    LaunchedEffect(cloud, cloud?.revision) { if (cloud != null) tryCloudAction { history = cloud.history() } }
+    val trips = (store.completedTrips + history.orEmpty()).filter { it.status == com.example.rnd_transit_mtl.model.trip.TripStatus.Completed }.distinctBy { it.id }
     val distance = trips.sumOf { it.distanceKm }
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
         PageTitle("Profile",1f,false)
@@ -55,26 +55,7 @@ internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) 
             }
             val achievements: @Composable () -> Unit = {
                 Column(Modifier.padding(24.dp),verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Text("Achievements",fontSize = 28.sp,fontWeight = FontWeight.Bold)
-                    Text("${listOf(trips.isNotEmpty(),distance >= 1,distance >= 100,trips.size >= 10,false,false).count { it }} of 6 earned",color = TransitMain)
-                    if (cloud != null && history == null) Text(if(failed) "Couldn’t load cloud achievements." else "Loading achievements…")
-                    FlowRow(maxItemsInEachRow = 3,horizontalArrangement = Arrangement.spacedBy(12.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val badges = listOf(
-                            Triple("First trip",trips.isNotEmpty(),Res.drawable.web_badge_first_trip_active to Res.drawable.web_badge_first_trip_inactive),
-                            Triple("First kilometre",distance >= 1,Res.drawable.web_badge_first_km_active to Res.drawable.web_badge_first_km_inactive),
-                            Triple("100 kilometres",distance >= 100,Res.drawable.web_badge_hundred_km_active to Res.drawable.web_badge_hundred_km_inactive),
-                            Triple("First group trip",false,Res.drawable.web_badge_group_active to Res.drawable.web_badge_group_inactive),
-                            Triple("10 trips",trips.size >= 10,Res.drawable.web_badge_ten_trips_active to Res.drawable.web_badge_ten_trips_inactive),
-                            Triple("Night trip",false,Res.drawable.web_badge_night_active to Res.drawable.web_badge_night_inactive))
-                        badges.forEach { (label,earned,art) ->
-                            Card(Modifier.width(190.dp).height(149.dp),colors = CardDefaults.cardColors(containerColor = androidx.compose.ui.graphics.Color(0xFFF1F5F3))) {
-                                Column(Modifier.fillMaxWidth().padding(8.dp),horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Image(painterResource(if(earned) art.first else art.second),if(earned) "Earned" else "Locked",Modifier.size(87.dp))
-                                    Text(label,fontSize = 14.sp,fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
+                    ProfileAchievements(web = true)
                     Text("${trips.size} completed trips · ${(distance*10).toInt()/10.0} km")
                     TextButton(onClick = { nav.navigate(AboutScreenKey) }) { Text("About RND Transit") }
                 }

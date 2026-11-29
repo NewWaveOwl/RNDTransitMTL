@@ -2,7 +2,7 @@ begin;
 
 create schema if not exists achievement_private;
 revoke all on schema achievement_private from public, anon, authenticated;
-grant usage on schema achievement_private to authenticated;
+grant usage on schema achievement_private to anon, authenticated;
 
 create table achievement_private.completed_events (
     owner_id uuid not null references auth.users on delete cascade,
@@ -12,6 +12,7 @@ create table achievement_private.completed_events (
 create table achievement_private.progress (
     owner_id uuid primary key references auth.users on delete cascade,
     trips bigint not null,
+    walked_metres numeric not null,
     metres numeric not null
 );
 create table achievement_private.awards (
@@ -29,6 +30,11 @@ create function achievement_private.record_completion(t public.trips)
 returns void language plpgsql set search_path = '' as $$
 declare
     distance numeric;
+    walked numeric;
+    route_legs jsonb := t.legs;
+    -- Solo-only installations predate the optional group_trip_id field.
+    shared_route_id uuid := (to_jsonb(t)->>'group_trip_id')::uuid;
+    confirmed_group boolean := false;
     totals achievement_private.progress;
     local_hour integer;
 begin
@@ -36,19 +42,30 @@ begin
         on conflict do nothing;
     if not found then return; end if;
 
-    select coalesce(sum(greatest(0, (leg->>'distance_meters')::numeric)), 0) into distance
-    from jsonb_array_elements(t.legs) leg
+    if shared_route_id is not null then
+        select g.legs into route_legs
+        from public.group_trips g join public.group_trip_participants p on p.group_trip_id = g.id
+        where g.id = shared_route_id and p.user_id = t.owner_id;
+        confirmed_group := found;
+    end if;
+
+    select coalesce(sum(metres), 0),
+           coalesce(sum(metres) filter (where leg->>'transport_id' in ('walk','walking')), 0)
+    into distance, walked
+    from jsonb_array_elements(route_legs) leg
+    cross join lateral (select greatest(0, (leg->>'distance_meters')::numeric) as metres) m
     where jsonb_typeof(leg->'distance_meters') = 'number';
 
-    insert into achievement_private.progress as p values (t.owner_id, 1, distance)
+    insert into achievement_private.progress as p values (t.owner_id, 1, walked, distance)
         on conflict (owner_id) do update
-        set trips = p.trips + 1, metres = p.metres + excluded.metres
+        set trips = p.trips + 1, metres = p.metres + excluded.metres,
+            walked_metres = p.walked_metres + excluded.walked_metres
         returning * into totals;
 
     local_hour := extract(hour from t.completed_at at time zone 'America/Toronto');
     insert into achievement_private.awards (owner_id, badge)
         select t.owner_id, badge from (values
-            ('first_trip', true), ('first_km', totals.metres >= 1000),
+            ('first_trip', true), ('first_km', totals.walked_metres >= 1000), ('group', confirmed_group),
             ('hundred_km', totals.metres >= 100000), ('ten_trips', totals.trips >= 10),
             ('night', local_hour >= 22 or local_hour < 6)
         ) rule(badge, earned) where earned
@@ -66,27 +83,6 @@ $$;
 
 create trigger record_achievement_completion after insert or update of status on public.trips
 for each row when (new.status = 'completed') execute function achievement_private.on_completion();
-
--- The shared-trip service can confirm group participation after a trip finishes.
--- Only trusted database code may write this record.
-create table achievement_private.group_completions (
-    trip_id uuid primary key,
-    status text generated always as ('completed'::text) stored,
-    foreign key (trip_id, status) references public.trips(id, status) on delete cascade
-);
-alter table achievement_private.group_completions enable row level security;
-
-create function achievement_private.on_group_completion() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-    insert into achievement_private.awards (owner_id, badge)
-        select owner_id, 'group' from public.trips where id = new.trip_id
-        on conflict do nothing;
-    return null;
-end;
-$$;
-create trigger record_group_achievement after insert on achievement_private.group_completions
-for each row execute function achievement_private.on_group_completion();
 
 do $$
 declare
@@ -116,8 +112,7 @@ language sql stable security definer set search_path = '' as $$
     select b.badge, coalesce(c.mine, false), coalesce(c.users, 0), t.users,
            round(100.0 * coalesce(c.users, 0) / nullif(t.users, 0), 1)
     from (values ('first_trip'),('first_km'),('hundred_km'),('group'),('ten_trips'),('night')) b(badge)
-    cross join totals t left join counts c on c.badge = b.badge
-    where (select auth.uid()) is not null;
+    cross join totals t left join counts c on c.badge = b.badge;
 $$;
 create function public.profile_achievements()
 returns table (badge text, earned boolean, earned_users bigint, total_users bigint, percentage numeric)
@@ -128,6 +123,6 @@ $$;
 revoke all on all tables in schema achievement_private from public, anon, authenticated;
 revoke execute on all functions in schema achievement_private from public, anon, authenticated;
 revoke execute on function public.profile_achievements() from public, anon, authenticated;
-grant execute on function achievement_private.profile_stats(), public.profile_achievements() to authenticated;
+grant execute on function achievement_private.profile_stats(), public.profile_achievements() to anon, authenticated;
 notify pgrst, 'reload schema';
 commit;

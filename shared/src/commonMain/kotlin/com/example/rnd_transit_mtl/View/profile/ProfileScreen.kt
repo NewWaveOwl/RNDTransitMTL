@@ -57,6 +57,8 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
                 },
                 color = TransitComplementary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
+            ProfileAchievements(web = false)
+
             Spacer(Modifier.height(2.dp))
 
             if (viewModel != null) {

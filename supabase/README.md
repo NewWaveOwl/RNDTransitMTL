@@ -47,14 +47,15 @@ not cloud persistence.
 The database records the first completed event for each owner and trip ID, including
 completed trips that predate the migration. Earned badges persist after history
 deletion. Total distance uses the stored route legs. Milestones are the first trip,
-10 completed trips, 1 cumulative km, 100 cumulative km, and a completion between
-22:00 inclusive and 06:00 exclusive in Montréal. A first group trip requires a
-trusted shared-trip service to confirm a completed trip in
-`achievement_private.group_completions`. The current app has no group-completion
-producer.
+10 completed trips, 1 cumulative km on walking legs, 100 cumulative km by any
+mode, and a completion between 22:00 inclusive and 06:00 exclusive in Montréal.
+With group trips (#88), a completed History row linked to a shared route earns
+First group trip only for a recorded participant. The shared route supplies the
+distance. Solo installations can apply this migration independently.
 
-The signed-in client calls `profile_achievements()` with no arguments. It returns
-the caller’s earned flag and aggregate counts for each badge. The denominator
+The client calls `profile_achievements()` with no arguments. It returns
+the signed-in caller’s earned flag and aggregate counts for each badge. Guests
+receive aggregate counts and see their device-local awards. The denominator
 includes every registered, non-deleted account, including travellers with zero
 completed trips. A zero denominator produces a null percentage. Run
 `tests/profile_achievements.sql` on an empty disposable database after all migrations.

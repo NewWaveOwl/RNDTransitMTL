@@ -1,5 +1,9 @@
 package com.example.rnd_transit_mtl
 
+import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
+import com.example.rnd_transit_mtl.data.trips.AchievementRepository
+import com.example.rnd_transit_mtl.data.trips.LocalAchievementRepository
+import com.example.rnd_transit_mtl.data.trips.SupabaseAchievementRepository
 import com.example.rnd_transit_mtl.View.landing.WebLandingPage
 import com.example.rnd_transit_mtl.View.landing.WebEntryHeader
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
@@ -94,6 +98,7 @@ fun App(
         authRepository = remember { SupabaseAuthRepository() },
         generationEndpoint = generationEndpoint,
         tripRepository = { SupabaseTripRepository(it) },
+        achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
     )
 }
 
@@ -102,6 +107,7 @@ internal fun App(
     authRepository: AuthRepository,
     generationEndpoint: String? = null,
     tripRepository: ((UserId) -> TripRepository)? = null,
+    achievementRepository: AchievementRepository? = null,
 ) {
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
@@ -312,6 +318,7 @@ internal fun App(
                 LocalNavigator provides navigator,
                 LocalTripsStore provides tripsStore,
                 LocalCloudTrips provides cloudTrips,
+                LocalAchievementRepository provides achievementRepository,
                 LocalTripNavigation provides tripNavigation,
                 LocalNicknameSession provides appNicknameSession,
                 LocalAuthRepository provides signupAuth,
