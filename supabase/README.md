@@ -52,3 +52,14 @@ host-only share, participants saving History, outsiders seeing nothing, and the
 host leaving. Without the Supabase CLI, a plain Postgres container works: run
 `tests/support/plain_postgres_auth_shim.sql` first, then every migration in
 order, then the test.
+
+## Live group locations (#90)
+
+`20261129190000_group_member_locations.sql` adds `group_member_locations`: one row
+per member holding only their latest position (no history). Current members can
+read it; nobody writes it directly. `share_location` overwrites the caller's row and
+only works for a member who started the open group's current trip and hasn't
+finished it (`GROUP_NOT_MEMBER`, `GROUP_NOT_SHARING`); `stop_sharing_location`
+deletes it. A position is also deleted when its member finishes the trip or leaves,
+and every position of a group is deleted when the group ends. The table is added
+to the `supabase_realtime` publication. `tests/groups.sql` §11–12 cover it.
