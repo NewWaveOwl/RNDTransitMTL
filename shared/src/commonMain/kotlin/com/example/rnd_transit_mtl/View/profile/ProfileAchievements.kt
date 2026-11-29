@@ -33,12 +33,8 @@ import com.example.rnd_transit_mtl.data.trips.LocalAchievementRepository
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.ProfileAchievement
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
-import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.theme.*
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Instant
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
@@ -52,29 +48,12 @@ private enum class Badge(val id: String, val label: String, val active: Drawable
     Night("night", "Night trip", Res.drawable.web_badge_night_active, Res.drawable.web_badge_night_inactive),
 }
 
-private fun guestBadges(trips: List<Trip>): Set<String> = buildSet {
-    if (trips.isEmpty()) return@buildSet
-    add(Badge.FirstTrip.id)
-    if (trips.size >= 10) add(Badge.TenTrips.id)
-    val walkingIds = setOf("walk", "walking")
-    val walkedMetres = trips.sumOf { trip ->
-        trip.legs.filter { it.transportId.value in walkingIds }.sumOf { it.distanceMeters }
-    }
-    if (walkedMetres >= 1000) add(Badge.FirstKm.id)
-    if (trips.sumOf { it.distanceKm } >= 100) add(Badge.HundredKm.id)
-    if (trips.any { trip ->
-            trip.completedAt?.let {
-                Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.of("America/Toronto")).hour
-            }?.let { it < 6 || it >= 22 } == true
-        }) add(Badge.Night.id)
-}
-
 @Composable
 internal fun ProfileAchievements(web: Boolean) {
     val session = LocalAccountSession.current
     val repository = LocalAchievementRepository.current
     val cloud = LocalCloudTrips.current
-    val local = LocalTripsStore.current.state.value.completedTrips
+    val progress = LocalTripsStore.current.state.value.guestAchievements
     var stats by remember(session, repository) { mutableStateOf<Map<String, ProfileAchievement>?>(null) }
     var failed by remember(session, repository) { mutableStateOf(false) }
     var attempt by remember(session, repository) { mutableIntStateOf(0) }
@@ -88,7 +67,7 @@ internal fun ProfileAchievements(web: Boolean) {
             }
         }
     }
-    val earned = if (session == AccountSession.Guest) remember(local) { guestBadges(local) }
+    val earned = if (session == AccountSession.Guest) remember(progress) { progress?.earnedBadges().orEmpty() }
         else stats?.filterValues { it.earned }?.keys
     key(session) {
         AchievementCollection(web, earned, if (failed) emptyMap() else stats.orEmpty(), failed) { attempt++ }

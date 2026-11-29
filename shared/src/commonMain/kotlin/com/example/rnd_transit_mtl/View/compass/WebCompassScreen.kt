@@ -44,6 +44,32 @@ internal fun compassBearing(from: GeoPoint, to: GeoPoint): Float {
 }
 internal fun compassDestinationRevealed(distanceMeters: Double?): Boolean = distanceMeters != null && distanceMeters.isFinite() && distanceMeters in 0.0..250.0
 
+internal data class WebCompassGuidance(
+    val bearing: Float,
+    val withinRevealDistance: Boolean,
+    val sourceLabel: String,
+) {
+    fun proximityLabel(revealed: Boolean) = when {
+        withinRevealDistance -> "You’re within 250 m"
+        revealed -> "Destination revealed"
+        else -> "Destination reveals within 250 m"
+    }
+}
+
+internal fun webCompassGuidance(trip: Trip, position: GeoPoint?, fresh: Boolean): WebCompassGuidance {
+    val distance = position?.takeIf { fresh }?.distanceMetersTo(trip.destination.point)
+    val sourceLabel = when {
+        position == null -> "Showing the direction from your starting point"
+        !fresh -> "Showing the direction from your last known location"
+        else -> "Check the map for a walkable route"
+    }
+    return WebCompassGuidance(
+        compassBearing(position ?: trip.origin.point, trip.destination.point),
+        compassDestinationRevealed(distance),
+        sourceLabel,
+    )
+}
+
 @Composable
 internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: () -> Unit) {
     if (trip == null) {
@@ -97,11 +123,13 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
     val progress = active?.let { if (simulated) it.elapsedMillis.toFloat()/TRIP_SIMULATION_DURATION_MILLIS else it.routeProgress ?: 0f } ?: 0f
     val position = if (simulated) trip.pointAlongRoute(progress) else state.trustedPosition
     val fresh = simulated || state.availability == TripLocationAvailability.Available
-    val distance = position?.takeIf { fresh }?.distanceMetersTo(trip.destination.point)
-    val browserActions = com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions.current
-    val revealed = trip.id.value in browserActions.revealedTripIds
-    LaunchedEffect(distance) { if (compassDestinationRevealed(distance)) browserActions.revealedTripIds = browserActions.revealedTripIds + trip.id.value }
-    val bearing = compassBearing(position ?: trip.origin.point,trip.destination.point)
+    val guidance = webCompassGuidance(trip, position, fresh)
+    val browserActions = LocalBrowserPlannerActions.current
+    val revealed = guidance.withinRevealDistance || trip.id.value in browserActions.revealedTripIds
+    LaunchedEffect(trip.id, guidance.withinRevealDistance) {
+        if (guidance.withinRevealDistance) browserActions.revealedTripIds += trip.id.value
+    }
+    val bearing = guidance.bearing
     BoxWithConstraints(Modifier.fillMaxSize().background(TransitMain)) {
         val wide = maxWidth >= 800.dp
         val copy: @Composable () -> Unit = {
@@ -110,9 +138,9 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
                 Text("Compass mode",color = TransitWhite)
                 Text(if (revealed) trip.destination.label else "Mystery destination", fontSize = if (wide) 44.sp else 36.sp,
                     lineHeight = if (wide) 50.sp else 42.sp, fontWeight = FontWeight.Bold, color = TransitWhite)
-                Text(if (revealed) "You’re within 250 m" else "Destination reveals within 250 m",color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
+                Text(guidance.proximityLabel(revealed),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
                 Text("${bearing.roundToInt()}°",fontSize = 44.sp,lineHeight = 50.sp,color = TransitWhite)
-                Text(if (fresh) "Check the map for a walkable route." else "Location unavailable. Showing the direction from your starting point.",color = TransitWhite)
+                Text(guidance.sourceLabel,color = TransitWhite)
                 OutlinedButton(onClick = onOpenMap,colors = ButtonDefaults.outlinedButtonColors(containerColor = TransitWhite,contentColor = TransitMain)) { Text("Back to map") }
             }
         }

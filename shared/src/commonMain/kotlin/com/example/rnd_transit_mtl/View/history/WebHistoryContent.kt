@@ -16,49 +16,85 @@ import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.ui.theme.*
 
 @Composable
-internal fun WebHistoryContent(trips: List<Trip>,filter: TripHistoryFilter,totalCount: Int,
-    onFilter: (TripHistoryFilter) -> Unit,onDetails: ((TripId) -> Unit)?,onReview: ((TripId) -> Unit)?,
-    onRemove: (TripId) -> Unit,enabled: Boolean,error: String?,loading: Boolean) {
-    LazyColumn(Modifier.fillMaxSize().background(TransitWhite),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            Column(Modifier.padding(horizontal = 24.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("$totalCount saved trips",color = TransitComplementary,fontSize = 18.sp)
-                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TripHistoryFilter.entries.forEach { option -> FilterChip(filter == option,{ onFilter(option) },enabled = enabled,label = { Text(option.label) }) }
-                }
-                error?.let { Text(it,color = MaterialTheme.colorScheme.error) }
-                if (loading) Text("Loading trips…")
-                else if (trips.isEmpty()) Text("No trips to display",fontSize = 24.sp)
-            }
-        }
-        if (trips.isNotEmpty()) item {
-            Row(Modifier.fillMaxWidth().background(TransitComplementary).padding(24.dp)) {
-                listOf("Destination","Completed","Time budget","Review").forEachIndexed { i,label -> Text(label,Modifier.weight(if(i==0) 2f else 1f),color = TransitWhite,fontWeight = FontWeight.Bold) }
-            }
-        }
-        items(trips,key = { it.id.value }) { trip ->
-            Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(2f)) {
-                        TextButton(onClick = { onDetails?.invoke(trip.id) },enabled = enabled && onDetails != null,contentPadding = PaddingValues(0.dp)) {
-                            Text(trip.title,fontSize = 22.sp,fontWeight = FontWeight.Bold,color = TransitComplementary)
+internal fun WebHistoryContent(
+    trips: List<Trip>,
+    filter: TripHistoryFilter,
+    totalCount: Int,
+    onFilter: (TripHistoryFilter) -> Unit,
+    onDetails: ((TripId) -> Unit)?,
+    onReview: ((TripId) -> Unit)?,
+    onRemove: (TripId) -> Unit,
+    enabled: Boolean,
+    error: String?,
+    loading: Boolean,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(TransitWhite)) {
+        val compact = maxWidth < 800.dp
+        val inset = if (compact) 16.dp else 24.dp
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (totalCount == 1) "1 saved trip" else "$totalCount saved trips", color = TransitComplementary, fontSize = 18.sp)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TripHistoryFilter.entries.forEach { option ->
+                            FilterChip(filter == option, { onFilter(option) }, enabled = enabled, label = { Text(option.label) })
                         }
-                        Text(tripTransportSummary(trip) + " · " + ((trip.distanceKm*10).toInt()/10.0) + " km",color = TransitComplementary)
-                        trip.review?.comment?.takeIf { it.isNotBlank() }?.let { Text(it,color = TransitMain) }
                     }
-                    Text(formatTripTimestampUtc(trip.completedAt ?: trip.cancelledAt ?: trip.createdAt),Modifier.weight(1f),fontSize = 14.sp)
-                    Text("${trip.plannedMinutes} min",Modifier.weight(1f),fontWeight = FontWeight.Bold)
-                    Column(Modifier.weight(1f)) {
-                        val completed = trip.status == TripStatus.Completed
-                        Button(onClick = { onReview?.invoke(trip.id) },enabled = enabled && completed && onReview != null,
-                            colors = ButtonDefaults.buttonColors(containerColor = if (trip.review != null) TransitSelected else TransitComplementary)) {
-                            Text(if (!completed) "Cancelled" else if (trip.review != null) "Reviewed" else "Review")
-                        }
-                        TextButton(onClick = { onRemove(trip.id) },enabled = enabled) { Text("Remove") }
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (loading) Text("Loading trips…")
+                    else if (trips.isEmpty()) Text("No trips to display", fontSize = 24.sp)
+                }
+            }
+            if (!compact && trips.isNotEmpty()) item {
+                Row(Modifier.fillMaxWidth().background(TransitComplementary).padding(inset),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf("Destination", "Ended", "Time budget", "Review").forEachIndexed { i, label ->
+                        Text(label, Modifier.weight(if (i == 0) 2f else 1f), color = TransitWhite, fontWeight = FontWeight.Bold)
                     }
                 }
-                HorizontalDivider()
+            }
+            items(trips, key = { it.id.value }) { trip ->
+                val timestamp = formatTripTimestampUtc(trip.completedAt ?: trip.cancelledAt ?: trip.createdAt)
+                val budget = "${trip.plannedMinutes} min"
+                Column(Modifier.fillMaxWidth().padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (compact) {
+                        HistoryDestination(trip, enabled, onDetails)
+                        Text(timestamp, color = TransitComplementary)
+                        Text("Time budget · $budget", fontWeight = FontWeight.Bold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HistoryActions(trip, enabled, onReview, onRemove)
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(2f)) { HistoryDestination(trip, enabled, onDetails) }
+                            Text(timestamp, Modifier.weight(1f), fontSize = 14.sp)
+                            Text(budget, Modifier.weight(1f), fontWeight = FontWeight.Bold)
+                            Column(Modifier.weight(1f)) { HistoryActions(trip, enabled, onReview, onRemove) }
+                        }
+                    }
+                    HorizontalDivider()
+                }
             }
         }
     }
+}
+
+@Composable
+private fun HistoryDestination(trip: Trip, enabled: Boolean, onDetails: ((TripId) -> Unit)?) {
+    TextButton(onClick = { onDetails?.invoke(trip.id) }, enabled = enabled && onDetails != null,
+        contentPadding = PaddingValues(0.dp)) {
+        Text(trip.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TransitComplementary)
+    }
+    Text(tripTransportSummary(trip) + " · " + ((trip.distanceKm * 10).toInt() / 10.0) + " km", color = TransitComplementary)
+    trip.review?.comment?.takeIf { it.isNotBlank() }?.let { Text(it, color = TransitMain) }
+}
+
+@Composable
+private fun HistoryActions(trip: Trip, enabled: Boolean, onReview: ((TripId) -> Unit)?, onRemove: (TripId) -> Unit) {
+    val completed = trip.status == TripStatus.Completed
+    Button(onClick = { onReview?.invoke(trip.id) }, enabled = enabled && completed && onReview != null,
+        colors = ButtonDefaults.buttonColors(containerColor = if (trip.review != null) TransitSelected else TransitComplementary)) {
+        Text(if (!completed) "Cancelled" else if (trip.review != null) "Reviewed" else "Review")
+    }
+    TextButton(onClick = { onRemove(trip.id) }, enabled = enabled) { Text("Remove") }
 }

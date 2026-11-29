@@ -14,6 +14,8 @@ import com.example.rnd_transit_mtl.model.trip.RouteLeg
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.model.trip.TripTransportSnapshot
+import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
+import com.example.rnd_transit_mtl.state.trip.TripActionResult
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import com.russhwolf.settings.PropertiesSettings
 import com.sun.net.httpserver.HttpServer
@@ -144,9 +146,43 @@ class SupabaseTripRepositoryTest {
         assertTrue(guest.completedTrips.isEmpty())
 
         val saved = pending.copy(ownerId = null)
-        transfers.saveGuest(listOf(saved))
+        guest.restoreGuestHistory(listOf(saved))
+        transfers.saveGuest(guest)
         GuestTripTransfers(storage).restoreGuest(guest)
         assertEquals(saved, guest.findInHistory(saved.id))
+    }
+
+    @Test
+    fun guestReceiptsMigrateAndKeepCumulativeAwardsAfterRemovalAndRestart() {
+        val storage = ChunkedTripSettings(PropertiesSettings(Properties()))
+        val shortWalk = pending.legs.single().copy(distanceMeters = 600.0)
+        val first = pending.copy(ownerId = null, legs = listOf(shortWalk))
+        // Old guest journals only contain history. Its first completion must count exactly once.
+        storage.write("transit_guest_trip_transfers", """{"guest":[${Json.encodeToString(first)}]}""")
+        val transfers = GuestTripTransfers(storage)
+        val guest = TripsStore().also(transfers::restoreGuest)
+        guest.removeFromHistory(first.id)
+        transfers.saveGuest(guest)
+
+        val reopened = GuestTripTransfers(storage)
+        val restored = TripsStore().also(reopened::restoreGuest)
+        assertTrue(restored.completedTrips.isEmpty())
+        fun progress() = assertNotNull(restored.state.value.guestAchievements)
+        assertEquals(setOf("first_trip"), progress().earnedBadges())
+        restored.restoreFinalTrip(first)
+        assertEquals(600.0, progress().walkingMeters)
+        val second = first.copy(id = TripId("second"), status = TripStatus.Generated, completedAt = null)
+        assertEquals(TripActionResult.Applied, restored.start(second))
+        assertEquals(TripActionResult.Applied, restored.updateElapsed(second.id, TRIP_SIMULATION_DURATION_MILLIS))
+        restored.removeFromHistory(first.id)
+        restored.removeFromHistory(second.id)
+        reopened.saveGuest(restored)
+        val final = TripsStore().also(GuestTripTransfers(storage)::restoreGuest)
+        val ledger = assertNotNull(final.state.value.guestAchievements)
+        assertEquals(setOf(first.id, second.id), ledger.receipts)
+        assertEquals(1200.0, ledger.walkingMeters)
+        assertTrue("first_km" in ledger.earnedBadges())
+        assertTrue(final.completedTrips.isEmpty())
     }
 
     @Test

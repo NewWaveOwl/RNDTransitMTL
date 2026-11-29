@@ -12,9 +12,6 @@ if (config.devServer && process.argv.includes("serve")) {
     const match = html.match(endpointMeta);
     if (!match) throw new Error("Missing trip-generation-endpoint in the web entry page");
     const endpoint = new URL(match[2].replace(/&amp;/g, "&") || route, "http://127.0.0.1:18088");
-    // An empty override makes the web entry point resolve the API against window.location.origin.
-    const localHtml = html.replace(endpointMeta, (_, prefix, value, suffix) => prefix + suffix);
-
     config.devServer.proxy = [{
         pathFilter: (pathname, req) => pathname === route && req.method === "POST",
         target: endpoint.origin,
@@ -27,14 +24,4 @@ if (config.devServer && process.argv.includes("serve")) {
             },
         },
     }];
-    config.devServer.setupMiddlewares = middlewares => {
-        middlewares.unshift({
-            name: "trip-planner-entry",
-            middleware(req, res, next) {
-                if (!["/", "/index.html"].includes(req.path) || req.method !== "GET") return next();
-                res.type("html").send(localHtml);
-            },
-        });
-        return middlewares;
-    };
 }

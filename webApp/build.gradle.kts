@@ -22,6 +22,9 @@ kotlin {
     }
 
     sourceSets {
+        webMain.dependencies {
+            implementation(npm("@js-joda/timezone", "2.23.0"))
+        }
         jsMain.dependencies { implementation(libs.maplibre.compose) }
         commonMain.dependencies {
             implementation(project(":shared"))

@@ -211,6 +211,25 @@ class WebCompassFlowTest {
         }
     }
 
+    @Test fun revealedCompassLabelsItsStaleBearingWithoutClaimingProximity() = runBlocking(Dispatchers.Main) {
+        val trip = guidanceTestTrip()
+        val location = object : PlannerLocation {
+            override val fix = LocationUpdate.Fix(GeoPoint(45.51, -73.62), 5.0, timestampEpochMillis = 1000)
+            override val containsPoint: (GeoPoint) -> Boolean = { true }
+            override fun request(onResult: ((LocationUpdate.Fix?) -> Unit)?) { onResult?.invoke(fix) }
+        }
+        Host(Trip33Sample.Normal, liveMap = true, providedLocation = location).use { host ->
+            host.render()
+            assertEquals(TripActionResult.Applied, host.store.start(trip))
+            host.browserActions.revealedTripIds += trip.id.value
+            host.navigator.open(CompassScreenKey)
+            host.await("Showing the direction from your last known location")
+            assertTrue(host.has(trip.destination.label))
+            assertTrue(host.has("Destination revealed"))
+            assertFalse(host.has("You’re within 250 m"))
+        }
+    }
+
     @Test fun compassKeepsPendingReviewAndItsDraft() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.Normal, width = 650).use { host ->
             host.render()

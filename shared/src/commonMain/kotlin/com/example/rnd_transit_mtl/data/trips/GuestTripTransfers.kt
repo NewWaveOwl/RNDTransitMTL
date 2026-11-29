@@ -4,6 +4,7 @@ import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.authentication.SignupRejected
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.trip.Trip
+import com.example.rnd_transit_mtl.state.trip.GuestAchievementProgress
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -27,6 +28,7 @@ internal class GuestTripTransfers(
     private data class Journal(
         val guest: List<Trip>,
         val pending: List<GuestTripTransfer> = emptyList(),
+        val achievements: GuestAchievementProgress = GuestAchievementProgress(),
     )
 
     private var journal = storage.read(KEY)?.let {
@@ -34,14 +36,16 @@ internal class GuestTripTransfers(
     }
 
     fun restoreGuest(store: TripsStore) {
-        journal?.let { store.restoreGuestHistory(it.guest) }
+        journal?.let { store.restoreGuestHistory(it.guest, it.achievements) }
     }
 
-    fun saveGuest(history: List<Trip>) {
-        val current = journal
-        if (history == current?.guest.orEmpty()) return
-
-        write(Journal(history, current?.pending.orEmpty()))
+    fun saveGuest(store: TripsStore) {
+        val history = store.completedTrips + store.cancelledTrips
+        val current = journal ?: Journal(emptyList())
+        val progress = store.state.value.guestAchievements
+            ?: store.completedTrips.fold(current.achievements, GuestAchievementProgress::record)
+        val updated = current.copy(guest = history, achievements = progress)
+        if (updated != current) write(updated)
     }
 
     suspend fun signUp(email: String, guest: TripsStore, authenticate: suspend (String) -> Boolean): Boolean {
@@ -62,12 +66,11 @@ internal class GuestTripTransfers(
 
     @OptIn(ExperimentalUuidApi::class)
     fun stage(email: String, guest: TripsStore): String {
-        val history = guest.completedTrips + guest.cancelledTrips
-        saveGuest(history)
+        saveGuest(guest)
         pendingSignup(email)?.let { return it.token }
         val pending = journal?.pending.orEmpty().filter { it.owner != null }
         val transfer = GuestTripTransfer(Uuid.random().toString(), email.trim().lowercase(), emptyList())
-        write(Journal(history, pending + transfer))
+        write((journal ?: Journal(emptyList())).copy(pending = pending + transfer))
         return transfer.token
     }
 
@@ -81,7 +84,7 @@ internal class GuestTripTransfers(
 
     fun forAccount(session: AccountSession.SignedIn, guest: TripsStore): List<GuestTripTransfer> {
         val history = guest.completedTrips + guest.cancelledTrips
-        saveGuest(history)
+        saveGuest(guest)
         val current = journal ?: return emptyList()
         val signup = session.email?.let(::pendingSignup)
         var pending = current.pending
@@ -93,8 +96,9 @@ internal class GuestTripTransfers(
 
             val claimedIds = trips.map { it.id }.toSet()
             val remaining = history.filter { it.id !in claimedIds }
-            write(Journal(remaining, pending))
-            guest.restoreGuestHistory(remaining)
+            val nextGuest = remaining.fold(GuestAchievementProgress(), GuestAchievementProgress::record)
+            write(Journal(remaining, pending, nextGuest))
+            guest.restoreGuestHistory(remaining, nextGuest)
         }
         return pending.filter { it.owner == session.userId }
     }

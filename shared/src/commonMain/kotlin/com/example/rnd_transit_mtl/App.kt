@@ -158,8 +158,11 @@ internal fun App(
     }
     LaunchedEffect(guestTransfers, guestStore) {
         if (guestTransfers != null) {
-            snapshotFlow { guestStore.completedTrips + guestStore.cancelledTrips }.collect { history ->
-                guestTransfers.saveGuest(history)
+            snapshotFlow {
+                val snapshot = guestStore.state.value
+                Triple(snapshot.completedTrips, snapshot.cancelledTrips, snapshot.guestAchievements)
+            }.collect {
+                guestTransfers.saveGuest(guestStore)
             }
         }
     }
