@@ -10,6 +10,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -139,23 +144,30 @@ private fun AchievementBadge(
     badge: Badge, isEarned: Boolean, web: Boolean, expanded: Boolean,
     detail: String, onToggle: () -> Unit, onDismiss: () -> Unit, modifier: Modifier,
 ) {
+    val disclosure = LocalWebBadgeDisclosure.current
+    val trigger = remember { FocusRequester() }
+    var labelBounds by remember { mutableStateOf(Rect.Zero) }
+    val open = disclosure?.let { it.anchor?.id == badge.id } ?: expanded
     val style = if (web) Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F3))
         else Modifier
-    Column(modifier.then(style).clickable(role = Role.Button, onClick = onToggle).semantics { stateDescription = if (isEarned) "Earned" else "Locked" }
+    Column(modifier.then(style).focusRequester(trigger).clickable(role = Role.Button) {
+        if (disclosure == null) onToggle()
+        else disclosure.anchor = if (open) null else WebBadgeAnchor(badge.id, labelBounds, detail, trigger)
+    }.semantics { stateDescription = if (isEarned) "Earned" else "Locked" }
         .padding(vertical = if (web) 8.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Image(painterResource(if (isEarned) badge.active else badge.locked), null,
             Modifier.size(if (web) 87.dp else 64.dp))
         if (web) Spacer(Modifier.height(10.dp))
-        Box(contentAlignment = Alignment.Center) {
+        Box(Modifier.onGloballyPositioned { labelBounds = it.boundsInWindow() }, contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 Text(badge.label, Modifier.weight(1f, fill = false), color = TransitComplementary,
                     fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
                     fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
                 Icon(painterResource(Res.drawable.rnd_distance_chevron), null, tint = TransitMain,
-                    modifier = Modifier.size(16.dp).rotate(if (expanded) 180f else 0f))
+                    modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
             }
-            if (expanded) DropdownMenu(expanded = true, onDismissRequest = onDismiss,
+            if (disclosure == null && expanded) DropdownMenu(expanded = true, onDismissRequest = onDismiss,
                 containerColor = TransitWhite, shape = RoundedCornerShape(12.dp)) {
                 Text(detail,
                     modifier = Modifier.width(252.dp).padding(horizontal = 16.dp, vertical = 8.dp),

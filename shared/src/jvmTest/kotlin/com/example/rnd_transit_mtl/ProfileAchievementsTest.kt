@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import com.example.rnd_transit_mtl.View.profile.WebAchievementOverlay
 import com.example.rnd_transit_mtl.View.profile.ProfileAchievements
 import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
@@ -45,7 +46,7 @@ class ProfileAchievementsTest {
                 CompositionLocalProvider(LocalTripsStore provides store, LocalAccountSession provides session,
                     LocalAchievementRepository provides repository) {
                     Column(Modifier.width(if (web) 690.dp else 390.dp).background(TransitWhite).padding(12.dp)) {
-                        ProfileAchievements(web)
+                        if (web) WebAchievementOverlay { ProfileAchievements(true) } else ProfileAchievements(false)
                     }
                 }
             }

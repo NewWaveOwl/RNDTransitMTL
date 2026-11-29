@@ -34,7 +34,7 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
 
 
     if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
-        WebProfileContent(viewModel, state)
+        WebAchievementOverlay { WebProfileContent(viewModel, state) }
         return
     }
     Column(Modifier.fillMaxSize()) {
