@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLogoClick
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
@@ -99,12 +100,20 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                 add("Trip History" to Res.drawable.web_vector_history)
                 add("Settings" to Res.drawable.web_vector_settings)
             }
+            val onLogoClick = rememberDebugLogoClick(resetKey = navigator.current)
             val drawer: @Composable (Boolean) -> Unit = { showLabels ->
                 Column(
                     Modifier.width(if (showLabels) drawerWidth else 72.dp).fillMaxHeight().background(TransitWhite)
                         .verticalScroll(rememberScrollState()).padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (showLabels && !showLogo) {
+                        Image(
+                            painterResource(Res.drawable.web_vector_brand),
+                            "RND Transit logo",
+                            Modifier.size(48.dp).clickable(role = Role.Button, onClick = onLogoClick),
+                        )
+                    }
                     entries.forEach { (label, icon) ->
                         val selected = when (label) {
                             "Map" -> navigator.current == MainScreenKey
@@ -150,7 +159,13 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                                 stateDescription = if (expanded) "Expanded" else "Collapsed"
                             },
                         ) { Image(painterResource(Res.drawable.web_vector_menu), null, Modifier.size(24.dp)) }
-                        if (showLogo) Image(painterResource(Res.drawable.web_vector_brand), "RND Transit logo", Modifier.size(60.dp))
+                        if (showLogo) {
+                            Image(
+                                painterResource(Res.drawable.web_vector_brand),
+                                "RND Transit logo",
+                                Modifier.size(60.dp).clickable(role = Role.Button, onClick = onLogoClick),
+                            )
+                        }
                         if (!overlayDrawer) Text("RND Transit", color = TransitWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                     Row(

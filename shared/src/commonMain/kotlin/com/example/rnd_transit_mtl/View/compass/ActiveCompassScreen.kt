@@ -10,6 +10,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripLifecycleEffect
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripSimulationLoopEffect
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.TripRouteGeometry
 import com.example.rnd_transit_mtl.simulation.ActiveTripSimulation
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
@@ -24,6 +25,27 @@ internal fun ActiveCompassScreen(
     isDestinationActive: Boolean,
     onOpenMap: () -> Unit,
 ) {
+    val playback = rememberCompassSimulation(active, isDestinationActive)
+    CompassScreen(
+        activeTrip = active.trip,
+        onOpenMap = onOpenMap,
+        simulatedPosition = playback?.position,
+        simulationActionLabel = playback?.actionLabel ?: "Simulate trip",
+        onToggleSimulation = playback?.onToggle,
+    )
+}
+
+internal class CompassSimulation(
+    val position: GeoPoint,
+    val actionLabel: String,
+    val onToggle: (() -> Unit)?,
+)
+
+@Composable
+internal fun rememberCompassSimulation(
+    active: ActiveTripState,
+    isDestinationActive: Boolean,
+): CompassSimulation? {
     val debugMode = LocalDebugModeState.current
     val canSimulate = debugMode?.simulationEnabled == true
     val trip = active.trip
@@ -46,21 +68,15 @@ internal fun ActiveCompassScreen(
         simulationRunningAllowed = runningAllowed,
     )
 
-    val simulatedPosition = if (canSimulate) {
-        val geometry = remember(trip) { TripRouteGeometry(trip) }
-        val progress = maxOf(
-            active.elapsedMillis.toFloat() / TRIP_SIMULATION_DURATION_MILLIS,
-            active.routeProgress ?: 0f,
-        )
-        geometry.pointAt(progress)
-    } else null
-    CompassScreen(
-        activeTrip = trip,
-        onOpenMap = onOpenMap,
-        simulatedPosition = simulatedPosition,
-        simulationActionLabel = if (playing) "Pause simulation" else "Simulate trip",
-        onToggleSimulation = if (canSimulate && isDestinationActive) {
-            { playing = !playing }
-        } else null,
+    if (!canSimulate) return null
+    val geometry = remember(trip) { TripRouteGeometry(trip) }
+    val progress = maxOf(
+        active.elapsedMillis.toFloat() / TRIP_SIMULATION_DURATION_MILLIS,
+        active.routeProgress ?: 0f,
+    )
+    return CompassSimulation(
+        position = geometry.pointAt(progress),
+        actionLabel = if (playing) "Pause simulation" else "Simulate trip",
+        onToggle = if (isDestinationActive) ({ playing = !playing }) else null,
     )
 }

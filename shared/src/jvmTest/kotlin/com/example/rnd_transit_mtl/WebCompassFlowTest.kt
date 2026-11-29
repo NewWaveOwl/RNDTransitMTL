@@ -26,6 +26,8 @@ import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.navigation.*
+import com.example.rnd_transit_mtl.state.debug.DebugModeState
+import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.*
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +86,7 @@ class WebCompassFlowTest {
             }
         }
         private val models = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
+        val debugMode = DebugModeState()
         val store = TripsStore(nowEpochMillis = { 2_000L })
         val navigator = Navigator(NavBackStack<NavKey>(MainScreenKey))
         val navigation = TripNavigation(navigator, store)
@@ -99,6 +102,7 @@ class WebCompassFlowTest {
                 LocalLifecycleOwner provides lifecycleOwner,
                 LocalViewModelStoreOwner provides models,
                 com.example.rnd_transit_mtl.layout.LocalBrowserLayout provides true,
+                LocalDebugModeState provides debugMode,
                 LocalTripsStore provides store,
                 LocalNavigator provides navigator,
                 LocalTripNavigation provides navigation,
@@ -227,6 +231,37 @@ class WebCompassFlowTest {
             assertTrue(host.has(trip.destination.label))
             assertTrue(host.has("Destination revealed"))
             assertFalse(host.has("You’re within 250 m"))
+        }
+    }
+
+    @Test fun tripleTapOnWebLogoEnablesCompassPlayback() = runBlocking(Dispatchers.Main) {
+        for (width in listOf(1280, 393)) {
+            Host(Trip33Sample.Normal, width = width).use { host ->
+                host.render()
+                assertEquals(TripActionResult.Applied, host.store.start(guidanceTestTrip()))
+                host.navigator.open(CompassScreenKey)
+                host.await("Compass mode")
+                assertFalse(host.has("Simulate trip"))
+
+                if (width < 600) host.click("Menu")
+                host.await("RND Transit logo")
+                repeat(3) { host.click("RND Transit logo"); host.render(1) }
+                assertTrue(host.debugMode.isModeChooserVisible)
+                host.debugMode.selectSimulation(true)
+                if (width < 600) host.click("Menu")
+                host.await("Simulate trip")
+                host.click("Simulate trip")
+                host.await("Simulation advancing") {
+                    host.has("Pause simulation") &&
+                        (host.store.state.value.activeTrip?.elapsedMillis ?: 0) > 0
+                }
+                host.click("Pause simulation")
+                host.await("Simulate trip")
+                val pausedElapsed = assertNotNull(host.store.state.value.activeTrip).elapsedMillis
+                delay(40)
+                host.render()
+                assertEquals(pausedElapsed, host.store.state.value.activeTrip?.elapsedMillis)
+            }
         }
     }
 

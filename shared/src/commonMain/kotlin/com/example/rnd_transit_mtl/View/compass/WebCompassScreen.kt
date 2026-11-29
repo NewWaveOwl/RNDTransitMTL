@@ -26,11 +26,8 @@ import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
-import com.example.rnd_transit_mtl.model.trip.pointAlongRoute
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
-import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
-import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.ui.theme.*
 import com.example.rnd_transit_mtl.layout.BrandedGo
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
@@ -113,15 +110,16 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
     val snapshot by store.state
     val active = snapshot.activeTrip?.takeIf { it.trip.id == trip.id }
     val location = LocalPlannerLocation.current
-    val simulated = LocalDebugModeState.current?.simulationEnabled == true
+    val isDestinationActive = LocalNavigator.current.current == CompassScreenKey
+    val playback = active?.let { rememberCompassSimulation(it, isDestinationActive) }
+    val simulated = playback != null
     val model = viewModel(key = "compass-location:${trip.id.value}") {
         CurrentTripLocationViewModel(trip,store,location?.fix,location?.jumpFilter ?: LocationJumpFilter())
     }
     val state by model.state.collectAsStateWithLifecycle()
     var requested by rememberSaveable(trip.id.value) { mutableStateOf(false) }
-    CurrentTripLocationTrackingEffect(location,model,simulated,LocalNavigator.current.current == CompassScreenKey,true,active != null,requested,{ requested = true })
-    val progress = active?.let { if (simulated) it.elapsedMillis.toFloat()/TRIP_SIMULATION_DURATION_MILLIS else it.routeProgress ?: 0f } ?: 0f
-    val position = if (simulated) trip.pointAlongRoute(progress) else state.trustedPosition
+    CurrentTripLocationTrackingEffect(location,model,simulated,isDestinationActive,true,active != null,requested,{ requested = true })
+    val position = playback?.position ?: state.trustedPosition
     val fresh = simulated || state.availability == TripLocationAvailability.Available
     val guidance = webCompassGuidance(trip, position, fresh)
     val browserActions = LocalBrowserPlannerActions.current
@@ -141,6 +139,9 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
                 Text(guidance.proximityLabel(revealed),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
                 Text("${bearing.roundToInt()}°",fontSize = 44.sp,lineHeight = 50.sp,color = TransitWhite)
                 Text(guidance.sourceLabel,color = TransitWhite)
+                playback?.onToggle?.let { toggle ->
+                    Button(onClick = toggle) { Text(playback.actionLabel) }
+                }
                 OutlinedButton(onClick = onOpenMap,colors = ButtonDefaults.outlinedButtonColors(containerColor = TransitWhite,contentColor = TransitMain)) { Text("Back to map") }
             }
         }
