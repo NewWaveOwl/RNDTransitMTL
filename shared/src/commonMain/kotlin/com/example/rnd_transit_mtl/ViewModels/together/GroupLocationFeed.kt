@@ -1,8 +1,11 @@
 package com.example.rnd_transit_mtl.ViewModels.together
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.snapshotFlow
+import com.example.rnd_transit_mtl.data.location.LocalBackgroundTracking
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.state.debug.DebugModeState
 import com.example.rnd_transit_mtl.state.trip.TripsStore
@@ -21,7 +24,8 @@ private const val GPS_FIX_MAX_AGE_MILLIS = 30_000L
  * user's position. With trip simulation on it's the simulated position along the route
  * (decision SIM.Q2); otherwise the latest GPS fix, skipped once it's older than 30 s so an
  * outage turns the marker stale for the others instead of freezing it as "live".
- * The ViewModel throttles what is actually sent.
+ * The ViewModel throttles what is actually sent. While the position is shared, it also asks
+ * the platform to keep tracking with the app in the background ([LocalBackgroundTracking]).
  *
  * @param locations The account's location state, or null for a guest.
  * @param together The account's group state, or null for a guest.
@@ -37,6 +41,14 @@ internal fun GroupLocationFeed(
     debugMode: DebugModeState?,
 ) {
     val location = LocalPlannerLocation.current
+    val background = LocalBackgroundTracking.current
+    val sharingState = locations?.state?.collectAsState()?.value
+    val trackInBackground = sharingState != null &&
+        needsBackgroundTracking(sharingState, debugMode?.simulationEnabled == true)
+    DisposableEffect(background, trackInBackground) {
+        background?.keepTracking(trackInBackground)
+        onDispose { background?.keepTracking(false) }
+    }
     LaunchedEffect(locations, together) {
         if (locations == null || together == null) return@LaunchedEffect
         together.state.map { it.group }.distinctUntilChanged().collect { locations.onGroupChanged(it) }

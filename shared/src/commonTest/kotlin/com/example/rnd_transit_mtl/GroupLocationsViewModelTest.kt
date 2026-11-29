@@ -1,6 +1,8 @@
 package com.example.rnd_transit_mtl
 
+import com.example.rnd_transit_mtl.ViewModels.together.GroupLocationsUiState
 import com.example.rnd_transit_mtl.ViewModels.together.GroupLocationsViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.needsBackgroundTracking
 import com.example.rnd_transit_mtl.ViewModels.together.SharingStatus
 import com.example.rnd_transit_mtl.data.group.GroupFailure
 import com.example.rnd_transit_mtl.data.group.GroupRepository
@@ -36,6 +38,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -216,6 +219,18 @@ class GroupLocationsViewModelTest {
             assertTrue(repository.shares.isEmpty())
             assertEquals(SharingStatus.Off, viewModel.state.value.sharing)
         }
+    }
+
+    @Test
+    fun backgroundTrackingRunsOnlyWhileARealPositionIsShared() {
+        fun needs(sharing: SharingStatus, simulated: Boolean = false) =
+            needsBackgroundTracking(GroupLocationsUiState(sharing = sharing), simulated)
+
+        assertTrue(needs(SharingStatus.Sharing))
+        assertTrue(needs(SharingStatus.Unavailable), "Keep trying in the background after a failed send")
+        assertFalse(needs(SharingStatus.Off))
+        assertFalse(needs(SharingStatus.Stopped), "Stop sharing also stops background tracking")
+        assertFalse(needs(SharingStatus.Sharing, simulated = true), "A simulated position needs no GPS")
     }
 
     @Test

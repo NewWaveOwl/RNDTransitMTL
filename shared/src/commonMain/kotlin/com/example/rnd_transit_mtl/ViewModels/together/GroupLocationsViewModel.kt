@@ -182,6 +182,17 @@ internal class GroupLocationsViewModel(
 }
 
 /**
+ * Whether the user's real position must keep going to the group with the app in the
+ * background: while sharing (or retrying) on the group trip, and not when it comes from trip
+ * simulation, which needs no GPS.
+ *
+ * @param state Current location state.
+ * @param simulationEnabled Whether trip simulation is on.
+ */
+internal fun needsBackgroundTracking(state: GroupLocationsUiState, simulationEnabled: Boolean): Boolean =
+    !simulationEnabled && (state.sharing == SharingStatus.Sharing || state.sharing == SharingStatus.Unavailable)
+
+/**
  * The signed-in user's live group locations, created once per account by App. Null for
  * guests and before sign-in.
  */

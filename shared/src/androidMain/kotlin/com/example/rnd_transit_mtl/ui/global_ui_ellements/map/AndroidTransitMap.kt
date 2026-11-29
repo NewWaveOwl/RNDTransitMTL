@@ -1,5 +1,11 @@
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.rnd_transit_mtl.data.location.AndroidBackgroundTracking
+import com.example.rnd_transit_mtl.data.location.LocalBackgroundTracking
 import android.net.ConnectivityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -126,6 +132,20 @@ fun ProvideAndroidTransitMap(
     } else {
         val session = rememberAndroidPlannerMapSession()
         val latestMapReady by rememberUpdatedState(onMapReady)
+        // Group trips keep sharing the position with the screen off (#90).
+        val context = LocalContext.current.applicationContext
+        val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        val backgroundTracking = remember(session, context) {
+            AndroidBackgroundTracking(
+                context = context,
+                setSessionTracking = { session.keepTrackingInBackground = it },
+                askNotificationPermission = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                },
+            )
+        }
         val tripFlowMap = remember(styleUrl, session) {
             movableContentOf { data: TransitMapData, modifier: Modifier ->
                 AndroidTransitMap(data, styleUrl, session, modifier, onFirstFrame = { latestMapReady() })
@@ -143,6 +163,7 @@ fun ProvideAndroidTransitMap(
                 )
             },
             LocalPlannerLocation provides session,
+            LocalBackgroundTracking provides backgroundTracking,
             LocalTransitMap provides { data, modifier ->
                 if (data.sharedTripFlow) {
                     val destination = LocalNavigator.current.current
