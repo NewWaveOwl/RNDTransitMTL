@@ -559,14 +559,30 @@ internal fun TransitOpeningScreen(
 
     if (wildExploration != null && activeState == null && pendingReviewId == null) {
         val end = { if (latestDestinationActive) plannerSession.wildExploration = null }
+        val simulation = plannerSession.wildSimulation.takeIf { simulationEnabled }
+        val simulatedPosition = simulation?.position(wildExploration)
+        val simulationActionLabel = simulation?.label ?: "Simulate trip"
+        val onToggleSimulation = simulation?.let { playback ->
+            { if (latestDestinationActive) playback.toggle() }
+        }
         if (onReturnToMap == null) {
-            WildExplorationMap(wildExploration, onEnd = end, modifier = modifier)
+            WildExplorationMap(
+                exploration = wildExploration,
+                onEnd = end,
+                modifier = modifier,
+                simulatedPosition = simulatedPosition,
+                simulationActionLabel = simulationActionLabel,
+                onToggleSimulation = onToggleSimulation,
+            )
         } else {
             CompassScreen(
                 wildExploration = wildExploration,
                 onOpenMap = onReturnToMap,
                 onEndWildMode = end,
                 modifier = modifier,
+                simulatedPosition = simulatedPosition,
+                simulationActionLabel = simulationActionLabel,
+                onToggleSimulation = onToggleSimulation,
             )
         }
         return

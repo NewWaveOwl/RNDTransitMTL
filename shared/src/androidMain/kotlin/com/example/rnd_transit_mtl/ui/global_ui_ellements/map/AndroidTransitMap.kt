@@ -251,7 +251,8 @@ private fun AndroidTransitMap(
         styleState = styleState.dismissStillOffline()
     }
     val trip = data.trip
-    val fix = session.fix.takeIf { data.browsing }
+    val simulatingWildDirection = data.directionLine.size == 2 && data.userPosition != null
+    val fix = session.fix.takeIf { data.browsing && !simulatingWildDirection }
     val confirmedPin = data.pin.takeIf { !data.pickerOpen && data.centerOnPin }
     val regionalBounds = remember {
         with(MontrealBrowsingBounds) { BoundingBox(west = west, south = south, east = east, north = north) }
@@ -284,7 +285,7 @@ private fun AndroidTransitMap(
             }
             val uncertaintyCenter = data.userPosition ?: browsingPosition ?: fix?.point
             val uncertaintyMeters = data.userUncertaintyMeters ?: session.uncertaintyMeters ?: fix?.accuracyMeters
-            if (uncertaintyCenter != null && uncertaintyMeters != null && uncertaintyMeters.isFinite() && uncertaintyMeters > 0) {
+            if (!simulatingWildDirection && uncertaintyCenter != null && uncertaintyMeters != null && uncertaintyMeters.isFinite() && uncertaintyMeters > 0) {
                 AccuracyArea(uncertaintyCenter, uncertaintyMeters)
             }
             if (trip != null) {
@@ -367,7 +368,10 @@ private fun AndroidTransitMap(
                 overlay = {
                     val selectedOrigin = data.pin.takeIf { data.pickerOpen || data.centerOnPin }
                     val liveBrowsingPosition = browsingPosition?.takeUnless { it == selectedOrigin }
-                    if (liveBrowsingPosition != null || data.userPosition != null) {
+                    if (simulatingWildDirection) {
+                        val heading = data.directionLine[0].initialBearingDegreesTo(data.directionLine[1])
+                        UserPointer(data.userPosition, (heading - map.cameraPosition.bearing).toFloat())
+                    } else if (liveBrowsingPosition != null || data.userPosition != null) {
                         val deviceHeading = if (active) {
                             val headings = LocalCompassHeadings.current
                             val freshHeadings = remember(headings) {

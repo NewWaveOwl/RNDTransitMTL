@@ -128,7 +128,9 @@ private fun DestinationDisplay(
     val sharedLiveMap = LocalTransitMap.current != null
     val hostedMap = LocalSharedTransitMapHost.current != null
     val mobileCompass = !LocalBrowserLayout.current
-    val plannerSession = rememberMainPlannerSession()
+    val plannerSession = rememberMainPlannerSession(
+        isExplorationVisible = navigator.current == MainScreenKey || navigator.current == CompassScreenKey,
+    )
     val routeInsets = remember {
         NavEntryDecorator<NavKey> { entry ->
             val bars = LocalNavigationBarPadding.current

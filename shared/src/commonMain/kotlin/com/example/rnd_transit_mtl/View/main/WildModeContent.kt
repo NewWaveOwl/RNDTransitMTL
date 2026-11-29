@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.current_trip.TripActionButton
 import com.example.rnd_transit_mtl.data.generation.WildExploration
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
@@ -80,15 +81,29 @@ internal fun WildModeRecovery(onChooseStart: () -> Unit, onExplore: (() -> Unit)
 }
 
 @Composable
-internal fun WildExplorationMap(exploration: WildExploration, onEnd: () -> Unit, modifier: Modifier = Modifier) {
+internal fun WildExplorationMap(
+    exploration: WildExploration,
+    onEnd: () -> Unit,
+    modifier: Modifier = Modifier,
+    simulatedPosition: GeoPoint?,
+    simulationActionLabel: String,
+    onToggleSimulation: (() -> Unit)?,
+) {
     var panelHeight by remember { mutableIntStateOf(0) }
     var originFieldHeight by remember { mutableIntStateOf(0) }
     val origin = exploration.origin
+    val distance = (simulatedPosition ?: origin.point).distanceMetersTo(exploration.destination).roundToInt()
+    val distanceLabel = when (simulatedPosition) {
+        null -> "$distance m straight-line distance from start"
+        exploration.destination -> "Arrived"
+        else -> "$distance m straight-line distance remaining"
+    }
     Box(modifier.fillMaxSize()) {
         TransitMap(
             data = TransitMapData(
                 browsing = true, sharedTripFlow = true, pin = origin.point,
                 directionLine = listOf(origin.point, exploration.destination),
+                userPosition = simulatedPosition,
                 topInset = with(LocalDensity.current) { originFieldHeight.toDp() },
                 bottomInset = with(LocalDensity.current) { panelHeight.toDp() },
                 cameraInsetsReady = originFieldHeight > 0 && panelHeight > 0,
@@ -108,11 +123,11 @@ internal fun WildExplorationMap(exploration: WildExploration, onEnd: () -> Unit,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             WildModeLabel()
-            Text(
-                "${origin.point.distanceMetersTo(exploration.destination).roundToInt()} m straight-line distance from start",
-                color = TransitWhite, fontSize = 16.sp,
-            )
+            Text(distanceLabel, color = TransitWhite, fontSize = 16.sp)
             Text("Direction only. Follow marked trails.", color = TransitWhite, fontSize = 14.sp)
+            if (onToggleSimulation != null) {
+                ProposalButton(simulationActionLabel, primary = true, onClick = onToggleSimulation)
+            }
             ProposalButton("End exploration", primary = false, onClick = onEnd)
         }
     }

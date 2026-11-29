@@ -105,7 +105,7 @@ internal fun CompassScreen(
     searchError: String? = null,
     onSignIn: (() -> Unit)? = null,
     simulatedPosition: GeoPoint? = null,
-    isSimulationPlaying: Boolean = false,
+    simulationActionLabel: String = "Simulate trip",
     onToggleSimulation: (() -> Unit)? = null,
     completedTripAvailable: Boolean = false,
     wildWalkingPreference: String? = null,
@@ -158,7 +158,7 @@ internal fun CompassScreen(
     }
     val liveDirection = state as? CompassState.Direction
     val wildFromStart = wildExploration != null && liveDirection == null && state !is CompassState.Arrived
-    val wildReference = if (wildFromStart) wildExploration.origin.point else location?.fix?.point
+    val wildReference = if (wildFromStart) wildExploration.origin.point else simulatedPosition ?: location?.fix?.point
     val wildBearing = if (wildDestination != null && state !is CompassState.Arrived) {
         wildReference?.initialBearingDegreesTo(wildDestination)
     } else null
@@ -270,7 +270,14 @@ internal fun CompassScreen(
             )
         } else if (onEndWildMode != null) {
             Column(Modifier.fillMaxWidth().padding(CompassControlsPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (controlsVisible) CompassAction("Back to map", onOpenMap, Modifier.fillMaxWidth())
+                if (controlsVisible) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CompassActionRowSpacing)) {
+                        CompassAction("Back to map", onOpenMap, Modifier.weight(1f))
+                        if (onToggleSimulation != null) {
+                            CompassAction(simulationActionLabel, onToggleSimulation, Modifier.weight(1f))
+                        }
+                    }
+                }
                 ProposalButton("End exploration", primary = false, onClick = onEndWildMode)
             }
         } else if (controlsVisible) {
@@ -312,7 +319,7 @@ internal fun CompassScreen(
                     )
                     if (onToggleSimulation != null) {
                         CompassAction(
-                            label = if (isSimulationPlaying) "Pause simulation" else "Simulate trip",
+                            label = simulationActionLabel,
                             action = onToggleSimulation,
                             modifier = Modifier.weight(1f),
                         )

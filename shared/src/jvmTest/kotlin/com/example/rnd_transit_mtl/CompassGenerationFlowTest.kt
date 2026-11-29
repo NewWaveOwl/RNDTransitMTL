@@ -60,6 +60,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -247,7 +248,7 @@ class CompassGenerationFlowTest {
         listOf(node) + node.children.flatMap(::descendants)
 
     @Test
-    fun wildModeUsesThePlannerPaceAndTimeAndStaysOnMapUntilTheUserSelectsCompass() = runBlocking(Dispatchers.Main) {
+    fun wildModeStaysOnTheSelectedScreenAndSharesDebugPlayback() = runBlocking(Dispatchers.Main) {
         val origin = Place("Forest clearing", GeoPoint(45.5, -73.6))
         val destination = GeoPoint(45.503, -73.599)
         var request: BackendGenerationRequest? = null
@@ -267,6 +268,7 @@ class CompassGenerationFlowTest {
         val navigator = Navigator(backStack)
         val store = TripsStore(nowEpochMillis = { 2_000L })
         val navigation = TripNavigation(navigator, store)
+        val debugMode = DebugModeState()
         var lastMap: TransitMapData? = null
         val scene = ImageComposeScene(412, 892) {
             CompositionLocalProvider(
@@ -276,6 +278,7 @@ class CompassGenerationFlowTest {
                 LocalNavigator provides navigator,
                 LocalTripNavigation provides navigation,
                 LocalTripsStore provides store,
+                LocalDebugModeState provides debugMode,
                 LocalBackendTripGenerator provides backend,
                 LocalTransitMap provides { data, _ -> lastMap = data },
             ) {
@@ -297,13 +300,14 @@ class CompassGenerationFlowTest {
                 node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true ||
                     node.config.getOrNull(SemanticsActions.OnClick)?.label == label
             }
-            suspend fun await(label: String) {
+            suspend fun render(millis: Long = 16L) {
+                time += millis * 1_000_000L
+                scene.render(time).close()
+                delay(10)
+            }
+            suspend fun await(label: String, condition: () -> Boolean = { find(label) != null }) {
                 withTimeout(8_000) {
-                    while (find(label) == null) {
-                        time += 16_000_000L
-                        scene.render(time).close()
-                        delay(10)
-                    }
+                    while (!condition()) render()
                 }
             }
             suspend fun click(label: String) {
@@ -320,8 +324,7 @@ class CompassGenerationFlowTest {
             planner.setMinutes(37)
             planner.setWalkingPreference("Dash")
             delay(50)
-            time += 16_000_000L
-            scene.render(time).close()
+            render()
 
             click("Generate trip")
             await("No walking route from this start")
@@ -337,6 +340,8 @@ class CompassGenerationFlowTest {
             assertEquals(MainScreenKey, navigator.current)
             assertEquals(listOf(origin.point, destination), lastMap?.directionLine)
             assertNull(lastMap?.trip)
+            assertNull(lastMap?.userPosition)
+            assertNull(find("Simulate trip"))
             assertNull(store.activeTrip)
 
             click("Compass")
@@ -344,13 +349,48 @@ class CompassGenerationFlowTest {
             await("Bearing from starting point")
             assertEquals(CompassScreenKey, navigator.current)
             // Both views can remain composed until the Compass slide has covered Map.
-            repeat(32) {
-                time += 16_000_000L
-                scene.render(time).close()
-            }
-            click("End exploration")
-            await("Ready to explore?")
+            repeat(32) { render() }
+            click("Show compass controls")
+            await("Back to map")
+            assertNull(find("Simulate trip"))
+
+            debugMode.selectSimulation(true)
+            await("Simulate trip")
+            val initialDistance = origin.point.distanceMetersTo(destination).roundToInt()
+            await("$initialDistance m")
+            click("Simulate trip")
+            await("Pause simulation")
+            render(2_000)
+            await("decreasing distance") { find("$initialDistance m") == null }
+            click("Pause simulation")
+            await("Simulate trip")
             assertEquals(CompassScreenKey, navigator.current)
+
+            click("Back to map")
+            await("partway along the direction line") {
+                lastMap?.userPosition?.latitude?.let { it > origin.point.latitude && it < destination.latitude } == true
+            }
+            assertEquals(MainScreenKey, navigator.current)
+            val pausedAt = lastMap?.userPosition
+            repeat(32) { render() }
+            assertEquals(pausedAt, lastMap?.userPosition)
+
+            click("Simulate trip")
+            await("Pause simulation")
+            await("playback resumed from the paused position") { lastMap?.userPosition != pausedAt }
+            render(10_000)
+            await("Replay simulation")
+            assertEquals(destination, lastMap?.userPosition)
+            assertEquals(MainScreenKey, navigator.current)
+            assertNull(store.activeTrip)
+            assertTrue(store.state.value.completedTrips.isEmpty())
+
+            click("Replay simulation")
+            await("playback restarted") { lastMap?.userPosition?.latitude?.let { it < destination.latitude } == true }
+            debugMode.selectSimulation(false)
+            await("live map restored") { lastMap?.userPosition == null && find("Pause simulation") == null }
+            click("End exploration")
+            await("Generate trip")
             assertNull(store.activeTrip)
         } finally {
             scene.close()

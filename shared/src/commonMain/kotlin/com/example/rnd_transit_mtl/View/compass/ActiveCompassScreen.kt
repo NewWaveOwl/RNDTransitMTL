@@ -58,7 +58,7 @@ internal fun ActiveCompassScreen(
         activeTrip = trip,
         onOpenMap = onOpenMap,
         simulatedPosition = simulatedPosition,
-        isSimulationPlaying = playing,
+        simulationActionLabel = if (playing) "Pause simulation" else "Simulate trip",
         onToggleSimulation = if (canSimulate && isDestinationActive) {
             { playing = !playing }
         } else null,
