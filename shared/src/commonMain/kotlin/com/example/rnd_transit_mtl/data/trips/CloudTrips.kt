@@ -17,12 +17,15 @@ internal val LocalCloudTrips = staticCompositionLocalOf<CloudTrips?> { null }
 internal class CloudTrips(
     val repository: TripRepository,
     private val store: TripsStore,
+    private val historyCache: TripHistoryCache? = null,
 ) {
     private val mutex = Mutex()
-    private var cachedHistory: List<Trip>? = null
+    private var cachedHistory: List<Trip>? = historyCache?.read()
     private var cachedRevision = -1
     var revision by mutableStateOf(0)
         private set
+
+    fun historySnapshot(): List<Trip> = cachedHistory.orEmpty()
 
     suspend fun history(): List<Trip> = mutex.withLock {
         cachedHistory?.takeIf { cachedRevision == revision } ?: loadHistory()
@@ -33,13 +36,18 @@ internal class CloudTrips(
         for (trip in store.pendingFinalTrips()) persistFinalTrip(trip)
         val records = repository.listHistory()
         revision++
-        cachedHistory = records
+        cacheHistory(records)
         cachedRevision = revision
     }
 
     private suspend fun loadHistory(): List<Trip> = repository.listHistory().also {
-        cachedHistory = it
+        cacheHistory(it)
         cachedRevision = revision
+    }
+
+    private fun cacheHistory(trips: List<Trip>) {
+        cachedHistory = trips
+        historyCache?.write(trips)
     }
 
     suspend fun details(id: TripId): Trip? = mutex.withLock {
@@ -71,6 +79,7 @@ internal class CloudTrips(
     suspend fun removeTrip(id: TripId) = mutex.withLock {
         if (id !in store.state.value.pendingFinalTripIds) repository.deleteTrip(id)
         store.removeFromHistory(id)
+        cachedHistory?.let { cacheHistory(it.filterNot { trip -> trip.id == id }) }
         revision++
     }
 

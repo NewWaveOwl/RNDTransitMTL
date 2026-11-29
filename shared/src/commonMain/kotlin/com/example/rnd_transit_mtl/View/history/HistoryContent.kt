@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,7 +60,8 @@ fun HistoryContent(
     modifier: Modifier = Modifier,
     actionsEnabled: Boolean = true,
     errorMessage: String? = null,
-    isLoading: Boolean = false
+    isLoading: Boolean = false,
+    loadFailed: Boolean = false
 ) {
     Box(
         modifier = modifier
@@ -121,17 +123,19 @@ fun HistoryContent(
                 }
             }
 
-            if (isLoading && trips.isEmpty()) {
+            if (isLoading) {
                 item {
-                    Text(
-                        "Loading trips…",
-                        modifier = Modifier.fillMaxWidth().background(TransitWhite).padding(24.dp),
-                        color = TransitMain
-                    )
+                    Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {
+                        Text(
+                            if (totalCount == 0) "Loading trips…" else "Refreshing trips…",
+                            color = TransitMain
+                        )
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
                 }
             }
 
-            if (!isLoading && trips.isEmpty()) {
+            if (!isLoading && !loadFailed && trips.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier

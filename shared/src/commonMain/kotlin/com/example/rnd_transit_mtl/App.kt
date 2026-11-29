@@ -38,6 +38,7 @@ import com.example.rnd_transit_mtl.data.trips.FinalTripOutbox
 import com.example.rnd_transit_mtl.data.trips.GuestTripTransfers
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
+import com.example.rnd_transit_mtl.data.trips.TripHistoryCache
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.layout.MainLayout
@@ -230,7 +231,8 @@ internal fun App(
                     outbox?.bind(owner, tripsStore)
                     CloudTrips(
                         tripRepository(UserId(owner)),
-                        tripsStore
+                        tripsStore,
+                        TripHistoryCache(owner)
                     )
                 }
             }
