@@ -44,6 +44,8 @@ import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatDemoDistanceKm
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatGeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.ratings.RatingStarsDisplay
+import com.example.rnd_transit_mtl.model.group.GroupSectionState
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripBadge
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripReviewSummary
 import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
@@ -81,6 +83,7 @@ private val HistoryCardSwipeThreshold = 64.dp
  * @param onRemove Requests removal confirmation for this trip.
  * @param modifier Parent layout constraints.
  * @param actionsEnabled Whether gestures and action buttons accept input.
+ * @param groupSection Group badge for a group trip ("Party of N"); solo trips show none.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -96,6 +99,7 @@ fun TripHistoryCard(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     actionsEnabled: Boolean = true,
+    groupSection: GroupSectionState = GroupSectionState.Solo,
 ) {
     val density = LocalDensity.current
     val swipeThreshold = with(density) { HistoryCardSwipeThreshold.toPx() }
@@ -146,6 +150,7 @@ fun TripHistoryCard(
                 verticalArrangement = Arrangement.spacedBy(HistoryCardSectionSpacing),
             ) {
                 HistoryCardHeaderRow(title = trip.title, cancelled = cancelled, hasReview = review != null)
+                GroupTripBadge(state = groupSection, contentColor = TransitMain)
                 HistoryCardSummaryRow(
                     trip = trip,
                     expanded = expanded,

@@ -16,6 +16,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.rnd_transit_mtl.View.history.formatTripTimestampUtc
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.rnd_transit_mtl.ViewModels.history.GroupHistoryViewModel
+import com.example.rnd_transit_mtl.ViewModels.history.groupSectionFor
+import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.model.ids.TripId
@@ -102,6 +107,14 @@ fun TripDetailsScreen(
     }
 
     val navigation = LocalTripNavigation.current
+    // Who travelled on a group trip; a solo trip makes no request.
+    val groupRepository = LocalGroupRepository.current
+    val groupHistory = groupRepository?.let { viewModel { GroupHistoryViewModel(it) } }
+    val groupSections = groupHistory?.sections?.collectAsStateWithLifecycle()?.value
+    LaunchedEffect(groupHistory, trip?.groupTripId) {
+        trip?.let { groupHistory?.load(listOf(it)) }
+    }
+
     if (trip != null) {
         fun saveChanges() {
             if (cloud == null || saving) return
@@ -160,6 +173,8 @@ fun TripDetailsScreen(
                 onReview = reviewCallback.takeIf { trip.status == TripStatus.Completed },
                 enabled = isDestinationActive,
                 errorMessage = errorMessage,
+                groupSection = groupSectionFor(trip, groupSections),
+                onRetryGroup = groupHistory?.let { it::retry },
             )
         }
 

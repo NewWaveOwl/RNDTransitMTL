@@ -17,6 +17,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.boundedTripProgress
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatDemoDistanceKm
+import com.example.rnd_transit_mtl.model.group.GroupSectionState
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripSection
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripInformationPanel
 
 // Layout settings — maximum fraction of the viewport used by scrollable trip information.
@@ -28,6 +30,8 @@ private const val TripInformationMaximumHeightFraction = 0.6f
  * @param simulationEnabled Whether debug playback and its manual finish action are available.
  * @param userPosition GPS point or an explicitly labelled estimate along the saved route.
  * @param onRequestLocation Requests a reading or permission when the user presses recenter.
+ * @param groupSection Who is in the trip's group; [GroupSectionState.Solo] shows no section.
+ * @param onRetryGroup Looks for the group again after a failed read, or null.
  */
 @Composable
 fun CurrentTripContent(
@@ -51,6 +55,8 @@ fun CurrentTripContent(
     userPosition: GeoPoint? = null,
     onRequestLocation: () -> Unit = {},
     userUncertaintyMeters: Double? = null,
+    groupSection: GroupSectionState = GroupSectionState.Solo,
+    onRetryGroup: (() -> Unit)? = null,
 ) {
     val boundedProgress = boundedTripProgress(progress)
     val completed = boundedProgress == 1f
@@ -96,6 +102,12 @@ fun CurrentTripContent(
                         TripInformationPanel(
                             trip = trip,
                             onOpenImageReference = onOpenImageReference
+                        )
+                        GroupTripSection(
+                            state = groupSection,
+                            title = "Group",
+                            contentColor = TransitMain,
+                            onRetry = onRetryGroup,
                         )
                     }
                 },
