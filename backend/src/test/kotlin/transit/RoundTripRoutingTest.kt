@@ -116,6 +116,40 @@ class RoundTripRoutingTest {
         assertNotEquals(decodePolyline(shape("otp")).reversed(), decodePolyline(shape("returnOtp")))
     }
 
+    @Test fun puzzledRoundTripReroutesReturnAndRetainsTheCompleteFallback() = runBlocking {
+        for (returnFits in listOf(true, false)) {
+            val returnDepartures = mutableListOf<Instant>()
+            var sampled = false
+            val generator = Generator(emptyList(), zones(), { query ->
+                val from = pointFrom(query, "origin")
+                val target = pointFrom(query, "destination")
+                when {
+                    from == home && target == away -> response(query, 400, listOf(home, away))
+                    from == away && target == home -> {
+                        val departure = Instant.parse(query.field("variables").field("departure").text())
+                        returnDepartures += departure
+                        response(query, if (returnDepartures.size == 1 || returnFits) 400 else 900, listOf(away, home))
+                    }
+                    from == home || target == away -> response(query, 490, listOf(from, target))
+                    else -> emptyPlanningResponse()
+                }
+            }, { now }, sample = {
+                if (sampled) delay(1_000)
+                sampled = true
+                listOf(away)
+            }, timeoutMillis = 650, diagnostic = {})
+            val result = generator.generate(input.copy(routeShape = 100))
+            assertEquals("success", result["status"].text())
+            assertEquals(input.origin, result["destination"])
+            assertEquals(away, point(result.field("turnaround").field("point")))
+            assertNull(result["waypoints"])
+            assertNotNull(result["returnOtp"])
+            assertEquals(listOf(now.plusSeconds(442), now.plusSeconds(1064)), returnDepartures)
+            assertEquals(if (returnFits) 1506.0 else 884.0, result["elapsedSeconds"].number()!!, 0.0)
+            assertEquals(if (returnFits) 2 else 1, routeLines(result).size)
+        }
+    }
+
     @Test fun outboundCanUseMoreThanHalfOfTheCombinedBudget() = runBlocking {
         val queries = mutableListOf<JsonObject>()
         val result = loopGenerator(emptyList(), zones(), { query ->

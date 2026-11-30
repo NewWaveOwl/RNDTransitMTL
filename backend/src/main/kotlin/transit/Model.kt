@@ -133,9 +133,10 @@ internal fun parseRequest(v: JsonElement): Request {
     return Request(clean,minutes.toInt(),modes,pace,zones,lines,excluded,bikeSpeed.toInt(),destination,compareModes,roundTrip,count,seed,routeShape)
 }
 /** Uniform-area arbitrary coordinates, independent of stops or a POI catalogue. */
-internal fun candidates(input: Request, random: Random=Random.Default, nearby: Boolean = false, check: ()->Unit = {}): List<Point> {
+internal fun candidates(input: Request, random: Random=Random.Default, nearby: Boolean = false,
+    distanceScale: Double = 1.0, check: ()->Unit = {}): List<Point> {
     val speed=when { input.modes.any { it in listOf("train","metro") } -> 30.0; "bus" in input.modes -> 15.0; "bike" in input.modes -> input.bikeSpeedKmh/3.6; else -> input.speed }
-    val radius=if(nearby) walkingFallbackRadius(input) else min(100_000.0,input.minutes*60/(1/speed+0.06))
+    val radius=if(nearby) walkingFallbackRadius(input) else min(100_000.0,input.minutes*60/(1/speed+0.06)) * distanceScale
     val limit=if(nearby) 8 else 128
     val inner=cos(min(250.0,radius/4)/earthRadius); val outer=cos(radius/earthRadius)
     val result=mutableListOf<Point>()

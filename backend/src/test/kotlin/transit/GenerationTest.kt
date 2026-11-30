@@ -182,6 +182,58 @@ class GenerationTest {
         }
     }
 
+    @Test fun puzzledSearchStartsWithCloserDestinationCandidates() = runBlocking {
+        val legacy = parseRequest(input(pace = "Walk"))
+        val baseline = destinationCandidates(legacy, emptyList(), zones(), null, random = Random(24))
+        val puzzled = destinationCandidates(legacy.copy(routeShape = 100), emptyList(), zones(), null, random = Random(24))
+        val nearLimit = legacy.minutes * 60 / (1 / legacy.speed + 0.06) * 0.5
+        assertTrue(puzzled.size > baseline.size)
+        assertTrue(puzzled.take(12).all { distance(start, it) <= nearLimit })
+        assertTrue(baseline.take(12).any { distance(start, it) > nearLimit })
+    }
+
+    @Test fun puzzledCanSpendSpareTimeOnHiddenWalkingDetoursAndFallsBackIfTheyRetrace() = runBlocking {
+        val request = parseRequest(input(pace = "Walk"))
+        for (retrace in listOf(false, true)) {
+            val calls = mutableListOf<Pair<Point, Point>>()
+            val generator = generator { query ->
+                val variables = query.field("variables")
+                val from = Point(variables.field("originLat").number()!!, variables.field("originLon").number()!!)
+                val target = Point(variables.field("destinationLat").number()!!, variables.field("destinationLon").number()!!)
+                val departure = Instant.parse(variables.field("departure").text())
+                calls += from to target
+                val geometry = if (retrace && from == start && target != end) listOf(start, end, target) else listOf(from, target)
+                val metres = geometry.zipWithNext().sumOf { (a, b) -> distance(a, b) }
+                val seconds = if (from == start && target == end) 800L else 570L
+                planResponse(obj("mode" to "WALK", "distance" to metres, "duration" to seconds,
+                    "start" to obj("scheduledTime" to departure.toString()),
+                    "end" to obj("scheduledTime" to departure.plusSeconds(seconds).toString()),
+                    "legGeometry" to obj("length" to geometry.size, "points" to encode(geometry))))
+            }
+            val legacy = generator.generate(request)
+            assertEquals(listOf(start to end), calls)
+            calls.clear()
+            val puzzled = generator.generate(request.copy(routeShape = 100))
+            assertEquals("success", puzzled["status"].text())
+            assertEquals(if (retrace) 5 else 3, calls.size)
+            val hidden = calls[1].second
+            assertNotEquals(end, hidden)
+            assertEquals(hidden to end, calls[2])
+            assertEquals(legacy["destination"], puzzled["destination"])
+            assertFalse(puzzled.containsKey("waypoints"))
+            assertTrue(puzzled["elapsedSeconds"].number()!! <= 1800)
+            if (retrace) {
+                assertEquals(routeLines(legacy), routeLines(puzzled))
+                assertEquals(legacy["elapsedSeconds"], puzzled["elapsedSeconds"])
+            } else {
+                val lines = routeLines(puzzled)
+                assertEquals(2, lines.size)
+                assertEquals(lines[0].last(), lines[1].first())
+                assertTrue(puzzled["elapsedSeconds"].number()!! > legacy["elapsedSeconds"].number()!!)
+            }
+        }
+    }
+
     @Test fun unreachableRandomDestinationRetriesWithinWalkingRangeUsingTheSelectedMode() = runBlocking {
         val first = Point(45.58, -73.6)
         val excluded = Point(45.503, -73.6)

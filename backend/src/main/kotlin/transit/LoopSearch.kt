@@ -22,6 +22,7 @@ internal class LoopSearch(
     private var bestScore = Double.NEGATIVE_INFINITY
     private var completedCandidate = false
     private var providerFailure: ProviderError? = null
+    private var detourTrials = 0
     fun remaining() = (timeoutMillis - timer.elapsedNow().inWholeMilliseconds).coerceAtLeast(1)
     fun legTimeout() = remaining().coerceAtMost(4_000)
 
@@ -49,8 +50,9 @@ internal class LoopSearch(
     /** On the first retry of each cycle, sample a walking-distance loop if no complete loop has been found. */
     fun radius(normal: Double, nearby: Double): Double {
         val step = (attempts - 1) % 5
-        val scaled = normal * 0.65.pow(step.toDouble())
-        return if (step == 1 && best == null) min(scaled, nearby) else scaled
+        val scale = if ((attempts - 1) / 5 % 2 == 0) input.puzzledDestinationScale else 1.0
+        val scaled = normal * 0.65.pow(step.toDouble()) * scale
+        return if (step == 1 && best == null) min(scaled, nearby * scale) else scaled
     }
 
     suspend fun leg(start: JsonObject, target: JsonObject, elapsed: Long, outwardPath: OutwardRoute? = null): JsonObject? {
@@ -66,9 +68,19 @@ internal class LoopSearch(
 
     /** Save a direct fallback first, then try both sides with progressively smaller offsets. */
     suspend fun returnHome(start: JsonObject, elapsed: Long, outward: List<JsonObject>,
-        accept: (JsonObject) -> JsonObject) {
+        accept: (List<JsonObject>, JsonObject) -> JsonObject) {
         val direct = leg(start, input.origin, elapsed)
-        direct?.let { retain(accept(it), outward, it) }
+        if (direct != null) {
+            retain(accept(outward, direct), outward, direct)
+            if (input.routeShapeBias > 0 && detourTrials < PUZZLED_DETOUR_LIMIT &&
+                input.modes.any { it == "walk" || it == "bike" }) {
+                val side = if (detourTrials++ % 2 == 0) 1 else -1
+                val refinement = withTimeoutOrNull((timeoutMillis / 6).coerceIn(1, 2_200)) {
+                    refineOutward(outward, direct, elapsed, side)
+                }
+                refinement?.let { (outbound, inbound) -> retain(accept(outbound, inbound), outbound, inbound) }
+            }
+        }
         val from = point(start["point"])
         val length = distance(from, input.start)
         if (length < 60) return
@@ -80,8 +92,32 @@ internal class LoopSearch(
             val hidden = obj("label" to "Return routing point", "point" to p.toJson())
             val first = leg(start, hidden, elapsed) ?: continue
             val second = leg(hidden, input.origin, elapsed + first["elapsedSeconds"].number()!!.toLong()) ?: continue
-            val combined = combineReturn(first, second, start, input.origin)
-            retain(accept(combined), outward, combined)
+            val combined = combineRouteSections(first, second, start, input.origin)
+            retain(accept(outward, combined), outward, combined)
+        }
+    }
+
+    /** Use the proven return duration as a reserve, then rebuild it at the later departure. */
+    private suspend fun refineOutward(
+        outward: List<JsonObject>, inbound: JsonObject, elapsed: Long, side: Int,
+    ): Pair<List<JsonObject>, JsonObject>? {
+        val previous = outward.dropLast(1)
+        val last = outward.last()
+        val elapsedBeforeLast = elapsed - last["elapsedSeconds"].number()!!.toLong()
+        val remaining = input.minutes * 60L - elapsedBeforeLast - inbound["elapsedSeconds"].number()!!.toLong()
+        val outwardPath = OutwardRoute(input.start)
+        val context = currentCoroutineContext()
+        val check = { context.ensureActive() }
+        previous.forEach { outwardPath.record(routeLines(it, check), check) }
+        return try {
+            val detour = puzzledDetour(input, last, remaining, side, zones, outwardPath) { section, time ->
+                routeToDestination(section, routes, zones, route, time, legTimeout())
+            } ?: return null
+            val detourElapsed = elapsedBeforeLast + detour["elapsedSeconds"].number()!!.toLong()
+            val updatedInbound = leg(detour.getValue("destination").jsonObject, input.origin, detourElapsed) ?: return null
+            (previous + detour) to updatedInbound
+        } catch (_: ProviderError) {
+            null
         }
     }
 
@@ -116,9 +152,8 @@ internal fun returnOffset(from: Point, home: Point, offset: Double): Point {
 }
 
 /** Keep provider legs/times intact; the intermediate point is not an exploration stop or flag. */
-private fun combineReturn(first: JsonObject, second: JsonObject, start: JsonObject, home: JsonObject): JsonObject {
-    fun node(leg: JsonObject) = leg["otp"].field("data").field("planConnection").field("edges").items().single().field("node")!!.jsonObject
-    val a = node(first); val b = node(second)
+internal fun combineRouteSections(first: JsonObject, second: JsonObject, start: JsonObject, home: JsonObject): JsonObject {
+    val a = routeItinerary(first).jsonObject; val b = routeItinerary(second).jsonObject
     val total = first["elapsedSeconds"].number()!!.toLong() + second["elapsedSeconds"].number()!!.toLong()
     val buffer = first["orientationBufferSeconds"].number()!!.toLong() + second["orientationBufferSeconds"].number()!!.toLong()
     val combined = JsonObject(b + mapOf("legs" to JsonArray(a["legs"].items() + b["legs"].items()),
@@ -133,8 +168,11 @@ private fun combineReturn(first: JsonObject, second: JsonObject, start: JsonObje
                 "edges" to listOf(obj("node" to combined)))))))
 }
 
+internal fun routeItinerary(leg: JsonObject): JsonElement =
+    leg["otp"].field("data").field("planConnection").field("edges").items().single().field("node")!!
+
 internal fun routeLines(leg: JsonObject, check: () -> Unit = {}): List<List<Point>> =
-    itineraryLines(leg["otp"].field("data").field("planConnection").field("edges").items().single().field("node"), check)
+    itineraryLines(routeItinerary(leg), check)
 
 /** Length-weighted return samples within 30m of outbound geometry count as retracing. */
 internal suspend fun returnOverlap(outward: List<JsonObject>, inbound: JsonObject): Double {

@@ -185,16 +185,32 @@ internal suspend fun destinationCandidates(input: Request, routes: List<JsonElem
     checkpoint(); context.ensureActive()
     val speed=if(transitSelected) 8.0 else input.directSpeed
     val target=input.minutes*60.0/(1/speed+0.06)
-    val ranked=stops.shuffled(random).mapIndexed { index,point ->
-        if(index%128==0) context.ensureActive()
-        point to abs(distance(origin,point)-target)
+    val directAllowed = input.modes.any { it in listOf("walk", "bike") }
+    suspend fun rankedCandidates(distanceScale: Double): List<Point> {
+        val ranked = stops.shuffled(random).mapIndexed { index, point ->
+            if (index % 128 == 0) context.ensureActive()
+            point to abs(distance(origin, point) - target * distanceScale)
+        }
+        val anchors = ranked.sortedBy { it.second }.take(96).chunked(8)
+            .flatMap { nearby -> nearby.shuffled(random).map { it.first } }
+        checkpoint(); context.ensureActive()
+        val geographic = candidates(input, random, distanceScale = distanceScale, check = { context.ensureActive() })
+        return when {
+            anchors.isEmpty() -> geographic
+            !directAllowed -> anchors
+            else -> buildList {
+                for (i in 0 until 64) {
+                    anchors.getOrNull(i)?.let(::add)
+                    geographic.getOrNull(i)?.let(::add)
+                }
+            }
+        }
     }
-    val anchors=ranked.sortedBy { it.second }.take(96).chunked(8)
-        .flatMap { nearby -> nearby.shuffled(random).map { it.first } }
-    checkpoint(); context.ensureActive()
-    val geographic=candidates(input,random,check={ context.ensureActive() })
-    if(anchors.isEmpty()) geographic else if(input.modes.any { it in listOf("walk","bike") })
-        buildList { for(i in 0 until 64) { anchors.getOrNull(i)?.let(::add); geographic.getOrNull(i)?.let(::add) } } else anchors
+    val scale = input.puzzledDestinationScale
+    if (scale == 1.0) rankedCandidates(1.0) else {
+        val closer = rankedCandidates(scale).take(12)
+        (closer + rankedCandidates(1.0)).distinct()
+    }
 }
 
 internal fun searchBudgetSeconds(minutes: Int): Long = 20L + minutes / 60
@@ -246,6 +262,9 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
         var bestScore = Double.NEGATIVE_INFINITY
         var shapedCandidates = 0
         val shapeBias = input.routeShapeBias
+        var detourTrials = 0
+        val canDetour = shapeBias > 0 && input.modes.any { it == "walk" || it == "bike" }
+        val firstDetourSide = if (canDetour && kotlin.random.Random.nextBoolean()) -1 else 1
         val availableSeconds = input.minutes * 60.0
         val budget = timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000
         val result = withTimeoutOrNull(budget) {
@@ -321,6 +340,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     queuedNearby = true
                     log("attempt=$attempts fallback=nearby count=${nearby.size}")
                 }
+                var detourBase: JsonObject? = null
                 for (edge in plan.field("edges").items()) {
                     val itinerary = edge.field("node") ?: continue
                     val travel = elapsed(itinerary, departure) ?: continue
@@ -342,11 +362,43 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                         shapeAdjustment(shapeBias, listOf(itineraryLines(itinerary, check)), check)
                     }
                     val score = total / availableSeconds + adjustment
+                    val useAsDetourBase = canDetour && detourBase == null && detourTrials < PUZZLED_DETOUR_LIMIT
+                    if (!useAsDetourBase && score <= bestScore) continue
+                    val proposal = buildSuccessPayload(input, end, departure, total, travel, buffer, attempts, body, plan, edge)
+                    if (useAsDetourBase) detourBase = proposal
                     if (score <= bestScore) continue
                     bestScore = score
                     log("attempt=$attempts accepted totalSeconds=$total")
-                    best = buildSuccessPayload(input, end, departure, total, travel, buffer, attempts, body, plan, edge)
+                    best = proposal
                     if (shapeBias == 0.0 && total >= availableSeconds * 0.95) return@withTimeoutOrNull best
+                }
+                if (detourBase != null && attempts <= maxAttempts - 2) {
+                    val side = if (detourTrials++ % 2 == 0) firstDetourSide else -firstDetourSide
+                    val detourBudget = (budget / 6).coerceIn(1, 2_200)
+                    val detour = withTimeoutOrNull(detourBudget) {
+                        try {
+                            puzzledDetour(input, detourBase, availableSeconds.toLong(), side, zones, outwardPath) { section, time ->
+                                routeToDestination(section, routes, zones, { query ->
+                                    if (attempts >= maxAttempts) emptyPlanningResponse()
+                                    else {
+                                        attempts++
+                                        route(query)
+                                    }
+                                }, time, detourBudget)
+                            }
+                        } catch (_: ProviderError) {
+                            null
+                        }
+                    }
+                    if (detour != null) {
+                        val total = detour["elapsedSeconds"].number()!!
+                        val score = total / availableSeconds + shapeAdjustment(shapeBias, listOf(routeLines(detour, check)), check)
+                        if (score > bestScore) {
+                            bestScore = score
+                            best = detour
+                            log("attempt=$attempts accepted=puzzled totalSeconds=$total")
+                        }
+                    }
                 }
                 if (shapedCandidates >= ROUTE_SHAPE_CANDIDATE_LIMIT) return@withTimeoutOrNull best
             }
