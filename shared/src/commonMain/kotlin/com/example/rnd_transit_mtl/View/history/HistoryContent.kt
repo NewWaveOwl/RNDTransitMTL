@@ -34,6 +34,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.View.history.components.TripHistoryCard
+import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 
 // Layout settings — cards fill the viewport; headings and filters retain their horizontal inset.
@@ -46,6 +47,8 @@ private val HistoryListVerticalPadding = 16.dp
  * The only local state is card expansion and tray visibility.
  * Stable item keys associate those states with trip IDs.
  * Collection operations are delegated to the screen.
+ *
+ * @param groupSectionFor Group badge state for a trip; solo trips get [GroupSectionState.Solo].
  */
 @Composable
 fun HistoryContent(
@@ -59,10 +62,12 @@ fun HistoryContent(
     modifier: Modifier = Modifier,
     actionsEnabled: Boolean = true,
     errorMessage: String? = null,
-    isLoading: Boolean = false
+    isLoading: Boolean = false,
+    groupSectionFor: (Trip) -> GroupSectionState = { GroupSectionState.Solo },
 ) {
     if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
-        WebHistoryContent(trips,filter,totalCount,onFilterChange,onOpenDetails,onReview,onRemove,actionsEnabled,errorMessage,isLoading)
+        WebHistoryContent(trips,filter,totalCount,onFilterChange,onOpenDetails,onReview,onRemove,actionsEnabled,errorMessage,isLoading,
+            groupSectionFor = groupSectionFor)
         return
     }
     Box(
@@ -212,7 +217,8 @@ fun HistoryContent(
                         { callback(trip.id) }
                     },
                     onRemove = { onRemove(trip.id) },
-                    actionsEnabled = actionsEnabled
+                    actionsEnabled = actionsEnabled,
+                    groupSection = groupSectionFor(trip),
                 )
             }
         }

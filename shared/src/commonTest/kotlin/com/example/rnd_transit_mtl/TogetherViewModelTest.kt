@@ -13,6 +13,7 @@ import com.example.rnd_transit_mtl.data.group.GroupSync
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
 import com.example.rnd_transit_mtl.model.group.GroupMember
+import com.example.rnd_transit_mtl.model.group.GroupParticipant
 import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.ids.TransportId
@@ -100,6 +101,7 @@ class TogetherViewModelTest {
         }
         override suspend fun startGroupTrip(id: GroupTripId): Trip = checkNotNull(memberTrip)
         override suspend fun finishGroupTrip(id: GroupTripId) { finished += id }
+        override suspend fun participants(ids: Set<GroupTripId>) = emptyMap<GroupTripId, List<GroupParticipant>>()
         override fun observeGroup(id: GroupId): Flow<GroupSync> = live
     }
 

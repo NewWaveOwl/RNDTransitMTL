@@ -4,6 +4,7 @@ import com.example.rnd_transit_mtl.data.remote.dto.TripDto
 import com.example.rnd_transit_mtl.data.remote.dto.toDto
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
+import com.example.rnd_transit_mtl.model.group.GroupParticipant
 import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.ids.TransportId
@@ -31,6 +32,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SupabaseGroupRepositoryTest {
@@ -170,6 +173,40 @@ class SupabaseGroupRepositoryTest {
     }
 
     @Test
+    fun participantsOfSeveralTripsComeFromOneRequestWithYouAndTheHostMarked() = runTest {
+        val rows = """[
+            {"group_trip_id":"trip-a","user_id":"host-user","display_name":"Ana","group_trip":{"created_by":"host-user"}},
+            {"group_trip_id":"trip-a","user_id":"${me.value}","display_name":"Me","group_trip":{"created_by":"host-user"}},
+            {"group_trip_id":"trip-b","user_id":"${me.value}","display_name":"Me","group_trip":{"created_by":"${me.value}"}}
+        ]"""
+        val server = FakeServer().apply { respond("/rest/v1/group_trip_participants", 200, rows) }
+        lateinit var result: Map<GroupTripId, List<GroupParticipant>>
+        server.use { repository ->
+            result = repository.participants(setOf(GroupTripId("trip-a"), GroupTripId("trip-b"), GroupTripId("hidden")))
+        }
+
+        assertEquals(1, server.hits("/rest/v1/group_trip_participants"))
+        val query = server.lastQuery("/rest/v1/group_trip_participants")
+        assertTrue("trip-a" in query && "trip-b" in query && "hidden" in query, query)
+        assertTrue("order=started_at.asc" in query, query)
+
+        val tripA = assertNotNull(result[GroupTripId("trip-a")])
+        assertEquals(listOf("Ana", "Me"), tripA.map { it.displayName })
+        assertTrue(tripA[0].isHost && !tripA[0].isCurrentUser)
+        assertTrue(tripA[1].isCurrentUser && !tripA[1].isHost)
+        assertTrue(assertNotNull(result[GroupTripId("trip-b")]).single().isHost)
+        // Row security hid this trip, so it's absent and the screen shows it as unavailable.
+        assertNull(result[GroupTripId("hidden")])
+    }
+
+    @Test
+    fun noGroupTripsMakeNoRequest() = runTest {
+        val server = FakeServer()
+        server.use { repository -> assertEquals(emptyMap(), repository.participants(emptySet())) }
+        assertEquals(0, server.hits("/rest/v1/group_trip_participants"))
+    }
+
+    @Test
     fun aFailedLiveReadReportsReconnectingInsteadOfStopping() = runTest {
         val server = FakeServer().apply { respond("/rest/v1/groups", 500, """{"message":"unavailable"}""") }
         server.use(changes = { flowOf(GroupChange.Connected) }) { repository ->
@@ -193,6 +230,14 @@ class SupabaseGroupRepositoryTest {
         private val responses = mutableMapOf<String, Pair<Int, String>>()
         private val queryResponses = mutableListOf<Triple<String, String, Pair<Int, String>>>()
         private val bodies = mutableMapOf<String, JsonObject>()
+        private val hitCounts = mutableMapOf<String, Int>()
+        private val queries = mutableMapOf<String, String>()
+
+        /** Number of requests made to [path]. */
+        fun hits(path: String): Int = hitCounts[path] ?: 0
+
+        /** Decoded query string of the last request to [path]. */
+        fun lastQuery(path: String): String = checkNotNull(queries[path]) { "No request to $path" }
 
         fun respond(path: String, status: Int, body: String) {
             responses[path] = status to body
@@ -217,6 +262,8 @@ class SupabaseGroupRepositoryTest {
                 val request = exchange.requestBody.use { it.readBytes() }.decodeToString()
                 if (request.isNotBlank()) bodies[path] = Json.parseToJsonElement(request).jsonObject
                 val query = exchange.requestURI.query.orEmpty()
+                hitCounts[path] = hits(path) + 1
+                queries[path] = query
                 val (status, body) = queryResponses.firstOrNull { (p, part) -> p == path && part in query }?.third
                     ?: responses[path] ?: (404 to """{"message":"no fake for $path"}""")
                 val bytes = body.toByteArray()
