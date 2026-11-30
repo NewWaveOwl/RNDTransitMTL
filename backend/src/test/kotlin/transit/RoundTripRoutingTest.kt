@@ -64,6 +64,36 @@ class RoundTripRoutingTest {
                 "legs" to listOf(leg)))))))
     }
 
+    @Test fun routeShapeRanksCompleteLoopsAndKeepsTheSameResponseContract() = runBlocking {
+        val windingStop = Point(45.505, -73.595)
+        for ((shape, expected) in listOf(0 to away, 100 to windingStop)) {
+            var sampled = 0
+            val result = Generator(emptyList(), zones(), { query ->
+                val start = pointFrom(query, "origin")
+                val end = pointFrom(query, "destination")
+                when {
+                    start == home && end == away -> response(query, 400, listOf(home, away))
+                    start == home && end == windingStop ->
+                        response(query, 400, listOf(home, Point(45.506, -73.613), windingStop))
+                    end == home && start in listOf(away, windingStop) ->
+                        response(query, 400, listOf(start, returnOffset(start, end, 140.0), end))
+                    else -> emptyPlanningResponse()
+                }
+            }, { now }, sample = {
+                when (sampled++) {
+                    0 -> listOf(away)
+                    1 -> listOf(windingStop)
+                    else -> { delay(1_000); emptyList() }
+                }
+            }, timeoutMillis = 500, diagnostic = {}).generate(input.copy(routeShape = shape))
+            assertEquals("success", result["status"].text())
+            assertEquals(expected, point(result.field("turnaround").field("point")))
+            assertEquals(input.origin, result["destination"])
+            assertNotNull(result["returnOtp"])
+            assertFalse(result.containsKey("routeShape"))
+        }
+    }
+
     @Test fun independentlyRoutesBackAtTheCorrectDepartureAndKeepsBothGeometries() = runBlocking {
         val queries = mutableListOf<JsonObject>()
         val result = loopGenerator(emptyList(), zones(), { query ->

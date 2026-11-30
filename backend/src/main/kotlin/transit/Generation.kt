@@ -199,6 +199,8 @@ internal suspend fun destinationCandidates(input: Request, routes: List<JsonElem
 
 internal fun searchBudgetSeconds(minutes: Int): Long = 20L + minutes / 60
 
+private const val ROUTE_SHAPE_CANDIDATE_LIMIT = 8
+
 /** Query/schema/authentication failures affect all destinations and must not be retried per candidate.
  * @param body OTP GraphQL response, inspected without logging provider messages.
  */
@@ -241,16 +243,23 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
         val outwardPath = OutwardRoute(input.start)
         var attempts = 0
         var best: JsonObject? = null
-        var bestTotal = Long.MIN_VALUE
+        var bestScore = Double.NEGATIVE_INFINITY
+        var shapedCandidates = 0
+        val shapeBias = input.routeShapeBias
+        val availableSeconds = input.minutes * 60.0
         val budget = timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000
         val result = withTimeoutOrNull(budget) {
             val searchContext = currentCoroutineContext()
+            val check = { searchContext.ensureActive() }
             val allowed = withContext(preparationDispatcher) { allowedLines(input, routes) { searchContext.ensureActive() } }
             tryDirectFallback(input, start, budget, requestId) { query -> attempts++; route(query) }?.let { fallback ->
                 val total = fallback.field("elapsedSeconds")?.number()?.toLong()
-                if (fallback.field("status").text() == "success" && total != null && total > bestTotal) {
+                if (fallback.field("status").text() == "success" && total != null) {
                     best = fallback
-                    bestTotal = total
+                    val adjustment = if (shapeBias == 0.0) 0.0 else {
+                        shapeAdjustment(shapeBias, listOf(routeLines(fallback, check)), check)
+                    }
+                    bestScore = total / availableSeconds + adjustment
                 }
             }
             var failures = 0
@@ -328,12 +337,18 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                         log("attempt=$attempts rejected=geometry-mode-line-zone-or-retrace")
                         continue
                     }
-                    if (total <= bestTotal) continue
-                    bestTotal = total
+                    val adjustment = if (shapeBias == 0.0) 0.0 else {
+                        shapedCandidates++
+                        shapeAdjustment(shapeBias, listOf(itineraryLines(itinerary, check)), check)
+                    }
+                    val score = total / availableSeconds + adjustment
+                    if (score <= bestScore) continue
+                    bestScore = score
                     log("attempt=$attempts accepted totalSeconds=$total")
                     best = buildSuccessPayload(input, end, departure, total, travel, buffer, attempts, body, plan, edge)
-                    if (total >= input.minutes * 60 * 0.95) return@withTimeoutOrNull best
+                    if (shapeBias == 0.0 && total >= availableSeconds * 0.95) return@withTimeoutOrNull best
                 }
+                if (shapedCandidates >= ROUTE_SHAPE_CANDIDATE_LIMIT) return@withTimeoutOrNull best
             }
             if (best != null) return@withTimeoutOrNull best
             if (failures > 0 && originLink?.confirmedUnavailable != true) throw ProviderError("Routing service unavailable.")

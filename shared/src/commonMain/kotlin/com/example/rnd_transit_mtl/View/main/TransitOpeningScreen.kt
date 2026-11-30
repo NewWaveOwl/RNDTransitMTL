@@ -890,6 +890,10 @@ internal fun TransitOpeningScreen(
                 }
             },
             walkingPreference = planner.walkingPreference,
+            routeShape = planner.routeShape,
+            onRouteShapeChange = if (backendGenerator != null) {
+                { value -> if (canChangeInputs()) plannerViewModel.setRouteShape(value) }
+            } else null,
             roundTrip = planner.roundTrip,
             onRoundTripChange = {
                 if (canChangeInputs()) {

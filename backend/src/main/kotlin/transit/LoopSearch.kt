@@ -91,7 +91,13 @@ internal class LoopSearch(
         val ratio = result["elapsedSeconds"].number()!! / (input.minutes * 60.0)
         val overlap = returnOverlap(outward, inbound)
         // Prefer useful journey length and less retracing, while keeping every valid fallback.
-        val score = ratio * 0.65 + (1 - overlap) * 0.35
+        val bias = input.routeShapeBias
+        val shape = if (bias == 0.0) 0.0 else {
+            val context = currentCoroutineContext()
+            val check = { context.ensureActive() }
+            shapeAdjustment(bias, (outward + inbound).map { routeLines(it, check) }, check)
+        }
+        val score = ratio * 0.65 + (1 - overlap) * 0.35 + shape
         if (score > bestScore) { best = result; bestScore = score }
     }
 }
@@ -127,10 +133,8 @@ private fun combineReturn(first: JsonObject, second: JsonObject, start: JsonObje
                 "edges" to listOf(obj("node" to combined)))))))
 }
 
-internal fun routeLines(leg: JsonObject, check: () -> Unit = {}): List<List<Point>> = leg["otp"].field("data").field("planConnection")
-    .field("edges").items().single().field("node").field("legs").items().map {
-        decodePolyline(it.field("legGeometry").field("points").text()!!, check)
-    }
+internal fun routeLines(leg: JsonObject, check: () -> Unit = {}): List<List<Point>> =
+    itineraryLines(leg["otp"].field("data").field("planConnection").field("edges").items().single().field("node"), check)
 
 /** Length-weighted return samples within 30m of outbound geometry count as retracing. */
 internal suspend fun returnOverlap(outward: List<JsonObject>, inbound: JsonObject): Double {

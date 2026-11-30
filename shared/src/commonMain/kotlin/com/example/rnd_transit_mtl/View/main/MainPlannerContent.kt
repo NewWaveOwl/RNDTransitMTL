@@ -50,6 +50,7 @@ import com.example.rnd_transit_mtl.View.main.components.GOBox
 import com.example.rnd_transit_mtl.View.main.components.GoBoxCompactHeight
 import com.example.rnd_transit_mtl.View.main.components.PlannerDragStripHeight
 import com.example.rnd_transit_mtl.View.main.components.PlannerPreferenceBands
+import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.View.main.components.PlannerSheetDragHandle
 import com.example.rnd_transit_mtl.View.main.components.PlannerTripTypeBand
 import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
@@ -127,6 +128,8 @@ private const val PlannerMaximumScale = 1.5f
  * @param onTapOrigin Stages a sample-map point for confirmation.
  * @param onTapLiveOrigin Stages a geographic map point for confirmation.
  * @param roundTrip Whether round-trip planning is currently selected.
+ * @param routeShape Preference from straight to winding.
+ * @param onRouteShapeChange Updates the route shape when live generation is available.
  * @param onRoundTripChange Requests toggling between one-way and round-trip modes.
  * @param onRecenter Resolves and confirms a fresh live origin before moving the camera.
  * @param liveRecenterRequest Incremented when the live origin should be centered, even at the same point.
@@ -170,6 +173,8 @@ internal fun MainPlannerContent(
     onRoundTripChange: (Boolean) -> Unit = {},
     onRecenter: (() -> Unit)? = null,
     liveRecenterRequest: Int = 0,
+    routeShape: Int = DEFAULT_ROUTE_SHAPE,
+    onRouteShapeChange: ((Int) -> Unit)? = null,
 ) {
     if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
         WebPlannerContent(minutes,onMinutesChange,transportTypes,selectedTransportIds,onToggleTransport,inputsEnabled,
@@ -199,6 +204,8 @@ internal fun MainPlannerContent(
                         onExpandedTransportChange = { mode -> expandedMode = mode.takeUnless { it == expandedMode } },
                         bikeSpeedKmh = bikeSpeedKmh,
                         onBikeSpeedChange = onBikeSpeedChange,
+                        routeShape = routeShape,
+                        onRouteShapeChange = onRouteShapeChange,
                     )
                 }
             })
@@ -393,6 +400,8 @@ internal fun MainPlannerContent(
                         expandedTransportId,
                         bikeSpeedKmh = bikeSpeedKmh,
                         onBikeSpeedChange = onBikeSpeedChange,
+                        routeShape = routeShape,
+                        onRouteShapeChange = onRouteShapeChange,
                         onExpandedTransportChange = { transportId ->
                             if (enabled) {
                                 expandedTransportId = if (expandedTransportId == transportId) null else transportId

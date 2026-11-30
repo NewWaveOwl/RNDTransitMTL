@@ -156,6 +156,32 @@ class GenerationTest {
         assertEquals("no_trip",generator { response(40.0) }.generate(parseRequest(input()))["status"].text())
     }
 
+    @Test fun optionalRouteShapeChangesRankingWithoutChangingLegacyRequestsOrTheTimeLimit() = runBlocking {
+        val direct = listOf(start, end)
+        val winding = listOf(start, Point(45.502, -73.610), Point(45.506, -73.612), end)
+        val tooLong = listOf(start, Point(45.503, -73.623), end)
+        val edges = listOf(response(29.0, points = direct), response(26.0, 2000.0, points = winding),
+            response(40.0, points = tooLong)).flatMap {
+            it.field("data").field("planConnection").field("edges").items()
+        }
+        val provider = obj("data" to obj("planConnection" to obj("edges" to edges,
+            "routingErrors" to emptyList<Any>())))
+        val legacy = parseRequest(input())
+        assertNull(legacy.routeShape)
+        assertNull(parseRequest(JsonObject(input() + ("routeShape" to JsonNull))).routeShape)
+        for (badValue in listOf(JsonPrimitive(-1), JsonPrimitive(101), JsonPrimitive("50"), JsonPrimitive(16.5), JsonPrimitive(false))) {
+            assertThrows(InputError::class.java) { parseRequest(JsonObject(input() + ("routeShape" to badValue))) }
+        }
+        for ((shape, expected) in listOf(null to direct, 0 to direct, 50 to direct, 100 to winding)) {
+            val request = if (shape == null) legacy else parseRequest(JsonObject(input() + ("routeShape" to JsonPrimitive(shape))))
+            val result = generator { provider }.generate(request)
+            assertEquals("success", result["status"].text())
+            assertEquals(listOf(expected), routeLines(result))
+            assertTrue(result["elapsedSeconds"].number()!! <= 1800)
+            assertFalse(result.containsKey("routeShape"))
+        }
+    }
+
     @Test fun unreachableRandomDestinationRetriesWithinWalkingRangeUsingTheSelectedMode() = runBlocking {
         val first = Point(45.58, -73.6)
         val excluded = Point(45.503, -73.6)

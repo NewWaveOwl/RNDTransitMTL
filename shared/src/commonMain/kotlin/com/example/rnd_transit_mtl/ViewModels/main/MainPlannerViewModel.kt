@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import com.example.rnd_transit_mtl.model.trip.Place
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+
+internal const val DEFAULT_ROUTE_SHAPE = 50
 
 /** Modes visible in the planner but not currently offered for new trips. */
 internal fun isPlannerTransportAvailable(id: TransportId): Boolean = id.value !in setOf("train", "rem")
@@ -29,6 +32,7 @@ internal fun isPlannerTransportAvailable(id: TransportId): Boolean = id.value !i
  * @property origin Selected source-image point; default coordinates are labelled sample data.
  * @property locationAccessOff Explicit adapter or preview permission state; no GPS is queried.
  * @property originIsManual Whether an origin was explicitly confirmed rather than inferred from GPS.
+ * @property routeShape Device-local route shape, stored separately from the serialized draft.
  */
 @Serializable
 data class MainPlannerState(
@@ -49,7 +53,8 @@ data class MainPlannerState(
     val originIsManual: Boolean = false,
     val originPlace: Place? = null,
     /** Both independently routed directions share the selected available time. */
-    val roundTrip: Boolean = false
+    val roundTrip: Boolean = false,
+    @Transient val routeShape: Int = DEFAULT_ROUTE_SHAPE,
 ) {
     /** Returns independently saved zones, with legacy shared-zone fallback.
      * @param transportId Transit mode whose zones are requested.
@@ -70,9 +75,11 @@ data class MainPlannerState(
  * this first migration step.
  *
  * @param initialState Restored planner draft, or the initial defaults.
+ * @param onRouteShapeChanged Saves the device-local route shape when the user changes it.
  */
 class MainPlannerViewModel(
-    initialState: MainPlannerState = MainPlannerState()
+    initialState: MainPlannerState = MainPlannerState(),
+    private val onRouteShapeChanged: (Int) -> Unit = {},
 ) : ViewModel() {
 
     private val mutableUiState = MutableStateFlow(
@@ -84,7 +91,8 @@ class MainPlannerViewModel(
             "Fast" -> "Dash"
             in walkingPreferences -> initialState.walkingPreference
             else -> "Amble"
-        }, bikeSpeedKmh = initialState.bikeSpeedKmh.coerceIn(MIN_BIKE_SPEED_KMH, MAX_BIKE_SPEED_KMH))
+        }, bikeSpeedKmh = initialState.bikeSpeedKmh.coerceIn(MIN_BIKE_SPEED_KMH, MAX_BIKE_SPEED_KMH),
+            routeShape = initialState.routeShape.coerceIn(0, 100))
     )
 
     /** Read-only planner state observed by the view. */
@@ -92,6 +100,13 @@ class MainPlannerViewModel(
 
     /** Chooses whether a new adventure finishes at its stored original start. */
     fun setRoundTrip(value: Boolean) { mutableUiState.update { it.copy(roundTrip = value) } }
+
+    fun setRouteShape(value: Int) {
+        val shape = value.coerceIn(0, 100)
+        if (shape == uiState.value.routeShape) return
+        mutableUiState.update { it.copy(routeShape = shape) }
+        onRouteShapeChanged(shape)
+    }
 
     /** Copies only the preferences actually recorded in a completed trip.
      * @param trip Saved trip; its identity, endpoints, and review are never changed.

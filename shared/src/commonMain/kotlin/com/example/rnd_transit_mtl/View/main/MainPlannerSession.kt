@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
@@ -21,7 +22,10 @@ import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.simulation.WildModeSimulation
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
+import com.russhwolf.settings.Settings
 import kotlinx.serialization.json.Json
+
+private const val ROUTE_SHAPE_KEY = "planner.routeShape"
 
 /** Keeps the same draft and recent destinations across the Map and Compass tabs. */
 internal class MainPlannerSession(
@@ -60,9 +64,12 @@ internal fun rememberMainPlannerSession(isExplorationVisible: Boolean = true): M
         mutableStateOf(Json.encodeToString(defaults.copy(origin = origin)))
     }
     val model = viewModel<MainPlannerViewModel> {
+        val settings = Settings()
+        val restored = runCatching { Json.decodeFromString<MainPlannerState>(savedDraft) }
+            .getOrDefault(MainPlannerState())
         MainPlannerViewModel(
-            initialState = runCatching { Json.decodeFromString<MainPlannerState>(savedDraft) }
-                .getOrDefault(MainPlannerState()),
+            initialState = restored.copy(routeShape = settings.getInt(ROUTE_SHAPE_KEY, DEFAULT_ROUTE_SHAPE)),
+            onRouteShapeChanged = { settings.putInt(ROUTE_SHAPE_KEY, it) },
         )
     }
     LaunchedEffect(model) {

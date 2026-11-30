@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.View.main
 
+import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPlace
@@ -152,6 +153,7 @@ internal suspend fun prepareTripGenerationInput(
         bikeSpeedKmh = planner.bikeSpeedKmh,
         roundTrip = planner.roundTrip,
         interestZoneCount = explorationZoneCount(planner.selectedAttractionIds.size),
+        routeShape = planner.routeShape.takeUnless { it == DEFAULT_ROUTE_SHAPE },
     )
     return PreparedTripGeneration.Ready(input = input, bounds = bounds)
 }

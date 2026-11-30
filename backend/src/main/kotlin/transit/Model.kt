@@ -52,12 +52,14 @@ internal val walkingSpeeds=mapOf("Amble" to 3.0,"Walk" to 4.8,"Dash" to 6.8)
 internal fun orientationSeconds(meters: Double)=ceil(meters*60/1000).toLong()
 internal data class Request(val origin: JsonObject, val minutes: Int, val modes: List<String>, val pace: String,
     val zones: Map<String,List<String>>, val lines: List<String>, val excluded: List<Point>, val bikeSpeedKmh: Int = 18,
-    val destination: JsonObject? = null, val compareModes: Boolean = false, val roundTrip: Boolean = false, val interestZoneCount: Int = 1, val generationSeed: Int? = null) {
+    val destination: JsonObject? = null, val compareModes: Boolean = false, val roundTrip: Boolean = false,
+    val interestZoneCount: Int = 1, val generationSeed: Int? = null, val routeShape: Int? = null) {
     val start get()=point(origin["point"])
     val speed get()=walkingSpeeds.getValue(pace)/3.6
     val bikeOnly get()=modes==listOf("bike")
     val walkBike get()=modes.toSet()==setOf("walk","bike")
     val directSpeed get()=if(bikeOnly || walkBike) bikeSpeedKmh/3.6 else speed
+    val routeShapeBias get() = ((routeShape ?: 50) - 50) / 50.0
 }
 internal fun parseRequest(v: JsonElement): Request {
     val origin=v.field("origin") as? JsonObject ?: throw InputError("Choose a starting point.")
@@ -123,7 +125,12 @@ internal fun parseRequest(v: JsonElement): Request {
         checkInput(it is JsonPrimitive && !it.isString && it.intOrNull != null, "Choose a whole-number generation seed.")
         it.jsonPrimitive.int
     }
-    return Request(clean,minutes.toInt(),modes,pace,zones,lines,excluded,bikeSpeed.toInt(),destination,compareModes,roundTrip,count,seed)
+    val routeShape = v.field("routeShape")?.takeUnless { it == JsonNull }?.let {
+        val shape = (it as? JsonPrimitive)?.takeUnless { primitive -> primitive.isString }?.intOrNull
+        checkInput(shape != null && shape in 0..100, "Choose a whole-number route shape from 0 to 100.")
+        shape
+    }
+    return Request(clean,minutes.toInt(),modes,pace,zones,lines,excluded,bikeSpeed.toInt(),destination,compareModes,roundTrip,count,seed,routeShape)
 }
 /** Uniform-area arbitrary coordinates, independent of stops or a POI catalogue. */
 internal fun candidates(input: Request, random: Random=Random.Default, nearby: Boolean = false, check: ()->Unit = {}): List<Point> {
