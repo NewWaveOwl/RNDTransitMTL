@@ -125,6 +125,18 @@ begin
     end if;
 end $$;
 
+-- One group trip at a time: the host can't replace the current trip while it's in progress.
+do $$
+begin
+    perform public.share_group_trip(current_setting('rnd.group')::uuid, jsonb_build_object(
+        'title', 'Second route', 'description', 'Too early', 'origin', '{}'::jsonb,
+        'destination', '{}'::jsonb, 'legs', '[{}]'::jsonb, 'planned_minutes', 30,
+        'transports', '[{}]'::jsonb, 'routes', '[]'::jsonb, 'attraction_intensity', 50));
+    raise exception 'A second route replaced the group trip in progress';
+exception when raise_exception then
+    if sqlerrm <> 'GROUP_TRIP_IN_PROGRESS' then raise; end if;
+end $$;
+
 select set_config('request.jwt.claim.sub', current_setting('rnd.member'), true);
 do $$
 declare trip_id uuid := current_setting('rnd.trip')::uuid;
