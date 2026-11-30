@@ -238,6 +238,19 @@ class RoundTripRoutingTest {
         }
     }
 
+    @Test fun outwardRetracingAllowsShortSharedSegments() {
+        val shortTurn = Point(45.50035, home.longitude) // Approximately 39 m north of home.
+        val longTurn = Point(45.50037, home.longitude) // Approximately 41 m north of home.
+        val outward = OutwardRoute(home)
+        outward.record(listOf(listOf(home, shortTurn)), check = {})
+        assertTrue(outward.allows(listOf(listOf(shortTurn, home)), check = {}))
+
+        val longerOutward = OutwardRoute(home)
+        longerOutward.record(listOf(listOf(home, longTurn)), check = {})
+        assertTrue(longerOutward.allows(listOf(listOf(shortTurn, home)), check = {}))
+        assertFalse(longerOutward.allows(listOf(listOf(longTurn, home)), check = {}))
+    }
+
     @Test fun retriesOutwardRetracingButAllowsCrossingsAndOverlapOnTheWayHome() = runBlocking {
         val northeast = Point(45.502, -73.598)
         val northwest = Point(45.502, -73.6)

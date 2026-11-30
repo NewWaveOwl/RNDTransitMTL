@@ -8,7 +8,7 @@ import kotlin.math.min
 
 private const val METRES_PER_DEGREE = 111_195.08
 private const val POLYLINE_TOLERANCE_METRES = 1.25
-private const val MINIMUM_SHARED_METRES = 2.5
+private const val MINIMUM_SHARED_METRES = 40.0
 
 /** Compares decoded OTP geometry across segments and legs, in either direction. */
 internal class OutwardRoute(private val origin: Point) {
@@ -65,7 +65,6 @@ private data class Segment(val ax: Double, val ay: Double, val bx: Double, val b
         val tolerance = POLYLINE_TOLERANCE_METRES
         if (right + tolerance < other.left || other.right + tolerance < left ||
             top + tolerance < other.bottom || other.top + tolerance < bottom) return false
-        if (this == other || (ax == other.bx && ay == other.by && bx == other.ax && by == other.ay)) return true
         if (abs(east * other.north - north * other.east) > 0.10) return false
 
         val from = (other.ax - ax) * east + (other.ay - ay) * north
