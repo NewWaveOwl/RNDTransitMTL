@@ -139,13 +139,27 @@ begin
     values (gen_random_uuid(), current_setting('rnd.member')::uuid, 'completed',
         'My copy', 'Renamed by me', now(), trip_id);
 
-    begin
-        insert into public.trips(id, owner_id, status, title, description, origin, destination,
-            legs, planned_minutes, transports, routes, attraction_intensity, completed_at, group_trip_id)
-        values (gen_random_uuid(), current_setting('rnd.member')::uuid, 'completed', 'Copy',
-            'Copied route', '{}', '{}', '[{}]', 30, '[{}]', '[]', 0, now(), trip_id);
-        raise exception 'A group History row stored its own route';
-    exception when check_violation then null; end;
+    -- Released clients (v1.1-beta) need a route on every History row: a group row gets a copy of
+    -- the shared route, and a route the client sends is replaced by the shared one.
+    if exists (
+        select 1 from public.trips
+        where owner_id = current_setting('rnd.member')::uuid and group_trip_id = trip_id
+          and (origin is null or destination is null or legs is null or planned_minutes is null
+               or transports is null or routes is null or attraction_intensity is null)
+    ) then
+        raise exception 'A group History row has no route for released clients';
+    end if;
+    insert into public.trips(id, owner_id, status, title, description, origin, destination,
+        legs, planned_minutes, transports, routes, attraction_intensity, completed_at, group_trip_id)
+    values (gen_random_uuid(), current_setting('rnd.member')::uuid, 'completed', 'Copy',
+        'Copied route', '{"x": 1}', '{}', '[{}]', 45, '[{}]', '[]', 0, now(), trip_id);
+    if exists (
+        select 1 from public.trips
+        where owner_id = current_setting('rnd.member')::uuid and group_trip_id = trip_id
+          and (planned_minutes <> 30 or origin <> '{}'::jsonb)
+    ) then
+        raise exception 'A group History row kept a route that differs from the shared one';
+    end if;
     begin
         insert into public.trips(id, owner_id, status, title, description, completed_at)
         values (gen_random_uuid(), current_setting('rnd.member')::uuid, 'completed',
