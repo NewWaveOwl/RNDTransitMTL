@@ -171,6 +171,34 @@ fun ActiveMapContent(
         userPosition = userPosition,
     )
 
+    val directions: @Composable () -> Unit = {
+        if (!mainOverview) {
+            ActiveMapDirectionsBanner(
+                legIndex = guidance.legIndex,
+                compactInstruction = compactInstruction,
+                currentInstruction = currentInstruction,
+                expanded = directionsExpanded,
+                actionsEnabled = actionsEnabled,
+                onToggleExpanded = { directionsExpanded = !directionsExpanded },
+            )
+        }
+    }
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebActiveTripContent(
+            trip = trip, progress = fraction, retainedMapProgress = retainedMapProgress,
+            enabled = actionsEnabled, onFinish = onFinish,
+            onCancel = onConfirmCancel, overview = mainOverview, onResume = onResume, onInfo = onShowInformation,
+            simulation = simulationEnabled, position = renderedUserPosition, onLocation = onRequestLocation,
+            message = operationMessage, modifier = modifier, positionAvailable = positionAvailable,
+            userUncertaintyMeters = userUncertaintyMeters, positionLabel = positionLabel,
+            mapHeader = {
+                directions()
+                if (!mainOverview) ActiveMapLocationWarning(locationState, staleMessage)
+            },
+        )
+        return
+    }
+
     var confirmingFinish by rememberSaveable(trip.id) { mutableStateOf(false) }
     LaunchedEffect(completed, simulationEnabled) {
         if (completed || !simulationEnabled && trip.journey?.kind != TripJourneyKind.Return) {
@@ -239,16 +267,7 @@ fun ActiveMapContent(
                         .onSizeChanged { headerHeight = it.height }
                         .tripPanelEntrance(liveMap, fromBottom = false),
                 ) {
-                    if (!mainOverview) {
-                        ActiveMapDirectionsBanner(
-                            legIndex = guidance.legIndex,
-                            compactInstruction = compactInstruction,
-                            currentInstruction = currentInstruction,
-                            expanded = directionsExpanded,
-                            actionsEnabled = actionsEnabled,
-                            onToggleExpanded = { directionsExpanded = !directionsExpanded },
-                        )
-                    }
+                    directions()
 
                     Surface(
                         modifier = Modifier.padding(ActiveMapBadgePadding),

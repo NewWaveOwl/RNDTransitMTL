@@ -1,0 +1,113 @@
+package com.example.rnd_transit_mtl
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.rnd_transit_mtl.data.location.ForegroundPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
+import kotlinx.coroutines.delay
+
+private typealias BrowserFix = (Double, Double, Double, Double, Double) -> Unit
+private external fun rndWatchLocation(onFix: BrowserFix, onError: (Int) -> Unit): Int
+private external fun rndRefreshLocation(onFix: BrowserFix, onError: (Int) -> Unit)
+private external fun rndClearLocation(watch: Int)
+
+internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -> Unit)?
+
+@Composable
+fun BrowserApp(generationEndpoint: String) {
+    val location = remember { BrowserLocation() }
+    val mapRenderer = browserTransitMap
+    val renderer: (@Composable (TransitMapData, Modifier) -> Unit)? = remember(mapRenderer) {
+        mapRenderer?.let { map ->
+            val tripMap = movableContentOf { data: TransitMapData, modifier: Modifier -> map(data, modifier) }
+            val render: @Composable (TransitMapData, Modifier) -> Unit = { data, modifier ->
+                if (data.sharedTripFlow) tripMap(data, modifier) else map(data, modifier)
+            }
+            render
+        }
+    }
+    LifecycleStartEffect(location) {
+        location.resume()
+        onStopOrDispose { location.pause() }
+    }
+    LaunchedEffect(location) {
+        while (true) {
+            delay(500)
+            location.session.expireRequests()
+        }
+    }
+    CompositionLocalProvider(
+        LocalBrowserLayout provides true,
+        LocalPlannerLocation provides location.session,
+        LocalTransitMap provides renderer,
+    ) {
+        App(generationEndpoint = generationEndpoint)
+    }
+}
+
+private class BrowserLocation {
+    private var resumed = false
+    private var requested = false
+    private var generation = 0
+    private var watch: Int? = null
+    val session = ForegroundPlannerLocation(::request)
+
+    fun resume() {
+        resumed = true
+        if (requested) startWatch()
+    }
+
+    fun pause() {
+        resumed = false
+        generation++
+        watch?.let(::rndClearLocation)
+        watch = null
+        session.pause()
+    }
+
+    private fun request() {
+        requested = true
+        if (!resumed) return
+        if (watch == null) startWatch()
+        else {
+            val attempt = generation
+            rndRefreshLocation(onFix(attempt), onError(attempt))
+        }
+    }
+
+    private fun startWatch() {
+        val attempt = ++generation
+        watch = rndWatchLocation(onFix(attempt), onError(attempt)).takeIf { it >= 0 }
+    }
+
+    private fun onFix(attempt: Int): BrowserFix = { latitude, longitude, accuracy, timestamp, speed ->
+        if (resumed && generation == attempt) {
+            session.receive(LocationUpdate.Fix(
+                GeoPoint(latitude, longitude), accuracy, timestamp.toLong(),
+                speed.takeIf { it.isFinite() && it >= 0 },
+            ))
+        }
+    }
+
+    private fun onError(attempt: Int): (Int) -> Unit = { code ->
+        if (resumed && generation == attempt) {
+            if (code == 1) {
+                watch?.let(::rndClearLocation)
+                watch = null
+                session.receive(LocationUpdate.PermissionDenied)
+            } else {
+                session.receive(LocationUpdate.Unavailable)
+            }
+        }
+    }
+}

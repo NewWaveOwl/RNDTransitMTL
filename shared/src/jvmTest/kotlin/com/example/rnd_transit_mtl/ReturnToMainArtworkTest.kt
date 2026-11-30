@@ -8,6 +8,8 @@ import com.example.rnd_transit_mtl.layout.SharedTopBarContent
 import com.example.rnd_transit_mtl.layout.SharedBottomBar
 import com.example.rnd_transit_mtl.layout.MainViewTab
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
+import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
+import com.example.rnd_transit_mtl.navigation.ProfileScreenKey
 import com.example.rnd_transit_mtl.navigation.ScreenKey
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import java.io.File
@@ -64,6 +66,12 @@ class ReturnToMainArtworkTest {
             scene.sendPointerEvent(PointerEventType.Press, Offset(190f, 32f), timeMillis = 3)
             scene.sendPointerEvent(PointerEventType.Release, Offset(190f, 32f), timeMillis = 4)
             assertEquals(MainScreenKey, destination)
+            scene.sendPointerEvent(PointerEventType.Press, Offset(296f, 32f), timeMillis = 5)
+            scene.sendPointerEvent(PointerEventType.Release, Offset(296f, 32f), timeMillis = 6)
+            assertEquals(HistoryScreenKey, destination)
+            scene.sendPointerEvent(PointerEventType.Press, Offset(344f, 32f), timeMillis = 7)
+            scene.sendPointerEvent(PointerEventType.Release, Offset(344f, 32f), timeMillis = 8)
+            assertEquals(ProfileScreenKey, destination)
         } finally {
             scene.close()
         }

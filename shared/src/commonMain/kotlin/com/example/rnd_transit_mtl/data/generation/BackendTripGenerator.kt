@@ -12,6 +12,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.github.jan.supabase.auth.exception.AuthErrorCode
+import io.github.jan.supabase.auth.exception.AuthRestException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import kotlinx.serialization.Serializable
@@ -36,17 +38,18 @@ internal data class BackendGenerationRequest(
     val destination: Place? = null,
     val compareModes: Boolean = false,
     val roundTrip: Boolean = false,
-    @kotlinx.serialization.EncodeDefault val interestZoneCount: Int = 1
+    @kotlinx.serialization.EncodeDefault val interestZoneCount: Int = 1,
 )
 
 @Serializable
 internal data class BackendGenerationResponse(
     val status: String,
     val message: String? = null,
+    val reason: String? = null,
+    val wildDestinations: List<GeoPoint> = emptyList(),
     val origin: Place? = null,
     val destination: Place? = null,
     val elapsedSeconds: Long? = null,
-    val departure: String? = null,
     val otp: JsonObject? = null,
     val travelTimeSeconds: Long? = null,
     val orientationBufferSeconds: Long = 0,
@@ -124,11 +127,18 @@ internal class BackendTripGenerator(
                 origin, input.plannedMinutes, input.selectedTransportIds.map { it.value },
                 input.selectedZonesByTransport.entries.associate { (mode, zones) -> mode.value to zones.map { it.value } },
                 input.selectedRouteIds.map { it.value }, excludedDestinations.takeLast(10), input.walkingPreference, input.bikeSpeedKmh,
-                input.destinationPlace, input.compareModes, input.roundTrip, if (input.roundTrip) input.interestZoneCount else 1
+                input.destinationPlace, input.compareModes, input.roundTrip, if (input.roundTrip) input.interestZoneCount else 1,
             )
             val payload = json.encodeToString(request)
             stage = "http"
-            val text = post(payload, requestId)
+            val text = try {
+                post(payload, requestId)
+            } catch (failure: Error) {
+                // Ktor's browser engine wraps a rejected fetch in kotlin.Error, outside Exception.
+                if (failure.message != "Fail to fetch") throw failure
+                currentCoroutineContext().ensureActive()
+                throw IllegalStateException("The browser could not reach the trip planner.", failure)
+            }
             currentCoroutineContext().ensureActive()
             stage = "decode"
             require(text.length <= 2_000_000)
@@ -136,7 +146,19 @@ internal class BackendTripGenerator(
             log("response status=${response.status}")
             stage = "validate"
             when (response.status) {
-                "no_trip" -> TripGenerationResult.NoRoute
+                "no_trip" -> if (
+                    response.reason == "unlinked_walking_origin" && input.destinationPlace == null &&
+                    input.selectedTransportIds.any { it.value == "walk" }
+                ) {
+                    val destinations = response.wildDestinations.distinct().filter {
+                        origin.point.distanceMetersTo(it) in 49.9..1_000.1
+                    }.take(8)
+                    TripGenerationResult.UnlinkedWalkingOrigin(
+                        destinations.takeIf { it.isNotEmpty() }?.let {
+                            WildModeOffer(origin, input.plannedMinutes, input.walkingPreference, it)
+                        },
+                    )
+                } else TripGenerationResult.NoRoute
                 "invalid_input" -> TripGenerationResult.InvalidInput(response.message ?: "Check your trip choices.")
                 "timeout" -> TripGenerationResult.RoutingUnavailable("Trip search timed out. Retry or adjust your choices.")
                 "unauthorized" -> TripGenerationResult.RoutingUnavailable("Sign in again to generate a trip.")
@@ -149,12 +171,16 @@ internal class BackendTripGenerator(
         } catch (error: Exception) {
             log("failed stage=$stage ${generationFailureTrace(error)}")
             reportFailure(error)
+            if (error is AuthRestException && error.errorCode == AuthErrorCode.AnonymousProviderDisabled) {
+                return TripGenerationResult.GuestSignInUnavailable
+            }
             val message = when {
                 error is JourneyContractMismatch -> "The server returned a different journey. Update the routing server to support return and round trips."
                 error is HttpRequestTimeoutException || error is SocketTimeoutException || error is ConnectTimeoutException -> "Trip planner request timed out. Check your connection and retry."
                 error is GenerationHttpFailure -> when(error.status) {
                     401, 403 -> "Sign in again to generate a trip."
                     429 -> when(error.reason) {
+                        "guest_daily_limit" -> "Guests can generate five trips per day. Try again after midnight in Montréal or sign in. Your last trip is still available."
                         "active" -> "A trip is already being generated. Wait for it or cancel it before retrying."
                         "cooldown" -> "Please wait ${error.retryAfterSeconds ?: 3} seconds before generating another trip."
                         "capacity" -> "The trip planner is busy. Try again in ${error.retryAfterSeconds ?: 1} seconds."

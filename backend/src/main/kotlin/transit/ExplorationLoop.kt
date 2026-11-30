@@ -13,8 +13,9 @@ internal suspend fun generateExplorationLoop(
     val bearing = random.nextDouble(2 * PI)
     val speed = when { input.modes.any { it in listOf("bus", "metro", "train") } -> 5.0
         "bike" in input.modes -> input.bikeSpeedKmh / 3.6; else -> input.speed }
-    val radius = input.minutes * 60 * speed * 0.55 /
-        (2 * (count + 1) * sin(PI / (count + 1))) * scale()
+    val perimeterFactor = 2 * (count + 1) * sin(PI / (count + 1))
+    val radius = radius(input.minutes * 60 * speed * 0.55 / perimeterFactor,
+        walkingFallbackRadius(input) / perimeterFactor)
     val center = destination(input.start, radius, bearing)
     val points = sample?.invoke(input) ?: (1..count).map { index ->
         destination(center, radius, bearing + PI + 2 * PI * index / (count + 1))

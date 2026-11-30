@@ -71,6 +71,23 @@ class TripsStore private constructor(
         }
     }
 
+    internal fun restoreGuestHistory(
+        history: List<Trip>,
+        progress: GuestAchievementProgress = state.value.guestAchievements ?: GuestAchievementProgress(),
+    ) {
+        val current = mutableState.value
+        val completed = history.filter { it.status == TripStatus.Completed }
+        val completedIds = completed.map { it.id }.toSet()
+        mutableState.value = current.copy(
+            activeTrip = current.activeTrip?.takeUnless { active -> history.any { it.id == active.trip.id } },
+            completedTrips = completed,
+            guestAchievements = completed.fold(progress, GuestAchievementProgress::record),
+            cancelledTrips = history.filter { it.status == TripStatus.Cancelled },
+            pendingReviewTripId = current.pendingReviewTripId?.takeIf { it in completedIds },
+            reviewDrafts = current.reviewDrafts.filterKeys { it in completedIds },
+        )
+    }
+
     /** A durable final record supersedes an older active-trip platform snapshot. */
     internal fun restoreFinalTrip(trip: Trip) {
         val current = mutableState.value
@@ -87,6 +104,7 @@ class TripsStore private constructor(
         if (!acknowledgeWrite && id in current.pendingFinalTripIds) return
 
         mutableState.value = current.copy(
+            guestAchievements = current.guestAchievements?.record(trip),
             completedTrips = current.completedTrips.filterNot { it.id == id } +
                 listOf(trip).filter { it.status == TripStatus.Completed },
             cancelledTrips = current.cancelledTrips.filterNot { it.id == id } +
@@ -188,7 +206,10 @@ class TripsStore private constructor(
      */
     fun startReturn(trip: Trip, outboundTripId: TripId): TripActionResult = startTrip(trip, outboundTripId)
 
-    private fun startTrip(trip: Trip, outboundTripId: TripId?): TripActionResult {
+    /** An exploration has its own active UI until arrival, then finishes like any other trip. */
+    internal fun recordCompletedExploration(trip: Trip): TripActionResult = startTrip(trip, null, arrived = true)
+
+    private fun startTrip(trip: Trip, outboundTripId: TripId?, arrived: Boolean = false): TripActionResult {
         val current = mutableState.value
 
         if (outboundTripId != null) {
@@ -230,8 +251,11 @@ class TripsStore private constructor(
             )
         }
 
+        val active = ActiveTripState(ownedTrip, elapsedMillis = 0L)
+        if (arrived) return commitCompletion(current, active)
+
         mutableState.value = current.copy(
-            activeTrip = ActiveTripState(ownedTrip, elapsedMillis = 0L),
+            activeTrip = active,
             pendingReviewTripId = if (outboundTripId != null) null else current.pendingReviewTripId
         )
         return TripActionResult.Applied
@@ -681,6 +705,7 @@ class TripsStore private constructor(
         mutableState.value = current.copy(
             activeTrip = null,
             completedTrips = current.completedTrips + completedTrip,
+            guestAchievements = current.guestAchievements?.record(completedTrip),
             pendingReviewTripId = completedTrip.id,
             pendingFinalTripIds = if (queueFinalTrips) current.pendingFinalTripIds + completedTrip.id
                 else current.pendingFinalTripIds

@@ -7,6 +7,7 @@ select set_config('rnd.test_trip', gen_random_uuid()::text, true);
 insert into auth.users (id) values (current_setting('rnd.test_owner')::uuid);
 
 set local role authenticated;
+select set_config('request.jwt.claims', '{"is_anonymous":false}', true);
 select set_config('request.jwt.claim.sub', current_setting('rnd.test_owner'), true);
 
 -- Omitted metadata models a legacy client: nullable fields and zero reserve.

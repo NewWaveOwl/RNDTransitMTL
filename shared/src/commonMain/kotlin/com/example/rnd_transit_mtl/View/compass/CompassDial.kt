@@ -6,6 +6,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -20,34 +27,82 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import kotlinx.coroutines.flow.first
+import kotlin.math.abs
+import kotlin.math.exp
 
 // Layout settings — dp ring geometry and cardinal label inset for the compass dial.
 private val CompassDialOuterInset = 4.dp
 private val CompassDialRingStrokeWidth = 6.dp
 private val CompassDialCardinalPadding = 14.dp
+private const val NeedleTimeConstantSeconds = 0.16f
+private const val NeedleRestToleranceDegrees = 0.1f
+private const val MaximumNeedleFrameSeconds = 0.05f
+
+private fun normalizeNeedleAngle(angle: Float): Float = ((angle % 360f) + 360f) % 360f
+private fun shortestNeedleDelta(from: Float, to: Float): Float = normalizeNeedleAngle(to - from + 180f) - 180f
+
+/** Uses elapsed frame time and follows the shortest arc across north. */
+internal fun advanceCompassNeedle(current: Float, target: Float, deltaSeconds: Float): Float {
+    val delta = shortestNeedleDelta(current, target)
+    if (abs(delta) < NeedleRestToleranceDegrees) return target
+    val seconds = deltaSeconds.coerceIn(0f, MaximumNeedleFrameSeconds)
+    val blend = 1f - exp(-seconds / NeedleTimeConstantSeconds)
+    return normalizeNeedleAngle(current + delta * blend)
+}
 
 /**
  * Vector compass dial whose needle rotates independently of the stationary cardinal labels.
  *
- * @param directionDegrees Target bearing in degrees clockwise from north.
+ * @param directionDegrees Pointer angle clockwise from the top of the screen, or null to hide it.
+ * @param northUp Whether the dial uses stationary geographic cardinal labels.
  * @param modifier Size and placement constraints for the square dial container.
  */
 @Composable
 fun CompassDial(
-    directionDegrees: Float,
+    directionDegrees: Float?,
     modifier: Modifier = Modifier,
+    northUp: Boolean = true,
+    showIdleNeedle: Boolean = false,
 ) {
-    val angle = if (directionDegrees.isFinite()) ((directionDegrees % 360f) + 360f) % 360f else 0f
+    val angle = directionDegrees?.takeIf { it.isFinite() }?.let(::normalizeNeedleAngle)
+    val hasDirection = angle != null
+    val renderedAngle = remember(hasDirection) { mutableFloatStateOf(angle ?: 0f) }
+    val latestAngle by rememberUpdatedState(angle)
+
+    LaunchedEffect(renderedAngle) {
+        if (!hasDirection) return@LaunchedEffect
+        while (true) {
+            // A stationary needle needs no frame callbacks.
+            snapshotFlow { latestAngle }.first { target ->
+                target != null && abs(shortestNeedleDelta(renderedAngle.floatValue, target)) >= NeedleRestToleranceDegrees
+            }
+            var previousFrame = withFrameNanos { it }
+            while (true) {
+                val frame = withFrameNanos { it }
+                val target = latestAngle ?: break
+                val deltaSeconds = (frame - previousFrame) / 1_000_000_000f
+                val next = advanceCompassNeedle(renderedAngle.floatValue, target, deltaSeconds)
+                renderedAngle.floatValue = next
+                previousFrame = frame
+                if (next == target) break
+            }
+        }
+    }
     Box(
         modifier.semantics {
-            contentDescription = "Compass direction ${angle.toInt()} degrees clockwise from north"
+            val reference = if (northUp) "north" else "the top of the screen"
+            contentDescription = if (angle == null) "Compass dial" else {
+                "Compass direction ${angle.toInt()} degrees clockwise from $reference"
+            }
         },
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            val needleAngle = if (hasDirection) renderedAngle.floatValue else 52f.takeIf { showIdleNeedle }
             val radius = size.minDimension / 2f - CompassDialOuterInset.toPx()
             drawCircle(TransitWhite, radius)
             drawCircle(TransitMain, radius, style = Stroke(CompassDialRingStrokeWidth.toPx()))
-            rotate(angle) {
+            if (needleAngle != null) rotate(needleAngle) {
                 val tip = Offset(center.x, center.y - radius * 0.7f)
                 val tail = Offset(center.x + radius * 0.42f, center.y + radius * 0.32f)
                 drawPath(
@@ -70,6 +125,7 @@ fun CompassDial(
                 )
             }
         }
+        if (!northUp) return@Box
         listOf(
             "N" to Alignment.TopCenter,
             "E" to Alignment.CenterEnd,

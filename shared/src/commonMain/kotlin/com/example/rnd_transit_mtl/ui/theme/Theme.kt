@@ -29,5 +29,9 @@ private val TransitColors = lightColorScheme(
  */
 @Composable
 fun RNDTransitTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = TransitColors, typography = transitTypography(), content = content)
+    val colors = if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) TransitColors.copy(
+        background = TransitWhite, onBackground = TransitComplementary, surface = TransitWhite,
+        onSurface = TransitComplementary, surfaceVariant = androidx.compose.ui.graphics.Color(0xFFEAF1F0),
+        onSurfaceVariant = TransitComplementary) else TransitColors
+    MaterialTheme(colorScheme = colors, typography = transitTypography(), content = content)
 }

@@ -111,6 +111,23 @@ class RoundTripRoutingTest {
         assertNotNull(result["returnOtp"])
     }
 
+    @Test fun unreachableTurnaroundRetriesWithAWalkingDistanceLoop() = runBlocking {
+        val request = input.copy(minutes = 120, generationSeed = 42)
+        val outbound = mutableListOf<Point>()
+        val result = loopGenerator(emptyList(), zones(), { query ->
+            val start = pointFrom(query, "origin")
+            val end = pointFrom(query, "destination")
+            if (start == home) outbound += end
+            if (distance(start, end) > walkingFallbackRadius(request) / 2 + 1) emptyPlanningResponse()
+            else response(query, 300)
+        }, { now }).generate(request)
+
+        assertTrue(distance(home, outbound[0]) > walkingFallbackRadius(request) / 2)
+        assertTrue(distance(home, outbound[1]) <= walkingFallbackRadius(request) / 2 + 1)
+        assertEquals("success", result["status"].text())
+        assertEquals(request.origin, result["destination"])
+    }
+
     @Test fun unavailableOrOverBudgetInboundNeverProducesAOneWaySuccess() = runBlocking {
         for (overBudget in listOf(false, true)) {
             val result = loopGenerator(emptyList(), zones(), { query ->

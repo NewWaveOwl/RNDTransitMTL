@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.example.rnd_transit_mtl.View.current_trip.*
 import com.example.rnd_transit_mtl.View.history.previews.reviewedHistoryPreviewTrip
 import com.example.rnd_transit_mtl.model.trip.pointAlongRoute
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import java.io.File
@@ -20,6 +21,48 @@ import kotlin.test.*
 
 /** Exercises active/overview controls and explicit provider-error fixtures without inventing provider state. */
 class ActiveMapContentTest {
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun webCompletionDismissesPendingCancellationAndLeavesReviewAvailable() {
+        var progress by mutableFloatStateOf(0.99f)
+        var reviews = 0
+        val scene = ImageComposeScene(1024, 700) {
+            CompositionLocalProvider(LocalBrowserLayout provides true) {
+                RNDTransitTheme {
+                    ActiveMapContent(reviewedHistoryPreviewTrip, progress, true, { reviews++ },
+                        { fail("Completion must not cancel a trip") }, locationState = TripLocationState.Stale)
+                }
+            }
+        }
+        var time = 0L
+        fun render() { repeat(8) { time += 16_000_000; scene.render(time).close() } }
+        fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+        fun label(text: String) = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.firstOrNull {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { item -> item.text == text } == true
+        }
+        fun click(text: String) {
+            val point = assertNotNull(label(text)).boundsInRoot.center
+            scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
+            scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
+            render()
+        }
+        try {
+            render()
+            click("Cancel trip")
+            assertNotNull(label("Cancel this adventure?"))
+            progress = 1f
+            render()
+            assertNull(label("Cancel trip"))
+            assertNull(label("Cancel this adventure?"))
+            click("Review trip")
+            assertEquals(1, reviews)
+            progress = 0.99f
+            render()
+            assertNotNull(label("Cancel trip"))
+            assertNull(label("Cancel this adventure?"))
+        } finally { scene.close() }
+    }
+
     @OptIn(ExperimentalComposeUiApi::class)
     @Test
     fun estimatedPositionStaysVisibleWithoutAnErrorAndStalePositionWarnsUntilGpsRecovers() {

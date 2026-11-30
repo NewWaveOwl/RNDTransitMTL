@@ -64,7 +64,8 @@ data class TripsState(
     val pendingReviewTripId: TripId? = null,
     val reviewDrafts: Map<TripId, ReviewDraft> = emptyMap(),
     @kotlinx.serialization.Transient
-    val pendingFinalTripIds: Set<TripId> = emptySet()
+    val pendingFinalTripIds: Set<TripId> = emptySet(),
+    val guestAchievements: GuestAchievementProgress? = null,
 ) {
     init {
         require(schemaVersion == CURRENT_SCHEMA_VERSION) {

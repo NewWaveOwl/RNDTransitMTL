@@ -31,7 +31,7 @@ iOS targets are also included in the project.
 
 ## Plan an adventure
 
-1. Sign in, confirm a starting point, and choose your trip preferences.
+1. Sign in or continue as a guest, confirm a starting point, and choose your trip preferences.
 2. Press **GO**. The app searches for a reachable route close to your available
    time without exceeding it. Selected transport modes are allowed alternatives;
    walking connections are available for transit.
@@ -49,9 +49,29 @@ Developers can build and install the Android app from source (including APK buil
 using the [Android development guide](docs/AndroidDevelopment.md).
 
 The current app requires Android 7.0 / API 24 or newer and internet access for
-sign-in, maps, and trip generation. Remote trip generation requires a running
-configured server and a signed-in account. Guest mode is available for local
-development; it cannot access the authenticated public generation service.
+sign-in, maps, and remote trip generation. Remote trip generation requires a running
+configured server. On that server, guests use a persisted Supabase anonymous session and can generate
+five successful proposals per Montréal calendar day; signed-in accounts have no daily
+allowance cap. Apply the permanent-account RLS migration before enabling anonymous
+sign-ins in the server's Supabase project.
+
+## Serve the production web planner
+
+From the repository root, build the web distribution and serve it with Caddy 2:
+
+```sh
+./gradlew :webApp:jsBrowserDistribution
+caddy run --config webApp/Caddyfile
+```
+
+Open `https://localhost`. Caddy serves the distribution and forwards
+`POST /v1/trips/generate`, including the user's bearer token, to the Kotlin
+generation API at `127.0.0.1:18088`. For a public deployment, set `WEB_ADDRESS`
+to the site's domain and enable `PUBLIC_API=true` with Supabase authentication
+on the [generation server](backend/README.md). If that server is hosted elsewhere,
+set `TRIP_API_UPSTREAM` to its HTTPS origin (e.g. `https://routing.example.org`).
+Set `WEB_ROOT` if serving the built files from another directory. Webpack's
+development proxy accepts `-PgenerationEndpoint` for local runs.
 
 ## Current prototype limits
 

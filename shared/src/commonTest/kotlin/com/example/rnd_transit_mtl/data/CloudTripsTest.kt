@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl.data
 
 import com.example.rnd_transit_mtl.View.history.previews.unreviewedHistoryPreviewTrip
 import com.example.rnd_transit_mtl.data.trips.CloudTrips
+import com.example.rnd_transit_mtl.data.trips.GuestTripTransfer
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.review.TripReview
@@ -56,17 +57,20 @@ class CloudTripsTest {
         val store = TripsStore()
         store.restorePendingFinalTrips(listOf(trip))
         val repository = RecordingRepository().apply { failSave = true }
-        val cloud = CloudTrips(repository, store)
+        var achievementChanges = 0
+        val cloud = CloudTrips(repository, store) { achievementChanges++ }
 
         assertFailsWith<IllegalStateException> { cloud.flushFinalTrips() }
         assertEquals(trip, cloud.details(trip.id))
         assertTrue(trip.id in store.state.value.pendingFinalTripIds)
+        assertEquals(0, achievementChanges)
 
         repository.failSave = false
         cloud.flushFinalTrip(trip.id)
         assertFalse(trip.id in store.state.value.pendingFinalTripIds)
         assertEquals(trip, cloud.history().single())
         assertEquals(1, cloud.revision)
+        assertEquals(1, achievementChanges)
     }
 
     @Test
@@ -76,7 +80,8 @@ class CloudTripsTest {
         val store = TripsStore()
         store.restorePendingFinalTrips(listOf(other, trip))
         val repository = RecordingRepository()
-        val cloud = CloudTrips(repository, store)
+        var achievementChanges = 0
+        val cloud = CloudTrips(repository, store) { achievementChanges++ }
         val review = TripReview(5)
 
         cloud.flushFinalTrip(trip.id)
@@ -86,6 +91,24 @@ class CloudTripsTest {
         assertEquals(listOf("save", "review"), repository.events)
         assertEquals(setOf(other.id), store.state.value.pendingFinalTripIds)
         assertEquals(2, cloud.revision)
+        assertEquals(1, achievementChanges)
+    }
+
+    @Test fun cancellationsAndHistoryReadsLeaveAchievementsCached() = runTest {
+        val completed = unreviewedHistoryPreviewTrip
+        val cancelled = completed.copy(id = TripId("cancelled"), status = TripStatus.Cancelled,
+            completedAt = null, cancelledAt = completed.completedAt)
+        val store = TripsStore().apply { restorePendingFinalTrips(listOf(cancelled)) }
+        var achievementChanges = 0
+        val cloud = CloudTrips(RecordingRepository(), store) { achievementChanges++ }
+
+        cloud.refreshAfterIdle()
+        cloud.removeTrip(cancelled.id)
+        cloud.importGuestTrips(GuestTripTransfer("only-cancelled", "test@example.test", listOf(cancelled)))
+        assertEquals(0, achievementChanges)
+
+        cloud.importGuestTrips(GuestTripTransfer("one-completed", "test@example.test", listOf(completed)))
+        assertEquals(1, achievementChanges)
     }
 
     @Test fun pendingCompletedAndCancelledTripsCanBeDeletedOfflineWithoutUploading() = runTest {
@@ -194,6 +217,9 @@ class CloudTripsTest {
             return records.values.toList()
         }
         override suspend fun getTrip(id: TripId) = records[id]
+        override suspend fun importGuestTrips(transfer: GuestTripTransfer) {
+            for (trip in transfer.trips) records[trip.id] = trip
+        }
         override suspend fun updateTrip(id: TripId, title: String, description: String): Boolean =
             error("Unused")
         override suspend fun deleteTrip(id: TripId) {
