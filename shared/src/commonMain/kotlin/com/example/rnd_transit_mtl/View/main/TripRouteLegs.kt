@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.View.main
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +28,7 @@ internal fun TripRouteLegs(
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         trip.legs.forEachIndexed { index, leg ->
             val modeId = leg.transportId.value
-            if (hideShortWalks && leg.durationSeconds < SHORT_WALK_SECONDS && (modeId == "walk" || modeId == "walking")) {
+            if (hideShortWalks && leg.durationSeconds < SHORT_WALK_SECONDS && isWalking(modeId)) {
                 return@forEachIndexed
             }
             val mode = transports[leg.transportId]?.label ?: modeId
@@ -47,3 +48,25 @@ internal fun TripRouteLegs(
         }
     }
 }
+
+@Composable
+internal fun TripPreviewRouteLegs(trip: Trip, textColor: Color, nowMillis: Long) {
+    if (trip.legs.isEmpty() || trip.legs.any { !isWalking(it.transportId.value) }) {
+        TripRouteLegs(trip, textColor, nowMillis, hideShortWalks = true)
+        return
+    }
+
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.padding(top = 6.dp).size(10.dp)) {
+            val sweep = 360f / trip.legs.size
+            trip.legs.indices.forEach { index ->
+                drawArc(tripLegColor(index), index * sweep, sweep, useCenter = true)
+            }
+        }
+        Text("Walking", Modifier.weight(1f), color = textColor, fontSize = 14.sp)
+        val seconds = trip.legs.sumOf { it.durationSeconds }
+        if (seconds > 0) Text("${(seconds + 59) / 60} min", color = textColor, fontSize = 14.sp)
+    }
+}
+
+private fun isWalking(id: String): Boolean = id == "walk" || id == "walking"

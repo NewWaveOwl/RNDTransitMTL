@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -7,7 +8,9 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import com.example.rnd_transit_mtl.View.history.previews.reviewedHistoryPreviewTrip
 import com.example.rnd_transit_mtl.View.main.TripLoadingContent
@@ -53,6 +56,97 @@ class TripProposalContentTest {
             assertTrue(map.interactive)
             assertTrue(map.browsing)
             assertEquals(null, map.onPick)
+        } finally { scene.close() }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun previewAndSearchStayDockedWhileDraggingAndKeepThePrimaryActionVisible() {
+        for (loading in listOf(true, false)) {
+            val action = if (loading) "Cancel search" else "Start Trip"
+            val scene = ImageComposeScene(412, 720) {
+                CompositionLocalProvider(LocalTransitMap provides { _, modifier ->
+                    Box(modifier.semantics { contentDescription = "Test map" })
+                }) {
+                    RNDTransitTheme {
+                        if (loading) TripLoadingContent(30, "Walk", {})
+                        else TripProposalContent(reviewedHistoryPreviewTrip, {}, {}, {})
+                    }
+                }
+            }
+            var time = 0L
+            fun render(frames: Int = 1) {
+                repeat(frames) { time += 16_000_000L; scene.render(time).close() }
+            }
+            fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+            fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+            fun described(label: String) = nodes().first {
+                it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+            }
+            fun actionBottom() = nodes().first {
+                it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == action } == true
+            }.boundsInRoot.bottom
+            fun mapBottom() = described("Test map").boundsInRoot.bottom
+            fun handle() = described("Trip panel handle")
+            fun drag(distance: Float): Float {
+                val start = handle().boundsInRoot.center
+                scene.sendPointerEvent(PointerEventType.Press, start, timeMillis = time / 1_000_000)
+                repeat(6) { step ->
+                    time += 20_000_000L
+                    scene.sendPointerEvent(PointerEventType.Move, start.copy(y = start.y + distance * (step + 1) / 6),
+                        timeMillis = time / 1_000_000)
+                    render()
+                }
+                val inDrag = mapBottom()
+                scene.sendPointerEvent(PointerEventType.Release, start.copy(y = start.y + distance),
+                    timeMillis = time / 1_000_000 + 1)
+                render(20)
+                assertEquals(inDrag, mapBottom(), 1f)
+                return inDrag
+            }
+            try {
+                render(20)
+                val expandedBottom = mapBottom()
+                val footerBottom = actionBottom()
+                assertEquals(expandedBottom, handle().boundsInRoot.top, 1f)
+                assertTrue(drag(42f) > expandedBottom)
+                val collapsedBottom = drag(175f)
+                assertEquals(collapsedBottom, handle().boundsInRoot.top, 1f)
+                assertEquals(footerBottom, actionBottom(), 1f)
+                assertTrue(drag(-175f) < collapsedBottom)
+                assertEquals(expandedBottom, mapBottom(), 1f)
+                assertEquals(footerBottom, actionBottom(), 1f)
+            } finally { scene.close() }
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun walkingOnlyPreviewSummarizesEveryWalkInOneRow() {
+        val walk = TransportId("walk")
+        val base = reviewedHistoryPreviewTrip
+        val start = base.origin.point
+        val end = base.destination.point
+        val middle = GeoPoint((start.latitude + end.latitude) / 2, (start.longitude + end.longitude) / 2)
+        val trip = base.copy(
+            legs = listOf(
+                RouteLeg.straightLine(walk, start, middle, durationSeconds = 55),
+                RouteLeg.straightLine(walk, middle, end, durationSeconds = 135),
+            ),
+            selectedTransports = listOf(TripTransportSnapshot(walk, "Walking", false)),
+            selectedRoutes = emptyList(),
+        )
+        val scene = ImageComposeScene(412, 720) {
+            RNDTransitTheme { TripProposalContent(trip, {}, {}, {}) }
+        }
+        try {
+            repeat(8) { scene.render((it + 1) * 16_000_000L).close() }
+            fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+            val texts = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
+            assertEquals(1, texts.count { it == "Walking" })
+            assertTrue("4 min" in texts)
+            assertFalse("1 min" in texts || "3 min" in texts)
         } finally { scene.close() }
     }
 

@@ -2,20 +2,20 @@ package com.example.rnd_transit_mtl.data.trips
 
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 
-// Historical explorer and ship pairs. Each part is at most 12 characters.
+// An adjective and an adventure word, each at most 12 characters.
 internal val tripNameCatalog = listOf(
-    "Cook Endeavour",
-    "Cook Resolution",
-    "Darwin Beagle",
-    "Shackleton Endurance",
-    "Shackleton Nimrod",
-    "Nansen Fram",
-    "Amundsen Fram",
-    "Scott Discovery",
-    "Scott Terra Nova",
-    "Ross Erebus",
-    "Franklin Erebus",
-    "Cousteau Calypso",
+    "Bold Voyage",
+    "Whimsical Quest",
+    "Daring Odyssey",
+    "Curious Ramble",
+    "Spirited Trek",
+    "Urban Expedition",
+    "Hidden Adventure",
+    "Wandering Jaunt",
+    "Fearless Venture",
+    "Secret Escape",
+    "Wild Journey",
+    "Unexpected Roam",
 )
 
 internal suspend fun suggestTripName(store: TripsStore, cloud: CloudTrips?, previousTitle: String? = null): String {

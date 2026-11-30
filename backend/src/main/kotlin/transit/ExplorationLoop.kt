@@ -17,8 +17,10 @@ internal suspend fun generateExplorationLoop(
     val radius = radius(input.minutes * 60 * speed * 0.55 / perimeterFactor,
         walkingFallbackRadius(input) / perimeterFactor)
     val center = destination(input.start, radius, bearing)
+    val sector = 2 * PI / (count + 1)
     val points = sample?.invoke(input) ?: (1..count).map { index ->
-        destination(center, radius, bearing + PI + 2 * PI * index / (count + 1))
+        destination(center, radius * random.nextDouble(0.80, 1.0),
+            bearing + PI + sector * (index + random.nextDouble(-0.24, 0.24)))
     }
     if (points.size != count || points.distinct().size != count || points.any { p ->
         !inServiceArea(p) || distance(input.start, p) < 30 || input.excluded.any { distance(it, p) < 30 }
@@ -26,11 +28,15 @@ internal suspend fun generateExplorationLoop(
     val stops = points.mapIndexed { index, p -> obj("label" to "Exploration zone ${index + 1}", "point" to p.toJson()) }
     val segments = mutableListOf<JsonObject>()
     val outward = mutableListOf<JsonObject>()
+    val outwardPath = OutwardRoute(input.start)
+    val context = currentCoroutineContext()
+    val check = { context.ensureActive() }
     var elapsed = 0L
     var buffer = 0L
     var start = input.origin
     for (target in stops) {
-        val leg = leg(start, target, elapsed) ?: return@run
+        val leg = leg(start, target, elapsed, outwardPath) ?: return@run
+        outwardPath.record(routeLines(leg, check), check)
         elapsed += leg["elapsedSeconds"].number()!!.toLong()
         buffer += leg["orientationBufferSeconds"].number()!!.toLong()
         segments += obj("origin" to start, "destination" to target, "otp" to leg["otp"])

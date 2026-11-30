@@ -69,9 +69,10 @@ internal fun bikeResponse(body: JsonObject, input: Request): JsonObject {
     return JsonObject(body + ("data" to JsonObject(data + ("planConnection" to JsonObject(plan + ("edges" to JsonArray(converted)))))))
 }
 internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: FareZones,allowed: Set<String>?,
-    originLink: OriginLink? = null, check: ()->Unit = {}): Boolean = try {
+    originLink: OriginLink? = null, outwardPath: OutwardRoute? = null, check: ()->Unit = {}): Boolean = try {
     var previous=input.start; var meters=0.0
     val legs=itinerary.field("legs").items()
+    val geometry = outwardPath?.let { mutableListOf<List<Point>>() }
     require(legs.isNotEmpty())
     require("walk" in input.modes || legs.any { it.field("mode").text() != "WALK" })
     if(input.walkBike) {
@@ -94,6 +95,7 @@ internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: Far
         if (index == 0) originLink?.observe(connects)
         require(connects)
         require(points.all(::inServiceArea))
+        geometry?.add(points)
         if(mode !in listOf("walk","bike")) {
             val route=leg.field("route").field("gtfsId").text() ?: error("Missing route")
             require(allowed==null || route in allowed)
@@ -108,7 +110,7 @@ internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: Far
         }
         previous=points.last()
     }
-    meters>0 && distance(previous,end)<=35
+    meters>0 && distance(previous,end)<=35 && (geometry == null || outwardPath.allows(geometry, check))
 } catch (cancelled: CancellationException) { throw cancelled } catch (_: IllegalArgumentException) { false } catch (_: IllegalStateException) { false } catch (_: NoSuchElementException) { false }
 internal fun elapsed(itinerary: JsonElement,start: Instant): Long? {
     val duration=itinerary.field("duration").number() ?: return null
@@ -187,7 +189,8 @@ internal suspend fun destinationCandidates(input: Request, routes: List<JsonElem
         if(index%128==0) context.ensureActive()
         point to abs(distance(origin,point)-target)
     }
-    val anchors=ranked.sortedBy { it.second }.take(96).map { it.first }
+    val anchors=ranked.sortedBy { it.second }.take(96).chunked(8)
+        .flatMap { nearby -> nearby.shuffled(random).map { it.first } }
     checkpoint(); context.ensureActive()
     val geographic=candidates(input,random,check={ context.ensureActive() })
     if(anchors.isEmpty()) geographic else if(input.modes.any { it in listOf("walk","bike") })
@@ -235,6 +238,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
         fun log(event: String) = diagnostic("request=$requestId elapsedMs=${timer.elapsedNow().inWholeMilliseconds} $event")
         log("search=start modes=${input.modes.joinToString()} minutes=${input.minutes}")
         val start = now()
+        val outwardPath = OutwardRoute(input.start)
         var attempts = 0
         var best: JsonObject? = null
         var bestTotal = Long.MIN_VALUE
@@ -320,8 +324,8 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                         maybeQueueShortenedCandidate(itinerary, input, total, pending) { searchContext.ensureActive() }
                         continue
                     }
-                    if (!accepts(itinerary, input, end, zones, allowed, originLink) { searchContext.ensureActive() }) {
-                        log("attempt=$attempts rejected=geometry-mode-line-zone")
+                    if (!accepts(itinerary, input, end, zones, allowed, originLink, outwardPath) { searchContext.ensureActive() }) {
+                        log("attempt=$attempts rejected=geometry-mode-line-zone-or-retrace")
                         continue
                     }
                     if (total <= bestTotal) continue

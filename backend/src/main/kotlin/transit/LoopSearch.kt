@@ -53,13 +53,13 @@ internal class LoopSearch(
         return if (step == 1 && best == null) min(scaled, nearby) else scaled
     }
 
-    suspend fun leg(start: JsonObject, target: JsonObject, elapsed: Long): JsonObject? {
+    suspend fun leg(start: JsonObject, target: JsonObject, elapsed: Long, outwardPath: OutwardRoute? = null): JsonObject? {
         val left = input.minutes * 60L - elapsed
         if (left <= 0) return null
         val result = routeToDestination(input.copy(origin = start, destination = target,
             roundTrip = false, interestZoneCount = 1, compareModes = false, excluded = emptyList(),
             minutes = ((left + 59) / 60).toInt()), routes, zones, route,
-            departure.plusSeconds(elapsed), legTimeout(), originLink.takeIf { elapsed == 0L })
+            departure.plusSeconds(elapsed), legTimeout(), originLink.takeIf { elapsed == 0L }, outwardPath)
         return result.takeIf { it["status"].text() == "success" &&
             elapsed + it["elapsedSeconds"].number()!! <= input.minutes * 60L }
     }
@@ -127,15 +127,15 @@ private fun combineReturn(first: JsonObject, second: JsonObject, start: JsonObje
                 "edges" to listOf(obj("node" to combined)))))))
 }
 
-private fun routeLines(leg: JsonObject): List<List<Point>> = leg["otp"].field("data").field("planConnection")
+internal fun routeLines(leg: JsonObject, check: () -> Unit = {}): List<List<Point>> = leg["otp"].field("data").field("planConnection")
     .field("edges").items().single().field("node").field("legs").items().map {
-        decodePolyline(it.field("legGeometry").field("points").text()!!)
+        decodePolyline(it.field("legGeometry").field("points").text()!!, check)
     }
 
 /** Length-weighted return samples within 30m of outbound geometry count as retracing. */
 internal suspend fun returnOverlap(outward: List<JsonObject>, inbound: JsonObject): Double {
     val context = currentCoroutineContext()
-    val lines = outward.flatMap(::routeLines).flatMap { it.zipWithNext() }
+    val lines = outward.flatMap { routeLines(it) { context.ensureActive() } }.flatMap { it.zipWithNext() }
     var total = 0.0; var shared = 0.0
     for (line in routeLines(inbound)) for ((a, b) in line.zipWithNext()) {
         val length = distance(a, b)

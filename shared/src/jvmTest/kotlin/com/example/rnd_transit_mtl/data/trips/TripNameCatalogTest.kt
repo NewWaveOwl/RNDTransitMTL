@@ -6,7 +6,7 @@ import kotlin.test.assertTrue
 
 class TripNameCatalogTest {
     @Test
-    fun eachVoyageNameIsUsedBeforeNumberingRepeatsForThisHistory() {
+    fun eachAdventureNameIsUsedBeforeNumberingRepeatsForThisHistory() {
         val used = mutableListOf("Trip 1", "Custom trip")
         val catalog = tripNameCatalog.toSet()
         assertEquals(catalog.size, tripNameCatalog.size)
