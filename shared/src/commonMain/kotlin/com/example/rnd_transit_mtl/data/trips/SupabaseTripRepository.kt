@@ -24,6 +24,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlin.time.Instant
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
@@ -157,6 +158,26 @@ internal class SupabaseTripRepository(
                 }
             }
         }.data.decodeRows()
+
+    override suspend fun listHistoryTitles(): List<String> = buildList {
+        val pageSize = 500
+        var offset = 0L
+        do {
+            val page = client.from("trips").select(Columns.list("title")) {
+                filter {
+                    eq("owner_id", ownerId.value)
+                    isIn("status", finalStatuses)
+                }
+                order("id", Order.ASCENDING)
+                range(offset until offset + pageSize)
+            }.decodeList<TripTitle>()
+            addAll(page.map(TripTitle::title))
+            offset += pageSize
+        } while (page.size == pageSize)
+    }
+
+    @Serializable
+    private data class TripTitle(val title: String)
 
     override suspend fun getTrip(id: TripId): Trip? =
         client.from("trips").select(historyColumns) {

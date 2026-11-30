@@ -138,8 +138,8 @@ class GenerationTest {
             "legGeometry" to obj("length" to points.size,"points" to encode(points)))
         return planResponse(leg)
     }
-    private fun planResponse(vararg legs: JsonObject): JsonObject {
-        val itinerary=obj("duration" to 600,"legs" to legs.toList())
+    private fun planResponse(vararg legs: JsonObject, duration: Long = 600): JsonObject {
+        val itinerary=obj("duration" to duration,"legs" to legs.toList())
         val plan=obj("routingErrors" to emptyList<Any>(),"edges" to listOf(obj("node" to itinerary)))
         return obj("data" to obj("planConnection" to plan))
     }
@@ -154,6 +154,140 @@ class GenerationTest {
         assertEquals("no_trip",generator { response(29.5) }.generate(parseRequest(input()))["status"].text())
         assertEquals(1800.0,generator { response(29.0) }.generate(parseRequest(input()))["elapsedSeconds"].number()!!,0.0)
         assertEquals("no_trip",generator { response(40.0) }.generate(parseRequest(input()))["status"].text())
+    }
+
+    @Test fun optionalRouteShapeChangesRankingWithoutChangingLegacyRequestsOrTheTimeLimit() = runBlocking {
+        val direct = listOf(start, end)
+        val winding = listOf(start, Point(45.502, -73.610), Point(45.506, -73.612), end)
+        val tooLong = listOf(start, Point(45.503, -73.623), end)
+        val edges = listOf(response(29.0, points = direct), response(26.0, 2000.0, points = winding),
+            response(40.0, points = tooLong)).flatMap {
+            it.field("data").field("planConnection").field("edges").items()
+        }
+        val provider = obj("data" to obj("planConnection" to obj("edges" to edges,
+            "routingErrors" to emptyList<Any>())))
+        val legacy = parseRequest(input())
+        assertNull(legacy.routeShape)
+        assertNull(parseRequest(JsonObject(input() + ("routeShape" to JsonNull))).routeShape)
+        for (badValue in listOf(JsonPrimitive(-1), JsonPrimitive(101), JsonPrimitive("50"), JsonPrimitive(16.5), JsonPrimitive(false))) {
+            assertThrows(InputError::class.java) { parseRequest(JsonObject(input() + ("routeShape" to badValue))) }
+        }
+        for ((shape, expected) in listOf(null to direct, 0 to direct, 50 to direct, 100 to winding)) {
+            val request = if (shape == null) legacy else parseRequest(JsonObject(input() + ("routeShape" to JsonPrimitive(shape))))
+            val result = generator { provider }.generate(request)
+            assertEquals("success", result["status"].text())
+            assertEquals(listOf(expected), routeLines(result))
+            assertTrue(result["elapsedSeconds"].number()!! <= 1800)
+            assertFalse(result.containsKey("routeShape"))
+        }
+    }
+
+    @Test fun puzzledSearchStartsWithCloserDestinationCandidates() = runBlocking {
+        val legacy = parseRequest(input(pace = "Walk"))
+        val baseline = destinationCandidates(legacy, emptyList(), zones(), null, random = Random(24))
+        val puzzled = destinationCandidates(legacy.copy(routeShape = 100), emptyList(), zones(), null, random = Random(24))
+        val nearLimit = legacy.minutes * 60 / (1 / legacy.speed + 0.06) * 0.5
+        assertTrue(puzzled.size > baseline.size)
+        assertTrue(puzzled.take(12).all { distance(start, it) <= nearLimit })
+        assertTrue(baseline.take(12).any { distance(start, it) > nearLimit })
+    }
+
+    @Test fun puzzledCanSpendSpareTimeOnHiddenWalkingDetoursAndFallsBackIfTheyRetrace() = runBlocking {
+        val request = parseRequest(input(pace = "Walk"))
+        for (retrace in listOf(false, true)) {
+            val calls = mutableListOf<Pair<Point, Point>>()
+            val generator = generator { query ->
+                val variables = query.field("variables")
+                val from = Point(variables.field("originLat").number()!!, variables.field("originLon").number()!!)
+                val target = Point(variables.field("destinationLat").number()!!, variables.field("destinationLon").number()!!)
+                val departure = Instant.parse(variables.field("departure").text())
+                calls += from to target
+                val geometry = if (retrace && from == start && target != end) listOf(start, end, target) else listOf(from, target)
+                val metres = geometry.zipWithNext().sumOf { (a, b) -> distance(a, b) }
+                val seconds = if (from == start && target == end) 800L else 570L
+                planResponse(obj("mode" to "WALK", "distance" to metres, "duration" to seconds,
+                    "start" to obj("scheduledTime" to departure.toString()),
+                    "end" to obj("scheduledTime" to departure.plusSeconds(seconds).toString()),
+                    "legGeometry" to obj("length" to geometry.size, "points" to encode(geometry))))
+            }
+            val legacy = generator.generate(request)
+            assertEquals(listOf(start to end), calls)
+            calls.clear()
+            val puzzled = generator.generate(request.copy(routeShape = 75))
+            assertEquals("success", puzzled["status"].text())
+            assertEquals(if (retrace) 5 else 3, calls.size)
+            val hidden = calls[1].second
+            assertNotEquals(end, hidden)
+            assertEquals(hidden to end, calls[2])
+            assertEquals(legacy["destination"], puzzled["destination"])
+            assertFalse(puzzled.containsKey("waypoints"))
+            assertTrue(puzzled["elapsedSeconds"].number()!! <= 1800)
+            if (retrace) {
+                assertEquals(routeLines(legacy), routeLines(puzzled))
+                assertEquals(legacy["elapsedSeconds"], puzzled["elapsedSeconds"])
+            } else {
+                val lines = routeLines(puzzled)
+                assertEquals(2, lines.size)
+                assertEquals(lines[0].last(), lines[1].first())
+                assertTrue(puzzled["elapsedSeconds"].number()!! > legacy["elapsedSeconds"].number()!!)
+            }
+        }
+    }
+
+    @Test fun maxPuzzledFindsALongerRouteWithTwoOpposingTurns() = runBlocking {
+        val request = parseRequest(input(pace = "Walk"))
+        val generator = generator { query ->
+            val variables = query.field("variables")
+            val from = Point(variables.field("originLat").number()!!, variables.field("originLon").number()!!)
+            val to = Point(variables.field("destinationLat").number()!!, variables.field("destinationLon").number()!!)
+            val metres = distance(from, to)
+            val seconds = kotlin.math.ceil(metres / request.speed).toLong()
+            val departure = Instant.parse(variables.field("departure").text())
+            planResponse(obj("mode" to "WALK", "distance" to metres, "duration" to seconds,
+                "start" to obj("scheduledTime" to departure.toString()),
+                "end" to obj("scheduledTime" to departure.plusSeconds(seconds).toString()),
+                "legGeometry" to obj("length" to 2, "points" to encode(listOf(from, to)))), duration = seconds)
+        }
+        val moderate = generator.generate(request.copy(routeShape = 75))
+        val maximum = generator.generate(request.copy(routeShape = 100))
+        val moderateLines = routeLines(moderate)
+        val maximumLines = routeLines(maximum)
+        assertEquals(2, moderateLines.size)
+        assertEquals(3, maximumLines.size)
+        val firstWaypoint = maximumLines[0].last()
+        val secondWaypoint = maximumLines[1].last()
+        assertTrue((firstWaypoint.longitude - start.longitude) * (secondWaypoint.longitude - start.longitude) < 0)
+        assertEquals(moderate["destination"], maximum["destination"])
+        assertFalse(maximum.containsKey("waypoints"))
+        assertTrue(maximum["elapsedSeconds"].number()!! > moderate["elapsedSeconds"].number()!! + 180)
+        assertTrue(maximum["elapsedSeconds"].number()!! <= 1800)
+    }
+
+    @Test fun mainRoadPreferenceOnlyChangesMaxPuzzledAndKeepsRoutesThatNeedMainRoads() = runBlocking {
+        val local = Point(start.latitude, start.longitude + 0.012)
+        val crossing = listOf(Point(start.latitude + 0.005, start.longitude - 0.001),
+            Point(start.latitude + 0.005, start.longitude + 0.001))
+        val roads = MainRoads(sequenceOf(start to end))
+        fun itinerary(body: JsonObject) =
+            body.field("data").field("planConnection").field("edges").items().single().field("node")!!
+        assertEquals(1.0, roads.share(listOf(itinerary(response()))), 0.001)
+        assertEquals(0.0, roads.share(listOf(itinerary(response(points = crossing)))), 0.001)
+        assertEquals(0.0, roads.share(listOf(itinerary(response(mode = "BUS")))), 0.001)
+
+        val request = parseRequest(input())
+        val generator = Generator(emptyList(), zones(), { query ->
+            val target = query.field("variables").field("destinationLon").number()
+            if (target == local.longitude) response(26.0, points = listOf(start, local))
+            else response(28.0)
+        }, { now }, { route -> if (route.excluded.isEmpty()) listOf(end, local) else listOf(end) },
+            maxAttempts = 2, mainRoads = roads)
+        for ((shape, expected) in listOf(null to end, 99 to end, 100 to local)) {
+            val result = generator.generate(request.copy(routeShape = shape))
+            assertEquals(expected, point(result.field("destination").field("point")))
+        }
+        val onlyMainRoad = generator.generate(request.copy(routeShape = 100, excluded = listOf(local)))
+        assertEquals("success", onlyMainRoad["status"].text())
+        assertEquals(end, point(onlyMainRoad.field("destination").field("point")))
     }
 
     @Test fun unreachableRandomDestinationRetriesWithinWalkingRangeUsingTheSelectedMode() = runBlocking {

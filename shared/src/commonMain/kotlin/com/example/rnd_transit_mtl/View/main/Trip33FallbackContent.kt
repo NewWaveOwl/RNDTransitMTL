@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.current_trip.TripActionButton
 import com.example.rnd_transit_mtl.View.current_trip.TripWarning
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.model.trip.TripPoint
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
@@ -144,8 +145,10 @@ internal fun Trip33FallbackContent(
         if (permission && !pickingOrigin) {
             TripWarning(
                 title = if (permissionDenied) "Location access is off" else "Current location unavailable",
-                detail = if (permissionDenied) "You can still plan a trip. Choose a starting point."
-                else "Try current location again or choose a starting point.",
+                detail = if (permissionDenied) {
+                    LocalBrowserLocationPermissionHint.current
+                        ?: "You can still plan a trip. Choose a starting point."
+                } else "Try current location again or choose a starting point.",
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 16.dp)

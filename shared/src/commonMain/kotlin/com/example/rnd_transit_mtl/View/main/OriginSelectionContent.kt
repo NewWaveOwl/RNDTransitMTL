@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -205,7 +206,8 @@ private fun LocationAccessOffBanner(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "You can still plan a trip. Choose a starting point.",
+                LocalBrowserLocationPermissionHint.current
+                    ?: "You can still plan a trip. Choose a starting point.",
                 color = TransitComplementary,
                 fontSize = 14.sp,
             )

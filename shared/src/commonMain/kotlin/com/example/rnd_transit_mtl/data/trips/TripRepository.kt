@@ -29,6 +29,16 @@ internal interface TripRepository {
     /** Returns one page of the signed-in owner's completed and cancelled trips. */
     suspend fun listHistoryPage(after: TripHistoryCursor? = null): TripHistoryPage
 
+    /** Returns titles across all saved History for trip naming. */
+    suspend fun listHistoryTitles(): List<String> = buildList {
+        var after: TripHistoryCursor? = null
+        do {
+            val page = listHistoryPage(after)
+            addAll(page.trips.map(Trip::title))
+            after = page.next
+        } while (after != null)
+    }
+
     suspend fun profileTripTotals(): ProfileTripTotals = error("Profile trip totals are unavailable.")
 
     /** Returns null if this trip is absent from the owner's History. */

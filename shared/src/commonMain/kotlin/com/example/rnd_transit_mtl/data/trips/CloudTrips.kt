@@ -11,6 +11,7 @@ import com.example.rnd_transit_mtl.state.trip.TripsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal val LocalCloudTrips = staticCompositionLocalOf<CloudTrips?> { null }
 
@@ -25,6 +26,8 @@ internal class CloudTrips(
     var historySnapshot by mutableStateOf(historyCache?.read())
         private set
     private var cachedRevision = -1
+    private var cachedTitles = emptyList<String>()
+    private var titlesRevision = -1
     var revision by mutableStateOf(0)
         private set
 
@@ -53,6 +56,21 @@ internal class CloudTrips(
         if (historySnapshot !== expected) return@withLock
         val page = repository.listHistoryPage(after)
         cacheHistory(page.copy(trips = (expected.trips + page.trips).distinctBy { it.id }))
+    }
+
+    /** Use account history for names without blocking offline trip planning. */
+    suspend fun titlesForNaming(): List<String> {
+        withTimeoutOrNull(1_500L) {
+            mutex.withLock {
+                if (titlesRevision != revision) {
+                    tryCloudAction {
+                        cachedTitles = repository.listHistoryTitles()
+                        titlesRevision = revision
+                    }
+                }
+            }
+        }
+        return cachedTitles
     }
 
     /** Shares the refreshed result with History, so its revision effect does not fetch it again. */

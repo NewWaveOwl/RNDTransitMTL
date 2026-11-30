@@ -39,6 +39,7 @@ internal data class BackendGenerationRequest(
     val compareModes: Boolean = false,
     val roundTrip: Boolean = false,
     @kotlinx.serialization.EncodeDefault val interestZoneCount: Int = 1,
+    val routeShape: Int? = null,
 )
 
 @Serializable
@@ -104,6 +105,7 @@ internal class BackendTripGenerator(
             require(!input.compareModes || input.destinationPlace != null)
             require(!input.roundTrip || input.destinationPlace == null)
             require(!input.roundTrip || input.interestZoneCount in 1..6)
+            require(input.routeShape == null || input.routeShape in 0..100) { "Choose a route shape from 0 to 100." }
             require(input.bikeSpeedKmh in 8..32) { "Choose a bike speed from 8 to 32 km/h." }
             require(input.walkingPreference in listOf("Amble", "Walk", "Dash")) { "Choose Amble, Walk or Dash." }
             require(input.selectedTransportIds.all { id -> OtpMode.entries.any { it.id == id } }) {
@@ -128,6 +130,7 @@ internal class BackendTripGenerator(
                 input.selectedZonesByTransport.entries.associate { (mode, zones) -> mode.value to zones.map { it.value } },
                 input.selectedRouteIds.map { it.value }, excludedDestinations.takeLast(10), input.walkingPreference, input.bikeSpeedKmh,
                 input.destinationPlace, input.compareModes, input.roundTrip, if (input.roundTrip) input.interestZoneCount else 1,
+                routeShape = input.routeShape.takeIf { input.destinationPlace == null },
             )
             val payload = json.encodeToString(request)
             stage = "http"

@@ -39,12 +39,16 @@ import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
 import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
 import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.data.generation.WildModeOffer
+import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.awaitFreshFix
 import com.example.rnd_transit_mtl.data.location.LOCATION_FIX_MAX_AGE_MILLIS
 import com.example.rnd_transit_mtl.data.location.PlannerLocation
+import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.suggestTripName
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.ids.UserId
@@ -105,18 +109,20 @@ internal fun TransitOpeningScreen(
     plannerSession: MainPlannerSession = rememberMainPlannerSession(),
     onReturnToMap: (() -> Unit)? = null,
 ) {
-    val browserNavigator = LocalNavigator.current
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current
+    val webPlatform = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
     val browserActions = com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions.current
     var compassGeneration by remember { mutableStateOf(false) }
     val tripsStore = LocalTripsStore.current
+    val cloudTrips = LocalCloudTrips.current
     val navigator = LocalNavigator.current
     val navigation = LocalTripNavigation.current
     val simulationEnabled = LocalDebugModeState.current?.simulationEnabled == true
     val liveMap = LocalTransitMap.current != null
     val location = LocalPlannerLocation.current
+    val browserPermissionHint = LocalBrowserLocationPermissionHint.current
     val backendGenerator = LocalBackendTripGenerator.current
-    val routeFromSampleMap = browser && !liveMap && backendGenerator != null
+    val routeFromSampleMap = webPlatform && !liveMap && backendGenerator != null
     val generator = remember(location?.containsPoint) {
         MockTripGenerator(routingService = FakeRoutingService(containsPoint = location?.containsPoint))
     }
@@ -298,8 +304,8 @@ internal fun TransitOpeningScreen(
 
     var defaultOriginStatus by remember { mutableStateOf<String?>(null) }
     var requestedBrowserLocation by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(browser, liveMap, isDestinationActive, location) {
-        if (browser && liveMap && isDestinationActive && location != null && !requestedBrowserLocation &&
+    LaunchedEffect(webPlatform, liveMap, isDestinationActive, location, onReturnToMap) {
+        if (webPlatform && onReturnToMap == null && liveMap && isDestinationActive && location != null && !requestedBrowserLocation &&
             !planner.originIsManual && planner.originPlace == null && canChangeInputs()
         ) {
             requestedBrowserLocation = true
@@ -332,7 +338,7 @@ internal fun TransitOpeningScreen(
         if (result != TripActionResult.Applied) {
             validationMessage = describeProposalStartFailure(result)
         } else if (openCompass) {
-            browserNavigator.open(CompassScreenKey)
+            navigator.open(CompassScreenKey)
         } else {
             queueTripOpening(trip.id)
             if (liveMap) finishPlannerExit()
@@ -357,6 +363,7 @@ internal fun TransitOpeningScreen(
                 val destination = offer.destinations.random()
                 // Show one normal search sweep even when choosing an eligible point locally.
                 delay(TripSearchSweepMillis)
+                val title = suggestTripName(tripsStore, cloudTrips, proposal?.title)
                 if (latestDestinationActive && tripsStore.activeTrip == null &&
                     tripsStore.pendingReviewTripId == null && proposalGuard.complete(token, null)
                 ) {
@@ -366,6 +373,7 @@ internal fun TransitOpeningScreen(
                         startedAtMillis = Clock.System.now().toEpochMilliseconds(),
                         plannedMinutes = offer.minutes,
                         walkingPreference = offer.walkingPreference,
+                        title = title,
                     )
                     failureName = null
                     failureMessage = ""
@@ -387,7 +395,7 @@ internal fun TransitOpeningScreen(
         if (!latestDestinationActive || processingAction || recenterPending || generationJob?.isActive == true || pendingOpenTripId != null) {
             return
         }
-        if (onReturnToMap != null && browserNavigator.current != CompassScreenKey) return
+        if (onReturnToMap != null && navigator.current != CompassScreenKey) return
         tripsStore.activeTrip?.let { active ->
             if (latestOpenCurrentTrip != null) {
                 queueTripOpening(active.id)
@@ -431,7 +439,7 @@ internal fun TransitOpeningScreen(
             fun fail(kind: Trip33Failure, message: String = "", offer: WildModeOffer? = null) {
                 if (proposalGuard.complete(token, null)) {
                     failureName = kind.name
-                    wildOfferJson = offer?.takeIf { liveMap && !browser }?.let { Json.encodeToString(it) }
+                    wildOfferJson = offer?.takeIf { liveMap }?.let { Json.encodeToString(it) }
                     failureMessage = if (proposal != null) {
                         message.ifBlank { "No new trip could be generated. Your last trip is still available." }
                     } else message
@@ -447,7 +455,7 @@ internal fun TransitOpeningScreen(
                         generationBounds = generationBounds ?: if (onReturnToMap != null) TripGenerationBounds() else null,
                         location = location,
                         transportTypes = transportTypes,
-                        completedTripsCount = tripsStore.completedTrips.size,
+                        suggestTitle = { suggestTripName(tripsStore, cloudTrips, proposal?.title) },
                         sampleOutcome = sampleOutcome,
                         onDefaultOriginResolved = {
                             plannerViewModel.setDefaultOrigin(it)
@@ -470,7 +478,7 @@ internal fun TransitOpeningScreen(
                         )
                         when (generated) {
                             is TripGenerationResult.Success -> {
-                                val stillOnCompass = onReturnToMap == null || browserNavigator.current == CompassScreenKey
+                                val stillOnCompass = onReturnToMap == null || navigator.current == CompassScreenKey
                                 if (latestDestinationActive && stillOnCompass &&
                                     proposalGuard.complete(token, generated.trip.id)
                                 ) {
@@ -533,25 +541,7 @@ internal fun TransitOpeningScreen(
             when {
                 proposal != null && proposalGuard.canStart(proposal.id) -> startProposal(proposal, openCompass = true)
                 processingAction -> compassGeneration = true
-                else -> browserNavigator.open(CompassScreenKey)
-            }
-        }
-    }
-
-    LaunchedEffect(browserActions.compassRequested, isDestinationActive, generationBounds, proposal?.id) {
-        if (browser && browserActions.compassRequested && isDestinationActive &&
-            (generationBounds != null || liveMap || proposal != null)
-        ) {
-            browserActions.compassRequested = false
-            when {
-                tripsStore.activeTrip != null || tripsStore.pendingReviewTripId != null ->
-                    browserNavigator.open(CompassScreenKey)
-                processingAction -> compassGeneration = true
-                proposal != null && proposalGuard.canStart(proposal.id) -> startProposal(proposal, openCompass = true)
-                else -> {
-                    compassGeneration = true
-                    performPrimaryAction()
-                }
+                else -> navigator.open(CompassScreenKey)
             }
         }
     }
@@ -691,7 +681,8 @@ internal fun TransitOpeningScreen(
                     when (it) {
                         Trip33Failure.NoRoute -> "No trip fits these choices. Try more time or different transport."
                         Trip33Failure.UnlinkedWalkingOrigin -> "No walking route from this start. Choose a mapped trail or entrance."
-                        Trip33Failure.PermissionDenied -> "Allow location access or choose a starting point on the map."
+                        Trip33Failure.PermissionDenied -> browserPermissionHint
+                            ?: "Allow location access or choose a starting point on the map."
                         Trip33Failure.LocationUnavailable -> "Location is unavailable. Choose a starting point on the map."
                         Trip33Failure.SignInRequired -> "Sign in to generate a trip."
                         Trip33Failure.ProviderUnavailable -> "Routing service unavailable. Try again."
@@ -810,6 +801,9 @@ internal fun TransitOpeningScreen(
             onRequestLocation = { location?.request() },
             locationState = when {
                 simulationEnabled -> TripLocationState.Sample
+                webPlatform && location?.fix?.accuracyMeters?.let {
+                    it > TRIP_LOCATION_MAX_ACCURACY_METERS
+                } == true -> TripLocationState.LowAccuracy
                 location?.fix != null -> TripLocationState.Live
                 else -> TripLocationState.NotTracking
             },
@@ -943,6 +937,10 @@ internal fun TransitOpeningScreen(
                 }
             },
             walkingPreference = planner.walkingPreference,
+            routeShape = planner.routeShape,
+            onRouteShapeChange = if (backendGenerator != null) {
+                { value -> if (canChangeInputs()) plannerViewModel.setRouteShape(value) }
+            } else null,
             roundTrip = planner.roundTrip,
             onRoundTripChange = {
                 if (canChangeInputs()) {
@@ -1004,7 +1002,7 @@ internal fun TransitOpeningScreen(
                                 } == true
                                 when {
                                     !fresh -> recenterStatus = if (location.currentUpdate == LocationUpdate.PermissionDenied) {
-                                        "Location permission is off. Choose a starting point."
+                                        browserPermissionHint ?: "Location permission is off. Choose a starting point."
                                     } else "Current location unavailable or stale. Try recenter again or choose a starting point."
                                     !location.containsPoint(fix.point) -> recenterStatus =
                                         "Outside the supported area. Choose a starting point."
@@ -1068,11 +1066,12 @@ private fun AutomaticOriginUpdatesEffect(
     onStatusChanged: (String?) -> Unit,
     onDefaultOriginFound: (Place) -> Unit,
 ) {
+    val browserPermissionHint = LocalBrowserLocationPermissionHint.current
     val latestCanApply by rememberUpdatedState(canApplyFix)
     val latestOnStatus by rememberUpdatedState(onStatusChanged)
     val latestOnFound by rememberUpdatedState(onDefaultOriginFound)
 
-    LaunchedEffect(location, enabled) {
+    LaunchedEffect(location, enabled, browserPermissionHint) {
         latestOnStatus(null)
         if (!enabled || location == null) return@LaunchedEffect
         val updates = location.automaticOriginUpdates ?: return@LaunchedEffect
@@ -1088,7 +1087,8 @@ private fun AutomaticOriginUpdatesEffect(
             updates.collect { update ->
                 val usable = update is LocationUpdate.Fix && location.containsPoint(update.point)
                 resolvedStatus = when (update) {
-                    LocationUpdate.PermissionDenied -> "Location permission is off. Choose a starting point."
+                    LocationUpdate.PermissionDenied -> browserPermissionHint
+                        ?: "Location permission is off. Choose a starting point."
                     LocationUpdate.Unavailable -> "Location unavailable. Choose a starting point."
                     is LocationUpdate.Fix -> if (usable) null else "Outside the supported area. Choose a starting point."
                 }

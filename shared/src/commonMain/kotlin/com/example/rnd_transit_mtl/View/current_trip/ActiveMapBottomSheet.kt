@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,20 +35,17 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetHandle
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetTopPadding
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
 
 // Layout settings — dp padding, spacing, and drag-handle sizing for the active trip sheet.
 private val ActiveSheetHorizontalPadding = 16.dp
-internal val ActiveSheetTopPadding = 4.dp
 private val ActiveSheetBottomPadding = 12.dp
 private val ActiveSheetHeaderSpacing = 4.dp
 private val ActiveSheetActionSpacing = 12.dp
-internal val ActiveSheetHandleHeight = 20.dp
-private val ActiveSheetHandleBarWidth = 48.dp
-private val ActiveSheetHandleBarHeight = 4.dp
-internal val ActiveSheetMinimumHeight = ActiveSheetTopPadding + ActiveSheetHandleHeight
 
 /**
  * Continuously draggable bottom sheet displaying active trip progress, status notes, and controls.
@@ -133,25 +128,12 @@ internal fun ActiveMapBottomSheet(
                 .padding(
                     start = ActiveSheetHorizontalPadding,
                     end = ActiveSheetHorizontalPadding,
-                    top = ActiveSheetTopPadding,
+                    top = TripSheetTopPadding,
                     bottom = ActiveSheetBottomPadding,
                 ),
             verticalArrangement = Arrangement.spacedBy(ActiveSheetHeaderSpacing),
         ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(ActiveSheetHandleHeight)
-                    .semantics { contentDescription = "Trip panel handle" },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .width(ActiveSheetHandleBarWidth)
-                        .height(ActiveSheetHandleBarHeight)
-                        .background(TransitWhite, RoundedCornerShape(2.dp)),
-                )
-            }
+            TripSheetHandle()
 
             Column(
                 Modifier.weight(1f).verticalScroll(panelScroll, enabled = mapInteractive),

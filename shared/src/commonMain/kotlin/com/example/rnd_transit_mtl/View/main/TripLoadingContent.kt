@@ -5,19 +5,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -25,12 +31,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.main.components.TripSearchBar
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.trip.Place
 import com.example.rnd_transit_mtl.model.trip.TripPoint
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalSharedTransitMapHost
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
-import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.DockedTripSheet
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlinx.coroutines.delay
@@ -71,49 +79,53 @@ internal fun TripLoadingContent(
     wildWalkingPreference: String? = null,
 ) {
     val liveMap = LocalTransitMap.current != null
-    Box(modifier.fillMaxSize()) {
-        TransitMap(
-            data = TransitMapData(
-                interactive = false,
-                sharedTripFlow = true,
-                browsing = true,
-                recenterRequest = liveRecenterRequest,
-                pin = liveOrigin?.point,
-                centerOnPin = originIsManual,
-            ),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            FigmaOriginMap(origin = origin, enabled = false, modifier = Modifier.fillMaxSize())
+    val hostedMap = LocalSharedTransitMapHost.current != null
+    val allowMapGestures = !LocalBrowserLayout.current
+    val density = LocalDensity.current
+    var panelHeight by remember { mutableIntStateOf(0) }
+    Column(modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+            TransitMap(
+                data = TransitMapData(
+                    interactive = allowMapGestures,
+                    sharedTripFlow = true,
+                    browsing = true,
+                    recenterRequest = liveRecenterRequest,
+                    pin = liveOrigin?.point,
+                    centerOnPin = originIsManual,
+                    bottomInset = with(density) { if (hostedMap) panelHeight.toDp() else 0.dp },
+                ),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                FigmaOriginMap(origin = origin, enabled = allowMapGestures, modifier = Modifier.fillMaxSize())
+            }
+
+            TripLabelValueField(
+                label = "Starting point",
+                value = liveOrigin?.label ?: origin?.label ?: "Search a place or address",
+                showLocationIcon = true,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(LoadingFieldPadding)
+                    .widthIn(max = ProposalPanelMaxWidth),
+            )
+
+            if (!liveMap) {
+                SampleMapAttribution(
+                    Modifier.align(Alignment.TopStart).padding(
+                        top = LoadingAttributionTopPadding,
+                        start = LoadingAttributionStartPadding,
+                    ),
+                )
+            }
         }
-
-        TripLabelValueField(
-            label = "Starting point",
-            value = liveOrigin?.label ?: origin?.label ?: "Search a place or address",
-            showLocationIcon = true,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(LoadingFieldPadding)
-                .widthIn(max = ProposalPanelMaxWidth),
-        )
-
         TripSearchPanel(
             minutes = minutes,
             transportSummary = transportSummary,
             onCancel = onCancel,
             wildWalkingPreference = wildWalkingPreference,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .tripPanelEntrance(liveMap),
+            modifier = Modifier.onSizeChanged { panelHeight = it.height },
         )
-
-        if (!liveMap) {
-            SampleMapAttribution(
-                Modifier.align(Alignment.TopStart).padding(
-                    top = LoadingAttributionTopPadding,
-                    start = LoadingAttributionStartPadding,
-                ),
-            )
-        }
     }
 }
 
@@ -127,44 +139,55 @@ internal fun TripSearchPanel(
     wildWalkingPreference: String? = null,
     showWildModeLabel: Boolean = true,
 ) {
-    Column(
-        modifier = modifier
-            .widthIn(max = ProposalPanelMaxWidth)
-            .fillMaxWidth()
-            .heightIn(max = LoadingPanelMaximumHeight)
-            .background(TransitComplementary)
-            .verticalScroll(rememberScrollState())
-            .padding(LoadingPanelPadding),
-        verticalArrangement = Arrangement.spacedBy(LoadingPanelSpacing),
-    ) {
-        if (wildWalkingPreference != null && showWildModeLabel) WildModeLabel()
-        TripSearchBar()
-        val searchMessage by produceState(0) {
-            while (true) {
-                delay(SEARCH_STATUS_ROTATION_DURATION_MILLIS)
-                value = (value + 1) % 3
-            }
+    val searchMessage by produceState(0) {
+        while (true) {
+            delay(SEARCH_STATUS_ROTATION_DURATION_MILLIS)
+            value = (value + 1) % 3
         }
-        Crossfade(searchMessage, label = "Search status") { message ->
-            Text(
-                if (wildWalkingPreference == null) {
-                    listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message]
-                } else {
-                    listOf("Looking around...", "Checking the area...", "Choosing a mystery point...")[message]
-                },
-                color = TransitWhite,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    }
+    Box(modifier.fillMaxWidth().background(TransitComplementary), contentAlignment = Alignment.TopCenter) {
+        DockedTripSheet(
+            description = "Trip search panel",
+            modifier = Modifier.widthIn(max = ProposalPanelMaxWidth).heightIn(max = LoadingPanelMaximumHeight),
+            contentPadding = PaddingValues(
+                start = LoadingPanelPadding,
+                end = LoadingPanelPadding,
+                bottom = LoadingPanelPadding,
+            ),
+        ) { scroll ->
+            TripSearchBar()
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(top = LoadingPanelSpacing),
+                verticalArrangement = Arrangement.spacedBy(LoadingPanelSpacing),
+            ) {
+                if (wildWalkingPreference != null && showWildModeLabel) WildModeLabel()
+                Crossfade(searchMessage, label = "Search status") { message ->
+                    Text(
+                        if (wildWalkingPreference == null) {
+                            listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message]
+                        } else {
+                            listOf("Looking around...", "Checking the area...", "Choosing a mystery point...")[message]
+                        },
+                        color = TransitWhite,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                Text(
+                    text = if (wildWalkingPreference == null) {
+                        "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved."
+                    } else "$minutes min · $wildWalkingPreference pace",
+                    color = TransitWhite,
+                    fontSize = 16.sp,
+                )
+            }
+            ProposalButton(
+                label = "Cancel search",
+                primary = false,
+                onClick = onCancel,
+                modifier = Modifier.padding(top = LoadingPanelSpacing),
             )
         }
-        Text(
-            text = if (wildWalkingPreference == null) {
-                "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved."
-            } else "$minutes min · $wildWalkingPreference pace",
-            color = TransitWhite,
-            fontSize = 16.sp,
-        )
-        ProposalButton(label = "Cancel search", primary = false, onClick = onCancel)
     }
 }

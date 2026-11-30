@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.UiComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -376,7 +377,7 @@ private fun AndroidTransitMap(
             )
         }
 
-        Box(modifier.background(Color(0xFFE9ECE8))) {
+        Box(modifier.clipToBounds().background(Color(0xFFE9ECE8))) {
             MaplibreMap(
                 state = map,
                 modifier = Modifier.fillMaxSize(),

@@ -57,13 +57,15 @@ internal fun ActiveMapSurface(
     groupMarkers: List<GroupMapMarker> = emptyList(),
     cameraInsetsReady: Boolean = topInset > 0.dp && bottomInset > 0.dp,
 ) {
+    val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
+    val uncertaintyRadius = userUncertaintyMeters.takeUnless { browser }
     if (liveMap) {
         TransitMap(
             data = TransitMapData(
                 trip = trip,
                 progress = retainedMapProgress.takeIf { positionAvailable },
                 userPosition = renderedUserPosition.takeIf { !simulationEnabled && positionAvailable },
-                userUncertaintyMeters = userUncertaintyMeters.takeIf { !simulationEnabled && positionAvailable },
+                userUncertaintyMeters = uncertaintyRadius.takeIf { !simulationEnabled && positionAvailable },
                 simulatePosition = simulationEnabled,
                 recenterRequest = recenterRequest,
                 followPosition = followPosition,
@@ -78,7 +80,6 @@ internal fun ActiveMapSurface(
             modifier = Modifier.fillMaxSize(),
         ) {}
     } else {
-        val browser = com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current
         val projection = remember(browser, trip) {
             if (browser && trip.legs.any { it.isRouted }) TripMapProjection(trip) else null
         }
@@ -100,10 +101,10 @@ internal fun ActiveMapSurface(
             showPosition = positionAvailable,
             userPosition = renderedUserPosition?.let { mapPoint(it, "Your location") }
                 .takeIf { !simulationEnabled && positionAvailable },
-            userUncertaintyRing = remember(renderedUserPosition, userUncertaintyMeters, simulationEnabled, projection) {
+            userUncertaintyRing = remember(renderedUserPosition, uncertaintyRadius, simulationEnabled, projection) {
                 if (simulationEnabled) emptyList()
                 else renderedUserPosition?.let { point ->
-                    userUncertaintyMeters?.let { radius -> point.uncertaintyRing(radius).map { mapPoint(it, "Location uncertainty") } }
+                    uncertaintyRadius?.let { radius -> point.uncertaintyRing(radius).map { mapPoint(it, "Location uncertainty") } }
                 }.orEmpty()
             },
             recenterRequest = recenterRequest,

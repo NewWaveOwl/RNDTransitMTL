@@ -32,7 +32,7 @@ import rnd_transit_mtl.shared.generated.resources.ic_google_demo_directions_walk
 @Composable
 fun OrangePersonMarker(
     modifier: Modifier = Modifier,
-    description: String? = "Orange person representing the trip traveller"
+    description: String? = "Adventurer on the map"
 ) {
     val accessibilityModifier = if (description == null) {
         Modifier

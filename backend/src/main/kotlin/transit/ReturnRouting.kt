@@ -25,6 +25,7 @@ internal suspend fun routeToDestination(
     departure: Instant,
     timeoutMillis: Long,
     originLink: OriginLink? = null,
+    outwardPath: OutwardRoute? = null,
 ): JsonObject {
     val target = requireNotNull(input.destination)
     val end = point(target["point"])
@@ -69,7 +70,7 @@ internal suspend fun routeToDestination(
                 val itinerary = edge.field("node") ?: continue
                 val travel = elapsed(itinerary, departure) ?: continue
                 val context = currentCoroutineContext()
-                if (!accepts(itinerary, candidate, end, zones, allowed, originLink) { context.ensureActive() }) continue
+                if (!accepts(itinerary, candidate, end, zones, allowed, originLink, outwardPath) { context.ensureActive() }) continue
                 val meters = itinerary.field("legs").items().sumOf { it.field("distance").number() ?: 0.0 }
                 val buffer = orientationSeconds(meters)
                 val total = travel + buffer

@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
@@ -51,6 +54,8 @@ private const val IntensityInlineLabelMinimumFraction = 0.18f
  * @param valueFontSizeSp Numeric label font size before responsive scaling.
  * @param roundFilledEnd Whether the blue fill has rounded ends like the bike design.
  * @param trackColor Background colour of the unfilled slider track.
+ * @param minimumFillWidth Starting width of the filled track when the value is at minimum.
+ * @param valueContent Optional visual in place of the numeric label.
  */
 @Composable
 internal fun IntensitySlider(
@@ -65,13 +70,15 @@ internal fun IntensitySlider(
     valueFontSizeSp: Float = 28f,
     roundFilledEnd: Boolean = false,
     trackColor: Color = TransitSelected,
+    minimumFillWidth: Dp = 0.dp,
+    valueContent: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val onValueChange by rememberUpdatedState(onIntensityChange)
     val rangeSize = valueRange.endInclusive - valueRange.start
     val progress = ((intensity - valueRange.start) / rangeSize).coerceIn(0f, 1f)
     val sliderShape = RoundedCornerShape(IntensitySliderCornerRadius * layoutScale)
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .clip(sliderShape)
             .background(trackColor)
@@ -101,14 +108,15 @@ internal fun IntensitySlider(
                 }
             },
     ) {
+        val minimum = minimumFillWidth.coerceAtMost(maxWidth)
         Box(
             modifier = Modifier
-                .fillMaxWidth(progress)
+                .width(minimum + (maxWidth - minimum) * progress)
                 .fillMaxHeight()
                 .then(if (roundFilledEnd) Modifier.clip(sliderShape) else Modifier)
                 .background(TransitMain),
         ) {
-            if (progress >= IntensityInlineLabelMinimumFraction) {
+            if (valueContent == null && progress >= IntensityInlineLabelMinimumFraction) {
                 Text(
                     text = valueText,
                     color = TransitWhite,
@@ -119,7 +127,9 @@ internal fun IntensitySlider(
                 )
             }
         }
-        if (progress < IntensityInlineLabelMinimumFraction) {
+        if (valueContent != null) {
+            valueContent()
+        } else if (progress < IntensityInlineLabelMinimumFraction) {
             Text(
                 text = valueText,
                 color = TransitComplementary,
