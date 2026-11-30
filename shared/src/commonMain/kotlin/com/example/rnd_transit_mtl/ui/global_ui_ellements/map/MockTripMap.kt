@@ -1,5 +1,8 @@
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
+import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
+import com.example.rnd_transit_mtl.model.group.GroupMapMarker
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -110,6 +113,7 @@ fun MockTripMap(
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp,
     userUncertaintyRing: List<TripPoint> = emptyList(),
+    groupMarkers: List<GroupMapMarker> = emptyList(),
     imageBounds: Rect = fullMapImage,
 ) {
     val mapPainter = painterResource(Res.drawable.map_sample)
@@ -251,16 +255,7 @@ fun MockTripMap(
                 },
         ) {
             if (baseRect.width <= 0f || baseRect.height <= 0f) return@Canvas
-            val cameraZoom = zoom.coerceIn(minimumZoom, TripMapMaximumZoom)
-            val cameraPan = clampMockMapPan(Offset(panX * size.width, panY * size.height), cameraZoom, baseRect, size)
-            val imageWidth = baseRect.width * cameraZoom
-            val imageHeight = baseRect.height * cameraZoom
-            val mapRect = Rect(
-                left = (size.width - imageWidth) / 2f + cameraPan.x,
-                top = (size.height - imageHeight) / 2f + cameraPan.y,
-                right = (size.width + imageWidth) / 2f + cameraPan.x,
-                bottom = (size.height + imageHeight) / 2f + cameraPan.y,
-            )
+            val mapRect = mockMapRect(size, baseRect, zoom.coerceIn(minimumZoom, TripMapMaximumZoom), panX, panY)
             translate(mapRect.left + imageBounds.left * mapRect.width, mapRect.top + imageBounds.top * mapRect.height) {
                 with(mapPainter) { draw(size = Size(mapRect.width * imageBounds.width, mapRect.height * imageBounds.height)) }
             }
@@ -280,6 +275,15 @@ fun MockTripMap(
                 endPainter = endPainter,
                 pointerPainter = pointerPainter,
             )
+        }
+
+        // Other group members (#90), placed with the same camera as the drawing above.
+        if (groupMarkers.isNotEmpty() && baseRect.width > 0f && baseRect.height > 0f) {
+            val overlayRect = mockMapRect(viewport, baseRect, zoom.coerceIn(minimumZoom, TripMapMaximumZoom), panX, panY)
+            groupMarkers.forEach { marker ->
+                val position = marker.point.toSampleMapPoint(marker.label).toMapPosition(overlayRect)
+                GroupMemberPin(marker, Modifier.centeredAt(position.x, position.y))
+            }
         }
 
         if (interactive && showControls) {
@@ -325,6 +329,27 @@ private fun MockTripZoomControls(
         ) { Text("+", color = TransitWhite) }
         TextButton(onClick = onReset) { Text("Reset", color = TransitWhite) }
     }
+}
+
+/**
+ * Where the map image is drawn in [viewport] for the current camera.
+ *
+ * @param viewport Size of the map area in pixels.
+ * @param baseRect The image's rectangle at zoom 1.
+ * @param cameraZoom Current zoom, already bounded.
+ * @param panX Horizontal pan as a fraction of the viewport width.
+ * @param panY Vertical pan as a fraction of the viewport height.
+ */
+private fun mockMapRect(viewport: Size, baseRect: Rect, cameraZoom: Float, panX: Float, panY: Float): Rect {
+    val cameraPan = clampMockMapPan(Offset(panX * viewport.width, panY * viewport.height), cameraZoom, baseRect, viewport)
+    val imageWidth = baseRect.width * cameraZoom
+    val imageHeight = baseRect.height * cameraZoom
+    return Rect(
+        left = (viewport.width - imageWidth) / 2f + cameraPan.x,
+        top = (viewport.height - imageHeight) / 2f + cameraPan.y,
+        right = (viewport.width + imageWidth) / 2f + cameraPan.x,
+        bottom = (viewport.height + imageHeight) / 2f + cameraPan.y,
+    )
 }
 
 /** Clamps camera pan so the scaled map image never exposes empty margins inside [viewport]. */

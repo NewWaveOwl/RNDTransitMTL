@@ -5,6 +5,8 @@ import com.example.rnd_transit_mtl.ViewModels.history.groupSectionFor
 import com.example.rnd_transit_mtl.data.group.GroupFailure
 import com.example.rnd_transit_mtl.data.group.GroupRepository
 import com.example.rnd_transit_mtl.data.group.GroupSync
+import com.example.rnd_transit_mtl.data.group.LocationSync
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
 import com.example.rnd_transit_mtl.model.group.GroupParticipant
@@ -79,6 +81,9 @@ class GroupHistoryViewModelTest {
         override suspend fun shareTrip(id: GroupId, trip: Trip): GroupTripId = error("unused")
         override suspend fun startGroupTrip(id: GroupTripId): Trip = error("unused")
         override suspend fun finishGroupTrip(id: GroupTripId) = Unit
+        override suspend fun shareLocation(id: GroupId, point: GeoPoint, accuracyMeters: Double?, simulated: Boolean) = Unit
+        override suspend fun stopSharingLocation(id: GroupId) = Unit
+        override fun observeLocations(id: GroupId): Flow<LocationSync> = emptyFlow()
         override fun observeGroup(id: GroupId): Flow<GroupSync> = emptyFlow()
     }
 

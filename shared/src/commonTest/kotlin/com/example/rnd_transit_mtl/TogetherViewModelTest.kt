@@ -10,6 +10,9 @@ import com.example.rnd_transit_mtl.ViewModels.together.togetherTripAction
 import com.example.rnd_transit_mtl.data.group.GroupFailure
 import com.example.rnd_transit_mtl.data.group.GroupRepository
 import com.example.rnd_transit_mtl.data.group.GroupSync
+import com.example.rnd_transit_mtl.data.group.LocationSync
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import kotlinx.coroutines.flow.emptyFlow
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
 import com.example.rnd_transit_mtl.model.group.GroupMember
@@ -101,6 +104,9 @@ class TogetherViewModelTest {
         }
         override suspend fun startGroupTrip(id: GroupTripId): Trip = checkNotNull(memberTrip)
         override suspend fun finishGroupTrip(id: GroupTripId) { finished += id }
+        override suspend fun shareLocation(id: GroupId, point: GeoPoint, accuracyMeters: Double?, simulated: Boolean) = Unit
+        override suspend fun stopSharingLocation(id: GroupId) = Unit
+        override fun observeLocations(id: GroupId): Flow<LocationSync> = emptyFlow()
         override suspend fun participants(ids: Set<GroupTripId>) = emptyMap<GroupTripId, List<GroupParticipant>>()
         override fun observeGroup(id: GroupId): Flow<GroupSync> = live
     }

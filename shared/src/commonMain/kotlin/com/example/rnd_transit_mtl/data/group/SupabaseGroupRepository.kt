@@ -2,15 +2,18 @@ package com.example.rnd_transit_mtl.data.group
 
 import com.example.rnd_transit_mtl.data.remote.dto.GroupDto
 import com.example.rnd_transit_mtl.data.remote.dto.GroupTripParticipantDto
+import com.example.rnd_transit_mtl.data.remote.dto.MemberLocationDto
 import com.example.rnd_transit_mtl.data.remote.dto.GroupTripRefDto
 import com.example.rnd_transit_mtl.data.remote.dto.TripDto
 import com.example.rnd_transit_mtl.data.remote.dto.toDomainOrNull
 import com.example.rnd_transit_mtl.data.remote.dto.toDto
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
 import com.example.rnd_transit_mtl.model.group.GroupParticipant
+import com.example.rnd_transit_mtl.model.group.MemberLocation
 import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.ids.UserId
@@ -48,6 +51,8 @@ import kotlinx.serialization.json.jsonObject
  * @param changes Live change signals; Realtime by default, plus a reread every [GROUP_REFRESH_MILLIS].
  * @param newTripId Creates the ID of a member's own copy of a group trip.
  * @param now Current time in epoch milliseconds.
+ * @param locationChanges Live signals for members' shared positions; Realtime by default, plus a reread every
+ * [LOCATION_REFRESH_MILLIS].
  */
 internal class SupabaseGroupRepository(
     private val userId: UserId,
@@ -55,6 +60,8 @@ internal class SupabaseGroupRepository(
     private val changes: GroupChangeSource = RealtimeGroupChangeSource(client).withPeriodicRefresh(GROUP_REFRESH_MILLIS),
     private val newTripId: () -> String = { Uuid.random().toString() },
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    private val locationChanges: GroupChangeSource =
+        RealtimeGroupChangeSource.locations(client).withPeriodicRefresh(LOCATION_REFRESH_MILLIS),
 ) : GroupRepository {
     private val json = Json { ignoreUnknownKeys = true }
     private val writeJson = Json { encodeDefaults = true }
@@ -123,6 +130,56 @@ internal class SupabaseGroupRepository(
                 .map { json.decodeFromJsonElement<GroupTripParticipantDto>(it) }
                 .mapNotNull { row -> row.toDomainOrNull(userId)?.let { GroupTripId(row.groupTripId) to it } }
                 .groupBy({ it.first }, { it.second })
+        }
+    }
+
+    override suspend fun shareLocation(id: GroupId, point: GeoPoint, accuracyMeters: Double?, simulated: Boolean) = guarded {
+        client.postgrest.rpc(
+            "share_location",
+            JsonObject(
+                mapOf(
+                    "p_group_id" to JsonPrimitive(id.value),
+                    "p_latitude" to JsonPrimitive(point.latitude),
+                    "p_longitude" to JsonPrimitive(point.longitude),
+                    "p_accuracy" to (accuracyMeters?.let(::JsonPrimitive) ?: JsonNull),
+                    "p_simulated" to JsonPrimitive(simulated),
+                ),
+            ),
+        )
+        Unit
+    }
+
+    override suspend fun stopSharingLocation(id: GroupId) = guarded {
+        client.postgrest.rpc("stop_sharing_location", JsonObject(mapOf("p_group_id" to JsonPrimitive(id.value))))
+        Unit
+    }
+
+    override fun observeLocations(id: GroupId): Flow<LocationSync> = flow {
+        locationChanges.changes(id).collect { change ->
+            if (change == GroupChange.Disconnected) {
+                emit(LocationSync.Reconnecting)
+                return@collect
+            }
+            val locations = try {
+                readLocations(id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Keep following; the next signal or reconnect retries the read.
+                emit(LocationSync.Reconnecting)
+                return@collect
+            }
+            emit(LocationSync.Live(locations))
+        }
+    }
+
+    /** Reads the shared positions of a group's members (row security limits it to members). */
+    private suspend fun readLocations(id: GroupId): List<MemberLocation> {
+        val body = client.from("group_member_locations").select(Columns.raw(LOCATION_COLUMNS)) {
+            filter { eq("group_id", id.value) }
+        }.data
+        return json.parseToJsonElement(body).jsonArray.mapNotNull {
+            json.decodeFromJsonElement<MemberLocationDto>(it).toDomainOrNull()
         }
     }
 
@@ -212,6 +269,8 @@ internal class SupabaseGroupRepository(
         /** groups.closed_reason when the host finished the group trip. */
         private const val TRIP_DONE_REASON = "trip_done"
 
+        private const val LOCATION_COLUMNS = "user_id,latitude,longitude,accuracy_meters,simulated,updated_at"
+
         private const val PARTICIPANT_COLUMNS =
             "group_trip_id,user_id,display_name,group_trip:group_trips(created_by)"
 
@@ -234,6 +293,7 @@ internal class SupabaseGroupRepository(
             "GROUP_NOT_MEMBER" in serverText -> GroupFailure.NotMember()
             "GROUP_TRIP_INVALID" in serverText -> GroupFailure.TripUnavailable()
             "GROUP_CODE_GENERATION_FAILED" in serverText -> GroupFailure.CodeGenerationFailed()
+            "GROUP_NOT_SHARING" in serverText -> GroupFailure.NotSharing()
             "GROUP_TRIP_IN_PROGRESS" in serverText -> GroupFailure.TripInProgress()
             else -> GroupFailure.Unexpected()
         }

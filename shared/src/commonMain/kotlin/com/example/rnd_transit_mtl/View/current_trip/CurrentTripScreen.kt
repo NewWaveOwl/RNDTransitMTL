@@ -22,6 +22,12 @@ import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnPhase
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnTransportCatalogue
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnTripViewModel
 import com.example.rnd_transit_mtl.ViewModels.current_trip.liveGroupSection
+import com.example.rnd_transit_mtl.ViewModels.together.LocalGroupLocations
+import com.example.rnd_transit_mtl.ViewModels.together.SharingStatus
+import com.example.rnd_transit_mtl.model.group.groupMapMarkers
+import androidx.compose.runtime.produceState
+import kotlin.time.Clock
+import kotlinx.coroutines.delay
 import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
 import com.example.rnd_transit_mtl.ViewModels.together.PlannerGroupGate
 import com.example.rnd_transit_mtl.ViewModels.together.plannerGroupGate
@@ -38,12 +44,15 @@ import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.simulation.ActiveTripSimulation
+import com.example.rnd_transit_mtl.simulation.GROUP_TRIP_PLAYBACK_MILLIS
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
 
 // Layout settings — delegated to CurrentTripContent, TripReturnFlowContent, BackAtStartContent, and CurrentTripUnavailableContent.
+// Timing settings — how often other members' markers are rechecked for staleness, in milliseconds.
+private const val GROUP_MARKER_REFRESH_MILLIS = 5_000L
 
 /**
  * Coordinates one active or completed trip, with playback only after an explicit debug choice.
@@ -104,6 +113,20 @@ fun CurrentTripScreen(
     val togetherViewModel = LocalTogetherViewModel.current
     val togetherState = togetherViewModel?.state?.collectAsStateWithLifecycle()?.value
     val signedInUser = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
+    // Other members' live positions (#90); recomputed every few seconds so markers turn stale on time.
+    val groupLocations = LocalGroupLocations.current
+    val locationsState = groupLocations?.state?.collectAsStateWithLifecycle()?.value
+    val clockMillis by produceState(Clock.System.now().toEpochMilliseconds()) {
+        while (true) {
+            delay(GROUP_MARKER_REFRESH_MILLIS)
+            value = Clock.System.now().toEpochMilliseconds()
+        }
+    }
+    val groupMarkers = run {
+        val group = togetherState?.group
+        if (group == null || signedInUser == null || locationsState == null) emptyList()
+        else groupMapMarkers(locationsState.locations, group, signedInUser, clockMillis)
+    }
     val returnUnavailableMessage = when {
         completedTrip?.groupTripId != null ->
             "Group trips have no return trip. The group ends when everyone has finished."
@@ -131,7 +154,15 @@ fun CurrentTripScreen(
         (elapsedMillis.toFloat() / TRIP_SIMULATION_DURATION_MILLIS.toFloat()).coerceIn(0f, 1f)
     }
     val hasActiveTrip = activeState != null
-    val simulation = remember(tripsStore, trip.id) { ActiveTripSimulation(tripsStore = tripsStore, tripId = trip.id) }
+    // Group trips play slowly so the other members see the simulated position move (#90).
+    val groupTrip = (currentState.activeTrip?.trip?.takeIf { it.id == trip.id } ?: trip).groupTripId != null
+    val simulation = remember(tripsStore, trip.id, groupTrip) {
+        ActiveTripSimulation(
+            tripsStore = tripsStore,
+            tripId = trip.id,
+            playbackDurationMillis = if (groupTrip) GROUP_TRIP_PLAYBACK_MILLIS else TRIP_SIMULATION_DURATION_MILLIS,
+        )
+    }
     var isAppResumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     var operationMessage by remember(trip.id) { mutableStateOf<String?>(null) }
 
@@ -352,6 +383,10 @@ fun CurrentTripScreen(
             staleMessage = resolveTripStaleMessage(simulationEnabled, locationState),
             groupSection = liveGroupSection(storedTrip, togetherState, signedInUser),
             onRetryGroup = togetherViewModel?.let { it::reload },
+            groupMarkers = groupMarkers.takeIf { storedTrip.groupTripId != null }.orEmpty(),
+            groupSharing = locationsState?.sharing ?: SharingStatus.Off,
+            onStopSharing = { groupLocations?.stopSharing() },
+            onResumeSharing = { groupLocations?.resumeSharing() },
             modifier = modifier,
         )
     }

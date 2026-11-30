@@ -42,11 +42,6 @@ internal fun interface GroupChangeSource {
 }
 
 /**
- * [GroupChangeSource] backed by Supabase Realtime postgres changes on groups and group_members.
- *
- * @param client Supabase client with the Realtime plugin installed.
- */
-/**
  * Reread the group (members, shared trip) at least this often. Realtime makes it faster while its
  * connection holds, but a missed event or a dropped socket must not leave the roster, the Join trip
  * action or the planner gate stale (PR #122 review).
@@ -75,21 +70,32 @@ internal fun GroupChangeSource.withPeriodicRefresh(intervalMillis: Long): GroupC
     }
 }
 
+/** Reread members' positions at least this often, as fast as they are sent (review finding 2, desk check). */
+internal const val LOCATION_REFRESH_MILLIS = 2_000L
+
+/**
+ * [GroupChangeSource] backed by Supabase Realtime postgres changes. By default it follows a
+ * group's row and its members; [locations] follows the members' shared positions instead.
+ *
+ * @param client Supabase client with the Realtime plugin installed.
+ * @param channelPrefix Channel name prefix; each kind of subscription has its own channel.
+ * @param tables Tables to follow, each with the column that holds the group ID.
+ */
 internal class RealtimeGroupChangeSource(
     private val client: SupabaseClient,
+    private val channelPrefix: String = "group",
+    private val tables: List<Pair<String, String>> = listOf("groups" to "id", "group_members" to "group_id"),
 ) : GroupChangeSource {
     override fun changes(id: GroupId): Flow<GroupChange> = channelFlow {
-        val channel = client.channel("group-${id.value}")
+        val channel = client.channel("$channelPrefix-${id.value}")
         // Change flows must be registered before subscribing.
-        val groupRows = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-            table = "groups"
-            filter("id", FilterOperator.EQ, id.value)
+        val rows = tables.map { (tableName, groupColumn) ->
+            channel.postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = tableName
+                filter(groupColumn, FilterOperator.EQ, id.value)
+            }
         }
-        val memberRows = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-            table = "group_members"
-            filter("group_id", FilterOperator.EQ, id.value)
-        }
-        launch { merge(groupRows, memberRows).collect { send(GroupChange.Changed) } }
+        launch { merge(*rows.toTypedArray()).collect { send(GroupChange.Changed) } }
         launch {
             var subscribedBefore = false
             channel.status.collect { status ->
@@ -111,5 +117,18 @@ internal class RealtimeGroupChangeSource(
         } finally {
             withContext(NonCancellable) { client.realtime.removeChannel(channel) }
         }
+    }
+
+    internal companion object {
+        /**
+         * Follows the shared positions of a group's members, on its own channel.
+         *
+         * @param client Supabase client with the Realtime plugin installed.
+         */
+        fun locations(client: SupabaseClient) = RealtimeGroupChangeSource(
+            client,
+            channelPrefix = "group-locations",
+            tables = listOf("group_member_locations" to "group_id"),
+        )
     }
 }

@@ -54,6 +54,7 @@ attributions, not independent confirmation of the author of every prompt.
 | M4-A3 | 2026-11-22 | Codex; [Conversation link needed] | Figma arrival statistics/celebration, optional return, round-trip planning, UI-flow clarification, and this log update | #92 / #107 |
 | M4-A5 | 2026-11-27 | Claude Code (Claude Opus 5.5); [Conversation link needed] | Find and follow the McGill Portal R-PIV pipeline; triage/prime #89 and #88; plan both; implement #88 (Supabase groups, Realtime, Together tab) | ML4-02.S1 / #88, ML4-02.S2 / #89 |
 | M4-A4 | 2026-11-25 | Google Antigravity (`0e723272-e84d-42bb-b32d-e91731ad011e`, local app-only ID); [Conversation link needed] | Codebase maintainability review, composable splitting, function extraction, doc refresh, PR #113 `[AI-Cleanup]` / `Closes #97`, and this log update | ML4-09 / #97 |
+| M4-A6 | 2026-11-29 | Claude Code (Claude Opus 5.5); [Conversation link needed] | Fix #88 on the live Supabase project (CLI, migrations), host-only starts, group ends when all finish; implement #89; plan and implement #90 (live markers, background tracking); two-emulator desk check | ML4-02.S1–S3 / #88, #89, #90 |
 
 ## M4-A1 - Completed and cancelled trip persistence with review recovery
 
@@ -714,6 +715,299 @@ The migration must be applied to Supabase by the requester before the new app
 version can read History (its read embeds `group_trips`).
 
 **Technique record:** [M4-A5](ML4-AI-Technique-Log.md#m4-a5---live-groups-through-the-mcgill-portal-r-piv-pipeline-88-89).
+
+## M4-A6 - Finishing #88, #89 and #90 (live groups, group details, live map markers)
+
+**Contributor:** Git user **Caio**; issues #88, #89 and #90 name `@CaioNunes56` as owner.
+
+**Date:** 2026-11-29 (prompts from 11:02 to 15:42; about 174 active minutes per the prompt-hook
+timeline, with gaps over 10 minutes excluded).
+
+**AI tool / model:** Claude Code (CLI agent), model Claude Opus 5.5, in one session with no
+subagents. The agent read and edited code, ran Gradle, Docker (`postgres:17`), the Supabase CLI
+(`npx supabase`), `adb` and the Android emulators, applied Supabase migrations with the requester's
+approval, and made local commits. Nothing was pushed.
+
+**Source:** [Conversation link needed]. Prompts are copied from `docs/ai-log/raw/prompts.jsonl`
+(session `04a3f174-6d6a-4fbc-addc-b78f581c47f1`); automatic background-task notifications are left out.
+
+**Requirement / milestone:** [#49](https://github.com/NewWaveOwl/RNDTransitMTL/issues/49) ML4-02;
+[#88](https://github.com/NewWaveOwl/RNDTransitMTL/issues/88) ML4-02.S1 (fixed and finished);
+[#89](https://github.com/NewWaveOwl/RNDTransitMTL/issues/89) ML4-02.S2 (implemented);
+[#90](https://github.com/NewWaveOwl/RNDTransitMTL/issues/90) ML4-02.S3 (planned and implemented).
+
+**Task/context:** Continue the group feature started on another PC (M4-A5): make it work against the
+live Supabase project, finish #88, implement #89, then plan and implement #90 through the McGill
+Portal R-PIV pipeline with its human gates, and test it with two emulators.
+
+**Purpose of AI use:** Diagnose failures, configure the Supabase CLI, plan, implement and test the
+three issues, and help run the manual checks.
+
+**Attachments:** None reported.
+
+### Full prompt 1
+
+````text
+so i had run the dispatch workflow on another pc with pallnign and such for the workitems, i finished one of them and i wa sat testing but it was done on another device, do you have any memory of that
+````
+
+### Full prompt 2
+
+````text
+so no wi need to test if group sessions work. right now creating the group session is giving the error that something qwent wrong
+````
+
+### Full prompt 3
+
+````text
+lets configure the supabase CLI instead
+````
+
+### Full prompt 4
+
+````text
+ok i did both
+````
+
+### Full prompt 5
+
+````text
+yes you can run it, also its fine if any data is deleted we have no real data on the database yet
+````
+
+### Full prompt 6
+
+````text
+do we have generationEndpoint=https://3lpq3blc-18088.use.devtunnels.ms/v1/trips/generate and if not add it to the properties
+````
+
+### Full prompt 7
+
+````text
+so the groups are working but when i click share trip im getting an error. Also we should make so that when a user is in a group and they are not the party leader, they cannot start a trip and there should be an indication that they are j a group and waiting for the party leader to start the trip. But first lets fix the current issue
+````
+
+### Full prompt 8
+
+````text
+go ahead run it and then start the second part
+````
+
+### Full prompt 9
+
+````text
+yes you can commit. Whats next to do
+````
+
+### Full prompt 10
+
+````text
+i alr did 1. You can start docker and do 2. For the findings, fix number 1 and the rest we can do after. For small gaps today: members cannot start a return trip, make it so that when the group trip is done it is saved to the history, the group is terminated and the app goes back to normal for everyone with the added entry in the history. We ca draft the AI log after we are done with #89
+````
+
+### Full prompt 11
+
+````text
+make it so that the trigger is when everyone finishes the trip actually. The host already has the option to force stop it whenever so make the trip only finish once everyone finishes it
+````
+
+### Full prompt 12
+
+````text
+i cant test that as the simulation of the trip was removed. I think its safe to test it after. Lets move on to 89 now
+````
+
+### Full prompt 13
+
+````text
+what about the live trackers on the map for eac person in the group, wasnt that part of 89
+````
+
+### Full prompt 14
+
+````text
+the whole workflow pipeline that i used in my mcgill protal project in: C:\Users\Caio\OneDrive - John Abbott College\S5\Web\McGillPortal_Project for the planning and such. I think we should also do 90 and then add the trip simulation back so that I can test everything. I dont want to open a pr on untested features. SO when we are done 90 and we added the live markers, i will dowload the app on my phone and go test it manually outside to see if the tracking works. I might need 2 phones to check 2 different users at once. Maybe you can suggest a simulation so that i dont have to all of that, but i think at the end of the day a manual test will still be required
+````
+
+### Full prompt 15
+
+````text
+gate 1 trip sim: q1 yes i meant that menu q2. yes i like that idea so that one user moves and the other stays behind. This will prove most of the feature works. When thats done I will do the manual tests. Gate 1 #90: all defaults.
+````
+
+### Full prompt 16
+
+````text
+i approve. Make sure to do commits. At the end we can draft the AI logs for 88,89,90 and then open all the PRS once they are drafted and everything has been tested
+````
+
+### Full prompt 17
+
+````text
+fix 1-3. For 4, make it so that it continues trackign in the background, as people wont always be walkign with their phones on. Accept 5
+````
+
+### Full prompt 18
+
+````text
+yes you can apply the migration
+````
+
+### Full prompt 19
+
+````text
+.\gradlew.bat :androidApp:installDebug
+````
+
+### Full prompt 20
+
+````text
+is my phone connected now?
+````
+
+### Full prompt 21
+
+````text
+is it connected now? if not we can just run the desktop and the emulator its fine ill get it on thre hpone after
+````
+
+### Full prompt 22
+
+````text
+i closed it start it back i just wanted to make sure we were running the updated version of the app
+````
+
+### Full prompt 23
+
+````text
+so currenlt ythe desktop version seems a bit broken, since the map isnt even a real one its the picture one.So i think we just run two emulators
+````
+
+### Full prompt 24
+
+````text
+i tried but its not working, cant we run two emulators her eon android studio
+````
+
+### Full prompt 25
+
+````text
+the simulation is too fast so B was always at the start and then disappeared, so it didnt uopdate in time maybe. Also my location says im in th eUS right now on B so im not sure how the location sharing works
+````
+
+### Full prompt 26
+
+````text
+so right now the server seems to have a big delay (when i start the trip or join group it takes a bit before it appears on the other device). Also when i join the trip it doesnt show everyone at the starting point.Then once B starts moving it appears on the screen A. I think we shoudl also poll the server more often because its taking a bit too long to update the position
+````
+
+### Full prompt 27
+
+````text
+yea it says cant reach server error a lot and is taking even longer now. Did something happen on the server
+````
+
+### Full prompt 28
+
+````text
+cold boot all devices first then ill run the test again, if its still slow ill assume its the emulators
+````
+
+### Full prompt 29
+
+````text
+do i allow location or will that not change anything
+````
+
+### Full prompt 30
+
+````text
+ok everything is working perfeclty. But now a member can finish the trip before the host. SO when the host cancels, it shows the trip as done for the member that finished it. Maybe this is only a bug in simulation mode since it forces the user to end. If it is that then no need to fix it.
+````
+
+### Full prompt 31
+
+````text
+no what ar ethe tests for those
+````
+
+### Full prompt 32
+
+````text
+i tested 1 and 2 and they work. But when i reopen the app on B they arent on the trip anymore. They have to press join and then it starts from 0.
+````
+
+### Full prompt 33
+
+````text
+the notification is there but the rest i didnt test, defer it for after. I also cant test it on a real phone right now but if it work son the emulator its fine for now. Draft the AI logs
+````
+
+**AI output summary:**
+- The agent had no memory of the other PC's session and reconstructed the state from git and the
+  #88 validation and review reports.
+- "Something went wrong" on group creation: the group migration had never been applied to
+  Supabase. The agent set up the Supabase CLI through `npx`, found one earlier migration applied by
+  hand but missing from the migration history, marked it applied, and pushed the pending migration.
+- The share-trip error: Supabase's Postgres logs showed `group_trips_planned_minutes_check`; the
+  database still required multiples of 5 minutes after PR #111 changed the planner to 1-minute
+  steps (also breaking History saves). A migration relaxed the rule on both tables.
+- Implemented host-only trip starts with a waiting state for members, review finding 1 (a member
+  stuck outside their group after a failed load), no return trips for members or group trips, and
+  the group ending once every member has finished. `supabase/tests/groups.sql` was run in Docker
+  for the first time, with break-and-restore checks of the security rules.
+- #89: built to the Gate 2 plan (group section in the trip information, "Party of N" on History
+  cards, "Travelled with" in saved details), with deviations reported because #88 had changed.
+- #90: Gate 1 questions with defaults, a plan
+  (`docs/milestones/4/plans/90-group-members-on-the-map.md`), 7 tasks with a commit each, a review
+  with 5 findings, fixes 1–3, and background tracking (an Android location foreground service) as a
+  scope change at Gate 3.
+- During the two-emulator check: group simulations were slowed to 3 minutes, and after logcat showed
+  the Realtime websocket dropping every 15–30 s, positions were sent and reread every 2 s and the
+  group every 5 s. The agent checked the server (about 40 ms responses) and found emulator B's
+  connections stuck in `SYN_SENT`, then cold-booted the emulators at the requester's request.
+
+**Student decision / how output was used:**
+- Chose to configure the Supabase CLI instead of pasting SQL (prompt 3), allowed applying migrations
+  and said losing data was acceptable (prompts 5 and 18).
+- Asked for host-only starts with a waiting indicator (prompt 7); asked that members can't start
+  return trips and that the group end with the trip (prompt 10); then changed the trigger to "when
+  everyone finishes" because the host can already force-stop by leaving (prompt 11).
+- Asked for the McGill Portal pipeline for #90, refused to open PRs on untested features, and chose
+  the simulation idea "so that one user moves and the other stays behind" (prompts 14–15); approved
+  the plan and asked for commits (prompt 16).
+- Gate 3: fix findings 1–3, turn finding 4 into background tracking "as people wont always be
+  walkign with their phones on", accept 5 (prompt 17).
+- Rejected the desktop app as the second member because its map is the bundled picture, and chose
+  two emulators (prompts 23–24); asked to poll the server more often (prompt 26); accepted that a
+  member who finished before the host keeps a completed trip (prompt 30); deferred the rest of the
+  background test and the real-phone test (prompt 33).
+
+**Implemented result / evidence:** Local commits on `feature/88-create-join-groups` (`36be3c0` to
+`186a0df`), `feature/89-group-trip-details` (`353a4cb`, `4cdeb51`, `9a16196`) and
+`feature/90-group-map-markers` (`3de2f58` to `85969d1`). Supabase migrations
+`20261129170000_allow_any_planned_minute`, `20261129180000_end_group_when_trip_done` and
+`20261129190000_group_member_locations` applied to the linked project.
+
+**Verification:**
+- Agent-run on `feature/90-group-map-markers` before the last two timing commits:
+  `./gradlew :shared:jvmTest :shared:testAndroidHostTest` → 428/428 JVM and 334/334 Android host;
+  `:androidApp:assembleDebug :desktopApp:classes :webApp:compileKotlinJs :webApp:compileKotlinWasmJs
+  :androidApp:lintDebug` passed. After the last two commits, only the affected test classes were rerun
+  (all passed).
+- `supabase/tests/groups.sql` passed against all migrations in `postgres:17`; breaking the host-only
+  share, the participant-only History insert, the everyone-finished rule, the location read policy
+  and the location participant check each made it fail.
+- Student-run on two emulators (prompts 30–33): groups, sharing, markers, Stop sharing and the stale
+  pin "work"; the background notification appears.
+- **Not run:** the rest of the background test (steps 13–14 of
+  `docs/milestones/4/testing/90-two-member-test.md`), a real phone, and the outdoor test.
+
+**Limitations:** No conversation link. An active trip is lost when the app is swiped away (older than
+#90; a follow-up is not yet written). The Realtime drops seen on the emulators were not root-caused;
+the app now rereads on a schedule instead.
+
+**Technique record:** [M4-A6](ML4-AI-Technique-Log.md#m4-a6---finishing-88-89-and-90-live-groups-group-details-live-map-markers).
 
 ## Reflection
 

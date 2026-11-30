@@ -1,8 +1,10 @@
 package com.example.rnd_transit_mtl.data.group
 
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.group.Group
 import com.example.rnd_transit_mtl.model.group.GroupJoinCode
 import com.example.rnd_transit_mtl.model.group.GroupParticipant
+import com.example.rnd_transit_mtl.model.group.MemberLocation
 import com.example.rnd_transit_mtl.model.ids.GroupId
 import com.example.rnd_transit_mtl.model.ids.GroupTripId
 import com.example.rnd_transit_mtl.model.trip.Trip
@@ -29,6 +31,19 @@ sealed interface GroupSync {
     data object TripDone : GroupSync
 }
 
+/** Live shared positions of a group's members, from [GroupRepository.observeLocations]. */
+sealed interface LocationSync {
+    /**
+     * The latest positions from the server, one per member who is sharing.
+     *
+     * @property locations Shared positions, including the user's own.
+     */
+    data class Live(val locations: List<MemberLocation>) : LocationSync
+
+    /** The connection dropped; positions may be out of date until it reconnects. */
+    data object Reconnecting : LocationSync
+}
+
 /**
  * Why a group action failed. Each case has a message that can be shown to the user.
  *
@@ -50,6 +65,8 @@ sealed class GroupFailure(message: String) : Exception(message) {
     /** The shared trip is no longer the group's current trip. */
     class TripUnavailable : GroupFailure("That group trip is no longer available.")
 
+    /** The user isn't on the group's current trip (or has finished it), so their position isn't shared. */
+    class NotSharing : GroupFailure("Your location is shared only while you're on the group trip.")
     /** The group already has a trip in progress; a new one can be shared once everyone has finished it. */
     class TripInProgress : GroupFailure("Wait until everyone has finished the current group trip.")
 
@@ -122,6 +139,30 @@ internal interface GroupRepository {
      * @param ids Group trips to read.
      */
     suspend fun participants(ids: Set<GroupTripId>): Map<GroupTripId, List<GroupParticipant>>
+
+    /**
+     * Shares the user's latest position with their group, replacing the previous one.
+     *
+     * @param id The user's group.
+     * @param point Where the user is.
+     * @param accuracyMeters GPS accuracy radius in metres, when known.
+     * @param simulated True when the position comes from trip simulation.
+     */
+    suspend fun shareLocation(id: GroupId, point: GeoPoint, accuracyMeters: Double?, simulated: Boolean)
+
+    /**
+     * Stops sharing: the server deletes the user's position. Doing it again changes nothing.
+     *
+     * @param id The user's group.
+     */
+    suspend fun stopSharingLocation(id: GroupId)
+
+    /**
+     * Follows the group's shared positions live. Emits them once connected and after every change.
+     *
+     * @param id Group to follow.
+     */
+    fun observeLocations(id: GroupId): Flow<LocationSync>
 
     /**
      * Follows a group live. Emits a snapshot once connected and after every change.

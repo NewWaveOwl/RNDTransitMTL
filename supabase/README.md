@@ -62,6 +62,16 @@ host leaving. Without the Supabase CLI, a plain Postgres container works: run
 `tests/support/plain_postgres_auth_shim.sql` first, then every migration in
 order, then the test.
 
+## Live group locations (#90)
+
+`20261129190000_group_member_locations.sql` adds `group_member_locations`: one row
+per member holding only their latest position (no history). Current members can
+read it; nobody writes it directly. `share_location` overwrites the caller's row and
+only works for a member who started the open group's current trip and hasn't
+finished it (`GROUP_NOT_MEMBER`, `GROUP_NOT_SHARING`); `stop_sharing_location`
+deletes it. A position is also deleted when its member finishes the trip or leaves,
+and every position of a group is deleted when the group ends. The table is added
+to the `supabase_realtime` publication. `tests/groups.sql` §11–12 cover it.
 ## Profile achievements
 
 The database records the first completed event for each owner and trip ID, including
@@ -88,3 +98,11 @@ need a route on every row keep reading History. New clients still send no route 
 one. `20261130010100_serialize_group_membership.sql`: `create_group` and `join_group` take a lock per
 account, so two sessions of one account can't end up in two groups. `tests/groups_concurrency.sh`
 checks that with two overlapping sessions (set `PSQL` to the psql command for a disposable database).
+
+### Location follow-ups (PR #124 review)
+
+`20261130020000_lock_and_expire_locations.sql`: `share_location` takes the group row lock
+(`FOR SHARE`) before validating, so a send overlapping `finish_group_trip` or `leave_group` waits
+for it and is then refused instead of bringing the position back. Positions not updated for 15
+minutes are hidden from members and deleted on the next share. `tests/groups.sql` §11b covers the
+expiry; `tests/groups_concurrency.sh` also overlaps a send with a finish.
