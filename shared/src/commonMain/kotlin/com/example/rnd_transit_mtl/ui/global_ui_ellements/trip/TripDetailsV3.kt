@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
+import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
@@ -70,6 +71,8 @@ private val V3DetailsPanelSpacing = 12.dp
  * @param onReview Opens the saved trip's review editor when available.
  * @param onTripSettings Opens metadata settings for this saved trip.
  * @param onDeleteReview Requests deletion of this trip's review.
+ * @param groupSection Who travelled on a group trip; [GroupSectionState.Solo] shows no section.
+ * @param onRetryGroup Reads the group details again after a failure, or null.
  */
 @Composable
 fun TripDetailsV3(
@@ -83,6 +86,8 @@ fun TripDetailsV3(
     onReview: (() -> Unit)? = null,
     onTripSettings: (() -> Unit)? = null,
     onDeleteReview: (() -> Unit)? = null,
+    groupSection: GroupSectionState = GroupSectionState.Solo,
+    onRetryGroup: (() -> Unit)? = null,
 ) {
     val liveMap = LocalTransitMap.current != null
     Column(modifier.fillMaxSize().background(TransitWhite)) {
@@ -102,6 +107,8 @@ fun TripDetailsV3(
             onDeleteReview = onDeleteReview,
             onRepeat = onRepeat,
             onEditCopy = onEditCopy,
+            groupSection = groupSection,
+            onRetryGroup = onRetryGroup,
         )
     }
 }
@@ -182,6 +189,8 @@ private fun TripDetailsMapSection(
  * @param onReview Optional callback to open or edit the trip's review.
  * @param onRepeat Called to repeat this trip as a fresh proposal.
  * @param onEditCopy Called to copy these settings into the planner.
+ * @param groupSection Who travelled on a group trip.
+ * @param onRetryGroup Reads the group details again after a failure, or null.
  */
 @Composable
 private fun TripDetailsSummaryPanel(
@@ -194,6 +203,8 @@ private fun TripDetailsSummaryPanel(
     onEditCopy: () -> Unit,
     onTripSettings: (() -> Unit)?,
     onDeleteReview: (() -> Unit)?,
+    groupSection: GroupSectionState,
+    onRetryGroup: (() -> Unit)?,
 ) {
     var expanded by rememberSaveable(trip.id.value) { mutableStateOf(true) }
     Column(
@@ -249,6 +260,12 @@ private fun TripDetailsSummaryPanel(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(v3TransportText(trip), color = TransitWhite, fontSize = 18.sp)
+                GroupTripSection(
+                    state = groupSection,
+                    title = "Travelled with",
+                    contentColor = TransitWhite,
+                    onRetry = onRetryGroup,
+                )
                 if (onTripSettings != null) V3Button("Trip settings", onTripSettings, enabled, true)
                 val review = trip.review
                 if (!cancelled) TripReviewSummary(review = review, linksEnabled = enabled)

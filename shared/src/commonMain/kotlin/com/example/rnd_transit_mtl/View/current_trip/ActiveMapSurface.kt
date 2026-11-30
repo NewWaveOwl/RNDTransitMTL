@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.geo.uncertaintyRing
+import com.example.rnd_transit_mtl.model.group.GroupMapMarker
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.MockTripMap
@@ -36,6 +37,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.mapLegs
  * @param topInset Measured top overlay height in dp reserved for camera framing.
  * @param bottomInset Measured bottom sheet height in dp reserved for camera framing.
  * @param onManualCameraMove Callback invoked when a user gesture detaches follow-position tracking.
+ * @param groupMarkers Other group members on the trip; empty for a solo trip.
  */
 @Composable
 internal fun ActiveMapSurface(
@@ -52,6 +54,7 @@ internal fun ActiveMapSurface(
     topInset: Dp,
     bottomInset: Dp,
     onManualCameraMove: () -> Unit,
+    groupMarkers: List<GroupMapMarker> = emptyList(),
     cameraInsetsReady: Boolean = topInset > 0.dp && bottomInset > 0.dp,
 ) {
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
@@ -72,6 +75,7 @@ internal fun ActiveMapSurface(
                 bottomInset = bottomInset,
                 sharedTripFlow = true,
                 cameraInsetsReady = cameraInsetsReady,
+                groupMarkers = groupMarkers,
             ),
             modifier = Modifier.fillMaxSize(),
         ) {}
@@ -106,6 +110,7 @@ internal fun ActiveMapSurface(
             recenterRequest = recenterRequest,
             topInset = topInset,
             bottomInset = bottomInset,
+            groupMarkers = groupMarkers,
             imageBounds = imageBounds,
             modifier = Modifier.fillMaxSize(),
         )

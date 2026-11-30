@@ -30,8 +30,8 @@ internal val LocalNavigationBarPadding = staticCompositionLocalOf<PaddingValues?
  * Compass or Together navigation.
  * @param onOpenCompass Working Compass navigation callback, or null
  * while that feature is unavailable.
- * @param onOpenTogether Working Together navigation callback, or null
- * while that feature is unavailable.
+ * @param onOpenTogether Together navigation callback; null opens the
+ * Together screen.
  * @param showTopBar Whether to show shared header navigation; false at the initial account gate.
  * @param contentHandlesBarPadding Whether Router applies the shared bar insets per destination.
  * @param content Destination content.
@@ -55,11 +55,13 @@ fun MainLayout(
     val isCompass = currentKey == CompassScreenKey
     var controlsVisible by remember(currentKey) { mutableStateOf(false) }
     val openCompass = onOpenCompass ?: { navigator.open(CompassScreenKey) }
+    val openTogether = onOpenTogether ?: { navigator.open(TogetherScreenKey) }
     val showBottomBar = !isCompass || controlsVisible
     var previousHeaderKey by remember { mutableStateOf<ScreenKey?>(MainScreenKey) }
 
     val displayedTab = selectedTab ?: when (currentKey) {
         CompassScreenKey -> MainViewTab.Compass
+        TogetherScreenKey -> MainViewTab.Together
         MainScreenKey -> MainViewTab.Map
         is CurrentTripScreenKey -> MainViewTab.Map
         else -> null
@@ -75,7 +77,7 @@ fun MainLayout(
     val enabledTabs = buildSet {
         add(MainViewTab.Map)
         add(MainViewTab.Compass)
-        if (onOpenTogether != null) add(MainViewTab.Together)
+        add(MainViewTab.Together)
     }
 
     Scaffold(
@@ -128,7 +130,7 @@ fun MainLayout(
                             }
 
                             MainViewTab.Together ->
-                                onOpenTogether?.invoke()
+                                openTogether()
                         }
                     }
                 }

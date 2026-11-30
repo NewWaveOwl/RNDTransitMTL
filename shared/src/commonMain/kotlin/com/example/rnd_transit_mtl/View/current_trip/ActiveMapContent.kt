@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.ViewModels.together.SharingStatus
+import com.example.rnd_transit_mtl.model.group.GroupMapMarker
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.model.trip.compactGuidanceAt
@@ -109,6 +111,10 @@ enum class TripLocationState {
  * @param userPosition Measured location or an explicitly labelled estimate along the route.
  * @param onRequestLocation Requests a fresh reading or permission for recentering.
  * @param userUncertaintyMeters Optional uncertainty radius in metres around [userPosition].
+ * @param groupMarkers Other group members on the map; empty for a solo trip.
+ * @param groupSharing Whether the user's position goes to the group; Off shows no line.
+ * @param onStopSharing Stops sharing the user's position.
+ * @param onResumeSharing Shares it again.
  */
 @Composable
 fun ActiveMapContent(
@@ -130,6 +136,10 @@ fun ActiveMapContent(
     userPosition: GeoPoint? = null,
     onRequestLocation: () -> Unit = {},
     userUncertaintyMeters: Double? = null,
+    groupMarkers: List<GroupMapMarker> = emptyList(),
+    groupSharing: SharingStatus = SharingStatus.Off,
+    onStopSharing: () -> Unit = {},
+    onResumeSharing: () -> Unit = {},
 ) {
     val fraction = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
     val completed = fraction >= 1f
@@ -254,6 +264,7 @@ fun ActiveMapContent(
             topInset = with(density) { headerHeight.toDp() },
             bottomInset = with(density) { panelHeight.toDp() },
             onManualCameraMove = { followPosition = false },
+            groupMarkers = groupMarkers,
         )
 
         Column(Modifier.fillMaxSize()) {
@@ -290,6 +301,12 @@ fun ActiveMapContent(
                     }
                     if (!mainOverview) {
                         ActiveMapLocationWarning(locationState = locationState, staleMessage = staleMessage)
+                        GroupSharingNotice(
+                            status = groupSharing,
+                            enabled = actionsEnabled,
+                            onStop = onStopSharing,
+                            onResume = onResumeSharing,
+                        )
                     }
                 }
 

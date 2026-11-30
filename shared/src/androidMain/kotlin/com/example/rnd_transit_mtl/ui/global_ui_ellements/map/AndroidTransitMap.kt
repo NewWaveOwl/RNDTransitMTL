@@ -1,5 +1,11 @@
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.rnd_transit_mtl.data.location.AndroidBackgroundTracking
+import com.example.rnd_transit_mtl.data.location.LocalBackgroundTracking
 import android.net.ConnectivityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -143,6 +149,24 @@ fun ProvideAndroidTransitMap(
                 .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
         }
         val latestMapReady by rememberUpdatedState(onMapReady)
+        // Group trips keep sharing the position with the screen off (#90).
+        val context = LocalContext.current.applicationContext
+        val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+        val backgroundTracking = remember(session, context) {
+            AndroidBackgroundTracking(
+                context = context,
+                setSessionTracking = { session.keepTrackingInBackground = it },
+                askNotificationPermission = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                },
+            )
+        }
+        // Location permission granted mid-trip: start the background service a missing permission blocked.
+        LaunchedEffect(backgroundTracking, session.permitted) {
+            if (session.permitted) backgroundTracking.onLocationPermissionChanged()
+        }
         val tripFlowMap = remember(styleUrl, session) {
             movableContentOf { data: TransitMapData, modifier: Modifier, active: Boolean ->
                 AndroidTransitMap(data, styleUrl, session, modifier, active = active, onFirstFrame = { latestMapReady() })
@@ -161,6 +185,7 @@ fun ProvideAndroidTransitMap(
                 )
             },
             LocalPlannerLocation provides session,
+            LocalBackgroundTracking provides backgroundTracking,
             LocalCompassHeadings provides compassHeadings,
             LocalTransitMap provides { data, modifier ->
                 if (data.sharedTripFlow) {
@@ -390,6 +415,7 @@ private fun AndroidTransitMap(
                         data.userPosition?.let { UserPointer(it, rotation) }
                     }
                     selectedOrigin?.let { OriginMarker(it) }
+                    data.groupMarkers.forEach { GroupMemberMarker(it) }
                     if (trip != null && map.style.loadState == StyleLoadState.Ready) {
                         if (trip.explorationWaypoints.isEmpty()) DestinationMarker(trip.destination.point)
                         else trip.explorationWaypoints.forEach { DestinationMarker(it.point) }

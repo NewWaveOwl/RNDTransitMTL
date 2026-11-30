@@ -8,6 +8,12 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 
 /**
+ * Real time a group trip's simulation takes, in milliseconds: slow enough for the other members
+ * to see the position move and update (about 36 shared positions at one per 5 s).
+ */
+internal const val GROUP_TRIP_PLAYBACK_MILLIS: Long = 180_000L
+
+/**
  * Measures active simulation time for one stored trip.
  *
  * This object is transient. Its time marks are never saved.
@@ -15,12 +21,21 @@ import kotlin.time.TimeSource
  *
  * The screen owns frame scheduling, lifecycle observation, and navigation.
  * All methods must be called on the UI thread.
+ *
+ * @param playbackDurationMillis Real time the whole simulated trip takes to play. The simulated
+ * trip is always [TRIP_SIMULATION_DURATION_MILLIS] long; a longer playback slows it down. Group
+ * trips use [GROUP_TRIP_PLAYBACK_MILLIS] so the other members can watch the position move (#90).
  */
 internal class ActiveTripSimulation(
     private val tripsStore: TripsStore,
     private val tripId: TripId,
-    private val timeSource: TimeSource = TimeSource.Monotonic
+    private val timeSource: TimeSource = TimeSource.Monotonic,
+    private val playbackDurationMillis: Long = TRIP_SIMULATION_DURATION_MILLIS,
 ) {
+    init {
+        require(playbackDurationMillis > 0L) { "Playback must take some time." }
+    }
+
     /**
      * Identifies one continuous active interval.
      *
@@ -99,10 +114,12 @@ internal class ActiveTripSimulation(
             TRIP_SIMULATION_DURATION_MILLIS -
                     session.initialElapsedMillis
 
-        val measuredMillis = session.startedAt
+        val realMillis = session.startedAt
             .elapsedNow()
             .inWholeMilliseconds
             .coerceAtLeast(0L)
+        // Real time scaled to simulated time: 1:1 by default, slower for group trips.
+        val measuredMillis = (realMillis * TRIP_SIMULATION_DURATION_MILLIS / playbackDurationMillis)
             .coerceAtMost(availableMillis)
 
         val totalElapsedMillis =

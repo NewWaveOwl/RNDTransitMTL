@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -33,7 +34,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.rnd_transit_mtl.ViewModels.together.GroupLocationFeed
+import com.example.rnd_transit_mtl.ViewModels.together.GroupLocationsViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.LocalGroupLocations
+import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.TogetherViewModel
 import androidx.navigation3.runtime.rememberNavBackStack
 import com.example.rnd_transit_mtl.View.authentication.AuthScreen
 import com.example.rnd_transit_mtl.ViewModels.authentication.AuthViewModel
@@ -52,6 +60,9 @@ import com.example.rnd_transit_mtl.data.trips.GuestTripTransfers
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
 import com.example.rnd_transit_mtl.data.trips.TripRepository
+import com.example.rnd_transit_mtl.data.group.GroupRepository
+import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
+import com.example.rnd_transit_mtl.data.group.SupabaseGroupRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.layout.MainLayout
 import com.example.rnd_transit_mtl.layout.aboveNavigationBar
@@ -107,6 +118,7 @@ fun App(
         authRepository = remember { SupabaseAuthRepository() },
         generationEndpoint = generationEndpoint,
         tripRepository = { SupabaseTripRepository(it) },
+        groupRepository = { SupabaseGroupRepository(it) },
         generationRequiresAuth = generationRequiresAuth,
         achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
     )
@@ -117,6 +129,7 @@ internal fun App(
     authRepository: AuthRepository,
     generationEndpoint: String? = null,
     tripRepository: ((UserId) -> TripRepository)? = null,
+    groupRepository: ((UserId) -> GroupRepository)? = null,
     generationRequiresAuth: Boolean = true,
     achievementRepository: AchievementRepository? = null,
 ) {
@@ -282,6 +295,37 @@ internal fun App(
                 owner?.let { AccountRepository(UserId(it)) }
             }
 
+            // Groups need an account; guests get none.
+            val accountGroups = remember(owner, groupRepository) {
+                owner?.let { groupRepository?.invoke(UserId(it)) }
+            }
+            // One group state per account, shared by the Together tab and the planner.
+            // Its store is cleared when the account changes, which stops live updates.
+            val groupStateOwner = remember(accountGroups, tripsStore) {
+                object : ViewModelStoreOwner {
+                    override val viewModelStore = ViewModelStore()
+                }
+            }
+            DisposableEffect(groupStateOwner) {
+                onDispose { groupStateOwner.viewModelStore.clear() }
+            }
+            val togetherViewModel = accountGroups?.let { repository ->
+                viewModel(viewModelStoreOwner = groupStateOwner) { TogetherViewModel(repository, tripsStore) }
+            }
+            // Live member positions on the group trip (#90), in the same per-account store.
+            val groupLocations = accountGroups?.let { repository ->
+                viewModel(viewModelStoreOwner = groupStateOwner) { GroupLocationsViewModel(repository, tripsStore) }
+            }
+            GroupLocationFeed(groupLocations, togetherViewModel, tripsStore, debugMode)
+            // Each finished group trip is reported; the group ends once everyone has finished.
+            LaunchedEffect(togetherViewModel, tripsStore) {
+                val viewModel = togetherViewModel ?: return@LaunchedEffect
+                snapshotFlow {
+                    val trips = tripsStore.state.value
+                    listOf(trips.activeTrip?.trip?.id, trips.activeTrip?.trip?.groupTripId) +
+                        trips.completedTrips.map { it.id } + trips.cancelledTrips.map { it.id }
+                }.collect { viewModel.onTripsChanged() }
+            }
             var transferStatus by remember(owner) { mutableStateOf<String?>(null) }
             var transferRetry by remember(owner) { mutableStateOf(0) }
             val signedIn = accountSession.value as? AccountSession.SignedIn
@@ -356,6 +400,9 @@ internal fun App(
                 LocalAuthRepository provides signupAuth,
                 LocalAccountSession provides accountSession.value,
                 LocalAccountRepository provides accountRepository,
+                LocalTogetherViewModel provides togetherViewModel,
+                LocalGroupLocations provides groupLocations,
+                LocalGroupRepository provides accountGroups,
             ) {
                 Box(Modifier.fillMaxSize()) {
                 val showAccountScreen =

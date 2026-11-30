@@ -121,3 +121,47 @@ confirmed. Git records **Artem Sova** as author of commits `2aac1bb` and
 | Time | Student-estimated active interaction and debugging time [Not documented]. Transcript and commit timestamps are not estimates of total student work time. |
 | Outcome | PR [#113](https://github.com/NewWaveOwl/RNDTransitMTL/pull/113) (`[AI-Cleanup] Refactor composables, extract long functions, and refresh docs (#97)`) is open on `refactor/97-code-cleanup-and-docs` targeting `main` with `Closes #97` verified via GitHub API, plus this ML4 AI log commit. Pre-existing local WIP remained intact. PR review, merge, and issue #97 auto-close remain pending. |
 | Productivity / learning reflection | [Student reflection needed]: usefulness of AI-assisted multi-file refactoring and doc auditing, trust in automated splits, time saved or wasted, and what the student would change next time. |
+
+## M4-A5 - Live groups through the McGill Portal R-PIV pipeline (#88, #89)
+
+**Contributor:** Nunes, Caio Pinheiro (`@CaioNunes56`).
+
+**Date:** 2026-11-27.
+
+**Conversation(s):** Claude Code session; [Conversation link needed].
+
+**Decision record / full prompts:** [M4-A5](ML4-AI-Decision-Log.md#m4-a5---live-groups-through-the-mcgill-portal-r-piv-pipeline-88-89).
+
+| Field | Record |
+| --- | --- |
+| Challenge addressed / context | ML4-02: create/join live groups with a shared trip (#88), then show group details in the trip tab and history (#89), as one backend + frontend slice. |
+| AI(s) used | Claude Code with Claude Opus 5.5. No subagents. |
+| Observable prompting pattern | Reused the requester's own multi-step AI workflow (the McGill Portal R-PIV pipeline): triage → prime (restate + numbered questions with defaults) → plan → approval gate → task-by-task implementation with one commit each → validation → review. The requester answered by question number and overrode defaults where they had a reason. |
+| Techniques deliberately used | [Student reflection needed]. Observable: reusing a prepared workflow, question gates with defaults, design discussion before planning, and a supplied mockup as the UI spec. |
+| Iterations | Five human prompts. Two design changes came from the requester (Realtime; the shared group-trip table, option A). |
+| Debugging / refinement | The agent corrected its own claim that the History row could double as the participation record (owner-only RLS); fixed a missing comma in `TripDto.kt`; renamed PL/pgSQL variables that clashed with column names in the SQL test; and fixed a broken placeholder in a ViewModel test before running it. |
+| Verification | See the decision log: full Gradle suite and lint green; the SQL test, live Realtime and a two-device check have not run yet. |
+| Outcome | #88 implemented on `feature/88-create-join-groups` (local, not pushed); #89 planned. |
+| Productivity / learning reflection | [Student reflection needed]. |
+
+## M4-A6 - Finishing #88, #89 and #90 (live groups, group details, live map markers)
+
+**Contributor:** Caio
+**Date:** 2026-11-29
+**Conversation(s):** [Conversation link needed]
+**Decision record / full prompts:** [ML4-AI-Decision-Log.md, M4-A6](ML4-AI-Decision-Log.md#m4-a6---finishing-88-89-and-90-live-groups-group-details-live-map-markers)
+
+| Field | Student record |
+| --- | --- |
+| Challenge addressed / context | Make the group feature work end to end on the live Supabase project, finish #88, implement #89 (group details) and #90 (live labeled map markers), and test with two simulated members. |
+| AI(s) used | Claude Code (Claude Opus 5.5), one session, no subagents. No other AIs documented. |
+| Techniques deliberately used | [Student reflection needed]. Observable: reused a documented workflow (the McGill Portal R-PIV pipeline with human gates, prompt 14); answered gate questions by ID and took defaults (prompts 15, 17); limited scope explicitly ("I dont want to open a pr on untested features", prompt 14). |
+| Iterations | 33 prompts, excluding automatic notifications. Main loops: share-trip error → logs → migration; the group-ending rule changed once (prompt 11); the desk check drove three changes (slower group simulation, more frequent rereads, emulator setup). |
+| Debugging / refinement | Failures were found from Supabase's Postgres and gateway logs and Android logcat; SQL security rules were tested by breaking them; a passing UI test whose screenshot showed no pins was investigated before being trusted. |
+| Failed / rejected approaches | The desktop app as the second member (rejected by the student: picture map); a second read-only instance of the same emulator (refused by the emulator); "the host finishing ends the group" (replaced by "everyone finishes"). |
+| Strategy changes | Realtime-only updates → scheduled rereads after logcat showed websocket drops; phone test → two emulators after USB debugging authorization failed. |
+| Verification | Agent: unit and UI tests, builds, lint, the SQL test in Docker. Student: the two-emulator desk check described in the decision log. |
+| Code impact | [Student reflection needed]. Factual: about 45 source, test, SQL and doc files across the three branches; most of the code was written by the AI. |
+| Time | About 174 active minutes per the prompt-hook timeline (breaks over 10 min excluded); [Student estimate needed]. |
+| Outcome | #88 fixed and finished, #89 and #90 implemented and committed locally; three migrations applied; PRs not opened yet. |
+| Productivity / learning reflection | [Student reflection needed] |

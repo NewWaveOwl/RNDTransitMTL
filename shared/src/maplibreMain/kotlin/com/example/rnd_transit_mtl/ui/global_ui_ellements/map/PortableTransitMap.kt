@@ -187,6 +187,8 @@ internal fun PortableTransitMap(data: TransitMapData, modifier: Modifier, isOffl
                 },
                 overlay = {
                     displayedPin?.let { OriginMarker(it) }
+                    // Other group members on the trip (#90), as on Android.
+                    data.groupMarkers.forEach { GroupMemberMarker(it) }
                     if (trip != null) {
                         val waypoints = trip.explorationWaypoints
                         if (waypoints.isEmpty()) DestinationMarker(trip.destination.point)

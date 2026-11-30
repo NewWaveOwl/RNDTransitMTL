@@ -34,6 +34,9 @@ private val GoBoxStandardHeight = 96.dp
 private val GoBoxContentHorizontalPadding = 8.dp
 private val GoBoxActionWidth = 60.dp
 private val GoBoxResumeActionWidth = 84.dp
+
+/** Word labels that need the wider action slot and smaller text. */
+private val GoBoxWordLabels = setOf("Resume trip", "Join trip", "Waiting")
 private val GoBoxDividerWidth = 1.dp
 private val GoBoxCompactDividerHeight = 48.dp
 private val GoBoxStandardDividerHeight = 58.dp
@@ -102,7 +105,7 @@ internal fun GOBox(
         ControlDivider(layoutScale, compact)
         Box(
             modifier = Modifier
-                .width(if (actionLabel == "Resume trip") GoBoxResumeActionWidth else GoBoxActionWidth)
+                .width(if (actionLabel in GoBoxWordLabels) GoBoxResumeActionWidth else GoBoxActionWidth)
                 .fillMaxHeight()
                 .clickable(
                     enabled = actionEnabled,
@@ -116,7 +119,7 @@ internal fun GOBox(
                 text = actionLabel,
                 fontWeight = FontWeight.Bold,
                 color = TransitWhite.copy(alpha = if (actionEnabled) 1f else 0.5f),
-                fontSize = (if (actionLabel == "Resume trip") 16.sp else 22.sp) * layoutScale,
+                fontSize = (if (actionLabel in GoBoxWordLabels) 16.sp else 22.sp) * layoutScale,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
             )

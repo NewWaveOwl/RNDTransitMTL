@@ -93,6 +93,8 @@ private const val RETURN_SEARCH_SWEEP_DURATION_MILLIS = 1800
  * @param modifier Parent layout constraints.
  * @param syncPending Whether the outbound record is still awaiting cloud acknowledgement.
  * @param errorMessage Additional coordinator feedback.
+ * @param returnUnavailableMessage Why a return can't be offered (for example in a group),
+ * shown instead of the return options; null offers them.
  */
 @Composable
 internal fun TripReturnFlowContent(
@@ -108,6 +110,7 @@ internal fun TripReturnFlowContent(
     modifier: Modifier = Modifier,
     syncPending: Boolean = false,
     errorMessage: String? = null,
+    returnUnavailableMessage: String? = null,
 ) {
     val page = modifier.onPreviewKeyEvent {
         if (enabled && state.phase != ReturnPhase.Arrival && it.type == KeyEventType.KeyDown && it.key == Key.Escape) {
@@ -129,8 +132,12 @@ internal fun TripReturnFlowContent(
             syncPending = syncPending,
             celebrate = !state.hasRequested,
             returnControls = {
-                Text("Return to starting point · Trip #${outbound.id.value.takeLast(3)}", color = TransitWhite, fontSize = 14.sp)
-                ReturnOptionControl(enabled, onFind)
+                if (returnUnavailableMessage != null) {
+                    Text(returnUnavailableMessage, color = TransitWhite, fontSize = 14.sp)
+                } else {
+                    Text("Return to starting point · Trip #${outbound.id.value.takeLast(3)}", color = TransitWhite, fontSize = 14.sp)
+                    ReturnOptionControl(enabled, onFind)
+                }
             },
         )
         return

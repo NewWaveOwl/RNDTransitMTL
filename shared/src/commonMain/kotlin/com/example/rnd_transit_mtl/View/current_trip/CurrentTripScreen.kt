@@ -21,16 +21,30 @@ import com.example.rnd_transit_mtl.ViewModels.current_trip.CurrentTripLocationVi
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnPhase
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnTransportCatalogue
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnTripViewModel
+import com.example.rnd_transit_mtl.ViewModels.current_trip.liveGroupSection
+import com.example.rnd_transit_mtl.ViewModels.together.LocalGroupLocations
+import com.example.rnd_transit_mtl.ViewModels.together.SharingStatus
+import com.example.rnd_transit_mtl.model.group.groupMapMarkers
+import androidx.compose.runtime.produceState
+import kotlin.time.Clock
+import kotlinx.coroutines.delay
+import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.PlannerGroupGate
+import com.example.rnd_transit_mtl.ViewModels.together.plannerGroupGate
+import com.example.rnd_transit_mtl.data.authentication.AccountSession
+import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
 import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
 import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
 import com.example.rnd_transit_mtl.model.ids.TripId
+import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.simulation.ActiveTripSimulation
+import com.example.rnd_transit_mtl.simulation.GROUP_TRIP_PLAYBACK_MILLIS
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.suggestTripName
@@ -39,6 +53,8 @@ import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
 
 // Layout settings — delegated to CurrentTripContent, TripReturnFlowContent, BackAtStartContent, and CurrentTripUnavailableContent.
+// Timing settings — how often other members' markers are rechecked for staleness, in milliseconds.
+private const val GROUP_MARKER_REFRESH_MILLIS = 5_000L
 
 /**
  * Coordinates one active or completed trip, with playback only after an explicit debug choice.
@@ -100,6 +116,31 @@ fun CurrentTripScreen(
         })
     }
     val returnState by returnModel.state.collectAsStateWithLifecycle()
+    // Only the group's host starts trips, and a group trip ends with the group.
+    val togetherViewModel = LocalTogetherViewModel.current
+    val togetherState = togetherViewModel?.state?.collectAsStateWithLifecycle()?.value
+    val signedInUser = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
+    // Other members' live positions (#90); recomputed every few seconds so markers turn stale on time.
+    val groupLocations = LocalGroupLocations.current
+    val locationsState = groupLocations?.state?.collectAsStateWithLifecycle()?.value
+    val clockMillis by produceState(Clock.System.now().toEpochMilliseconds()) {
+        while (true) {
+            delay(GROUP_MARKER_REFRESH_MILLIS)
+            value = Clock.System.now().toEpochMilliseconds()
+        }
+    }
+    val groupMarkers = run {
+        val group = togetherState?.group
+        if (group == null || signedInUser == null || locationsState == null) emptyList()
+        else groupMapMarkers(locationsState.locations, group, signedInUser, clockMillis)
+    }
+    val returnUnavailableMessage = when {
+        completedTrip?.groupTripId != null ->
+            "Group trips have no return trip. The group ends when everyone has finished."
+        plannerGroupGate(togetherState?.group, signedInUser, emptyList(), togetherState?.finishedTripId) != PlannerGroupGate.Open ->
+            "Only the group's host can start trips, so there's no return trip while you're in a group."
+        else -> null
+    }
     LaunchedEffect(isDestinationActive) { if (!isDestinationActive) returnModel.cancelReturn() }
     val returnBackState = rememberNavigationEventState(currentInfo = NavigationEventInfo.None)
     NavigationBackHandler(
@@ -120,7 +161,15 @@ fun CurrentTripScreen(
         (elapsedMillis.toFloat() / TRIP_SIMULATION_DURATION_MILLIS.toFloat()).coerceIn(0f, 1f)
     }
     val hasActiveTrip = activeState != null
-    val simulation = remember(tripsStore, trip.id) { ActiveTripSimulation(tripsStore = tripsStore, tripId = trip.id) }
+    // Group trips play slowly so the other members see the simulated position move (#90).
+    val groupTrip = (currentState.activeTrip?.trip?.takeIf { it.id == trip.id } ?: trip).groupTripId != null
+    val simulation = remember(tripsStore, trip.id, groupTrip) {
+        ActiveTripSimulation(
+            tripsStore = tripsStore,
+            tripId = trip.id,
+            playbackDurationMillis = if (groupTrip) GROUP_TRIP_PLAYBACK_MILLIS else TRIP_SIMULATION_DURATION_MILLIS,
+        )
+    }
     var isAppResumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     var operationMessage by remember(trip.id) { mutableStateOf<String?>(null) }
 
@@ -227,7 +276,7 @@ fun CurrentTripScreen(
                     state = returnState,
                     enabled = actionsEnabled,
                     onFind = { option ->
-                        if (actionsEnabled) {
+                        if (actionsEnabled && returnUnavailableMessage == null) {
                             operationMessage = null
                             val fix = if (simulationEnabled) null else location?.fix?.takeIf { location.containsPoint(it.point) }
                             returnModel.findReturn(option, fix)
@@ -238,7 +287,10 @@ fun CurrentTripScreen(
                         operationMessage = null
                     },
                     onStart = {
-                        if (actionsEnabled) {
+                        if (actionsEnabled && returnUnavailableMessage != null) {
+                            returnModel.cancelReturn()
+                            operationMessage = returnUnavailableMessage
+                        } else if (actionsEnabled) {
                             when (val result = returnModel.startReturn()) {
                                 TripActionResult.Applied -> if (!navigation.resumeActiveTrip()) {
                                     operationMessage = "Your return is ready. Tap Start return trip to reopen it."
@@ -254,6 +306,7 @@ fun CurrentTripScreen(
                     modifier = modifier,
                     syncPending = trip.id in currentState.pendingFinalTripIds,
                     errorMessage = operationMessage,
+                    returnUnavailableMessage = returnUnavailableMessage,
                 )
             }
         }
@@ -335,6 +388,12 @@ fun CurrentTripScreen(
             onRequestLocation = { location?.request() },
             locationState = mapTripLocationState(simulationEnabled, locationState),
             staleMessage = resolveTripStaleMessage(simulationEnabled, locationState),
+            groupSection = liveGroupSection(storedTrip, togetherState, signedInUser),
+            onRetryGroup = togetherViewModel?.let { it::reload },
+            groupMarkers = groupMarkers.takeIf { storedTrip.groupTripId != null }.orEmpty(),
+            groupSharing = locationsState?.sharing ?: SharingStatus.Off,
+            onStopSharing = { groupLocations?.stopSharing() },
+            onResumeSharing = { groupLocations?.resumeSharing() },
             modifier = modifier,
         )
     }

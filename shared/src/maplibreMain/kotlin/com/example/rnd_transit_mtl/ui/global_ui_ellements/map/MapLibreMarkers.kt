@@ -1,5 +1,7 @@
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
+import com.example.rnd_transit_mtl.model.group.GroupMapMarker
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
@@ -122,6 +124,17 @@ internal fun MapOverlayScope.UserPointer(point: GeoPoint, rotation: Float = 0f) 
     }
 }
 
+/**
+ * Draws another group member's labeled pin at their shared position (#90).
+ *
+ * @receiver MapLibre overlay scope positioning composable markers over the map viewport.
+ * @param marker The member's position, label and staleness.
+ */
+@Composable
+internal fun MapOverlayScope.GroupMemberMarker(marker: GroupMapMarker) {
+    GroupMemberPin(marker, Modifier.placedAt(marker.point.position()).zIndex(0.5f))
+}
+
 /** Draws the starting-point pin overlay at [point]. */
 @Composable
 internal fun MapOverlayScope.OriginMarker(point: GeoPoint) {
@@ -174,39 +187,6 @@ internal fun linesGeoJson(geometry: List<List<GeoPoint>>): String {
         line.joinToString(",", prefix = "[", postfix = "]") { it.coordinates() }
     }
     return """{"type":"MultiLineString","coordinates":[$lines]}"""
-}
-
-/**
- * Interpolates a geographic position along route [segments] at normalized [progress] (`0f..1f`).
- *
- * @param segments Consecutive coordinate pairs forming the route geometry.
- * @param distances Precomputed segment lengths in metres matching [segments].
- * @param progress Fraction along the total route length from `0f` to `1f`.
- * @return Interpolated coordinate, or null when [segments] is empty.
- */
-internal fun positionAlongRoute(
-    segments: List<Pair<GeoPoint, GeoPoint>>,
-    distances: List<Double>,
-    progress: Float,
-): GeoPoint? {
-    if (segments.isEmpty()) return null
-    val fraction = progress.coerceIn(0f, 1f)
-    if (fraction == 0f) return segments.first().first
-    if (fraction == 1f) return segments.last().second
-    var remaining = distances.sum() * fraction
-    for ((index, segment) in segments.withIndex()) {
-        val distance = distances[index]
-        if (distance > 0.0 && remaining <= distance) {
-            val (start, end) = segment
-            val t = remaining / distance
-            return GeoPoint(
-                start.latitude + (end.latitude - start.latitude) * t,
-                start.longitude + (end.longitude - start.longitude) * t,
-            )
-        }
-        remaining -= distance
-    }
-    return segments.last().second
 }
 
 /** Computes the bounding box enclosing all coordinates across [legs], or null if empty. */
