@@ -49,6 +49,9 @@ sealed class GroupFailure(message: String) : Exception(message) {
     /** The shared trip is no longer the group's current trip. */
     class TripUnavailable : GroupFailure("That group trip is no longer available.")
 
+    /** The group already has a trip in progress; a new one can be shared once everyone has finished it. */
+    class TripInProgress : GroupFailure("Wait until everyone has finished the current group trip.")
+
     /** The server could not find a free code. Trying again normally works. */
     class CodeGenerationFailed : GroupFailure("Couldn't create a group code. Please try again.")
 

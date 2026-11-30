@@ -245,6 +245,17 @@ class TogetherViewModelTest {
             assertEquals(listOf(shared), repository.finished, "The group must not wait for a host who finished")
             assertEquals(shared, viewModel.state.value.group?.currentTripId)
             assertNull(store.snapshot().completedTrips.single().groupTripId, "The ended trip stays a solo record")
+
+            // The host still waits for the others: no second route while a member is on the first.
+            val past = store.snapshot().completedTrips
+            assertEquals(shared, viewModel.state.value.finishedTripId)
+            assertEquals(
+                PlannerGroupGate.WaitForOthersToFinish,
+                plannerGroupGate(viewModel.state.value.group, host, past, viewModel.state.value.finishedTripId),
+            )
+            assertEquals(TogetherTripAction.WaitForOthersToFinish, togetherTripAction(viewModel.state.value, host, null, past))
+            val nextSolo = trip.copy(id = TripId("next-solo"))
+            assertEquals(TogetherTripAction.WaitForOthersToFinish, togetherTripAction(viewModel.state.value, host, nextSolo, past))
         }
     }
 
@@ -375,6 +386,8 @@ class TogetherViewModelTest {
         assertEquals(TogetherTripAction.None, togetherTripAction(TogetherUiState(), host, trip))
         assertEquals(TogetherTripAction.None, togetherTripAction(inGroup, host, null))
         assertEquals(TogetherTripAction.ShareActiveTrip, togetherTripAction(inGroup, host, trip))
+        // One group trip at a time: no second share while the group has a current trip.
+        assertEquals(TogetherTripAction.None, togetherTripAction(sharedGroup, host, trip))
         assertEquals(TogetherTripAction.None, togetherTripAction(inGroup, host, returnTrip))
         assertEquals(TogetherTripAction.OnGroupTrip, togetherTripAction(sharedGroup, host, onGroupTrip))
         assertEquals(TogetherTripAction.WaitForHost, togetherTripAction(inGroup, member, null))
