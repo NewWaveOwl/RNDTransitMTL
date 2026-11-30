@@ -17,6 +17,10 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.boundedTripProgress
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatDemoDistanceKm
+import com.example.rnd_transit_mtl.ViewModels.together.SharingStatus
+import com.example.rnd_transit_mtl.model.group.GroupMapMarker
+import com.example.rnd_transit_mtl.model.group.GroupSectionState
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripSection
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripInformationPanel
 
 // Layout settings — maximum fraction of the viewport used by scrollable trip information.
@@ -28,6 +32,12 @@ private const val TripInformationMaximumHeightFraction = 0.6f
  * @param simulationEnabled Whether debug playback and its manual finish action are available.
  * @param userPosition GPS point or an explicitly labelled estimate along the saved route.
  * @param onRequestLocation Requests a reading or permission when the user presses recenter.
+ * @param groupSection Who is in the trip's group; [GroupSectionState.Solo] shows no section.
+ * @param onRetryGroup Looks for the group again after a failed read, or null.
+ * @param groupMarkers Other group members on the map; empty for a solo trip.
+ * @param groupSharing Whether the user's position goes to the group.
+ * @param onStopSharing Stops sharing the user's position.
+ * @param onResumeSharing Shares it again.
  */
 @Composable
 fun CurrentTripContent(
@@ -51,6 +61,12 @@ fun CurrentTripContent(
     userPosition: GeoPoint? = null,
     onRequestLocation: () -> Unit = {},
     userUncertaintyMeters: Double? = null,
+    groupSection: GroupSectionState = GroupSectionState.Solo,
+    onRetryGroup: (() -> Unit)? = null,
+    groupMarkers: List<GroupMapMarker> = emptyList(),
+    groupSharing: SharingStatus = SharingStatus.Off,
+    onStopSharing: () -> Unit = {},
+    onResumeSharing: () -> Unit = {},
 ) {
     val boundedProgress = boundedTripProgress(progress)
     val completed = boundedProgress == 1f
@@ -71,6 +87,10 @@ fun CurrentTripContent(
             onFinish = { if (completed) onRequestReview() else onFinishRequested() },
             onConfirmCancel = onCancel,
             onShowInformation = onShowInformation,
+            groupMarkers = groupMarkers,
+            groupSharing = groupSharing,
+            onStopSharing = onStopSharing,
+            onResumeSharing = onResumeSharing,
             modifier = Modifier.fillMaxSize()
         )
         if (showTripInformation) {
@@ -96,6 +116,12 @@ fun CurrentTripContent(
                         TripInformationPanel(
                             trip = trip,
                             onOpenImageReference = onOpenImageReference
+                        )
+                        GroupTripSection(
+                            state = groupSection,
+                            title = "Group",
+                            contentColor = TransitMain,
+                            onRetry = onRetryGroup,
                         )
                     }
                 },

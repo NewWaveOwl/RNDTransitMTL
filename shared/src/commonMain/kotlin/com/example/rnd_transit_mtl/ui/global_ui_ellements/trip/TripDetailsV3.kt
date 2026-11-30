@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
+import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
@@ -52,6 +53,8 @@ private val V3DetailsPanelSpacing = 12.dp
  * @param enabled Whether map and action controls accept interaction.
  * @param errorMessage Optional error message shown above the action buttons.
  * @param onReview Opens the saved trip's review editor; null omits the action when navigation is unavailable.
+ * @param groupSection Who travelled on a group trip; [GroupSectionState.Solo] shows no section.
+ * @param onRetryGroup Reads the group details again after a failure, or null.
  */
 @Composable
 fun TripDetailsV3(
@@ -63,6 +66,8 @@ fun TripDetailsV3(
     enabled: Boolean = true,
     errorMessage: String? = null,
     onReview: (() -> Unit)? = null,
+    groupSection: GroupSectionState = GroupSectionState.Solo,
+    onRetryGroup: (() -> Unit)? = null,
 ) {
     val liveMap = LocalTransitMap.current != null
     Column(modifier.fillMaxSize().background(TransitWhite)) {
@@ -80,6 +85,8 @@ fun TripDetailsV3(
             onReview = onReview,
             onRepeat = onRepeat,
             onEditCopy = onEditCopy,
+            groupSection = groupSection,
+            onRetryGroup = onRetryGroup,
         )
     }
 }
@@ -160,6 +167,8 @@ private fun TripDetailsMapSection(
  * @param onReview Optional callback to open or edit the trip's review.
  * @param onRepeat Called to repeat this trip as a fresh proposal.
  * @param onEditCopy Called to copy these settings into the planner.
+ * @param groupSection Who travelled on a group trip.
+ * @param onRetryGroup Reads the group details again after a failure, or null.
  */
 @Composable
 private fun TripDetailsSummaryPanel(
@@ -170,6 +179,8 @@ private fun TripDetailsSummaryPanel(
     onReview: (() -> Unit)?,
     onRepeat: () -> Unit,
     onEditCopy: () -> Unit,
+    groupSection: GroupSectionState,
+    onRetryGroup: (() -> Unit)?,
 ) {
     Column(
         Modifier
@@ -196,6 +207,12 @@ private fun TripDetailsSummaryPanel(
             "${trip.plannedMinutes} min · ${v3DistanceText(trip)} · ${v3TransportText(trip)}",
             color = TransitWhite,
             fontSize = 18.sp,
+        )
+        GroupTripSection(
+            state = groupSection,
+            title = "Travelled with",
+            contentColor = TransitWhite,
+            onRetry = onRetryGroup,
         )
 
         val review = trip.review

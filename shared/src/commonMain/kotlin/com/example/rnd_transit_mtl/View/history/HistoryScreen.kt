@@ -17,6 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.rnd_transit_mtl.ViewModels.history.GroupHistoryViewModel
+import com.example.rnd_transit_mtl.ViewModels.history.groupSectionFor
+import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.model.trip.Trip
@@ -99,6 +104,15 @@ fun HistoryScreen(
     }
     val pendingRemovalTrip = historyRecords.firstOrNull {
         it.id == pendingRemovalId
+    }
+
+    // Who travelled on each group trip, read in one request for the visible records.
+    val groupRepository = LocalGroupRepository.current
+    val groupHistory = groupRepository?.let { viewModel { GroupHistoryViewModel(it) } }
+    val groupSections = groupHistory?.sections?.collectAsStateWithLifecycle()?.value
+    // Reloaded on every visit: a group trip can gain participants after the user finished it.
+    LaunchedEffect(groupHistory, historyRecords.mapNotNull { it.groupTripId }, isDestinationActive) {
+        if (isDestinationActive) groupHistory?.load(historyRecords)
     }
 
     // Do not leave a confirmation pending after navigating away.
@@ -236,7 +250,8 @@ fun HistoryScreen(
             onRemove = { requestRemoval(it) },
             actionsEnabled = isDestinationActive,
             errorMessage = errorMessage,
-            isLoading = loading
+            isLoading = loading,
+            groupSectionFor = { trip -> groupSectionFor(trip, groupSections) },
         )
     }
     if (isDestinationActive && pendingRemovalTrip != null) {
