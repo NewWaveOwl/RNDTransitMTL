@@ -52,9 +52,13 @@ class GroupHistoryViewModelTest {
     private class FakeParticipants(val me: UserId) : GroupRepository {
         val requests = mutableListOf<Set<GroupTripId>>()
         var failuresLeft = 0
+        /** Members who started the trip after the host, returned from then on. */
+        val lateStarters = mutableListOf<GroupParticipant>()
+        var gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
         override suspend fun participants(ids: Set<GroupTripId>): Map<GroupTripId, List<GroupParticipant>> {
             requests += ids
+            gate?.await()
             if (failuresLeft > 0) {
                 failuresLeft--
                 throw GroupFailure.Network()
@@ -64,7 +68,7 @@ class GroupHistoryViewModelTest {
                 listOf(
                     GroupParticipant(UserId("ana"), "Ana", isCurrentUser = false, isHost = true),
                     GroupParticipant(me, "Me", isCurrentUser = true),
-                )
+                ) + lateStarters
             }
         }
 
@@ -100,20 +104,43 @@ class GroupHistoryViewModelTest {
     }
 
     @Test
-    fun severalGroupTripsLoadInOneRequestAndArentFetchedAgain() {
+    fun severalGroupTripsLoadInOneRequestAndATripBeingReadIsntRequestedTwice() {
         val repository = FakeParticipants(me)
         withViewModel(repository) { viewModel ->
             val trips = listOf(trip("a", first), trip("b", second), trip("c", first), trip("solo", null))
             viewModel.load(trips)
-            assertEquals(GroupSectionState.Loading, groupSectionFor(trips[0], viewModel.sections.value))
-            advanceUntilIdle()
             viewModel.load(trips)
+            assertEquals(GroupSectionState.Loading, groupSectionFor(trips[0], viewModel.sections.value))
             advanceUntilIdle()
 
             assertEquals(listOf(setOf(first, second)), repository.requests)
             val ready = assertIs<GroupSectionState.Ready>(groupSectionFor(trips[0], viewModel.sections.value))
             assertEquals(2, ready.details.partySize)
             assertTrue(ready.details.participants.first().isCurrentUser)
+        }
+    }
+
+    @Test
+    fun aMemberWhoStartsAfterTheHostFinishedAppearsOnTheNextLoad() {
+        val repository = FakeParticipants(me)
+        withViewModel(repository) { viewModel ->
+            val hosted = trip("a", first)
+            viewModel.load(listOf(hosted))
+            advanceUntilIdle()
+            assertEquals(2, assertIs<GroupSectionState.Ready>(groupSectionFor(hosted, viewModel.sections.value)).details.partySize)
+
+            // Another member starts the still-open group trip; History is shown again.
+            repository.lateStarters += GroupParticipant(UserId("ben"), "Ben", isCurrentUser = false)
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            repository.gate = gate
+            viewModel.load(listOf(hosted))
+            advanceUntilIdle()
+            // While it reloads, the last list stays on screen instead of flickering to Loading.
+            assertIs<GroupSectionState.Ready>(groupSectionFor(hosted, viewModel.sections.value))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(3, assertIs<GroupSectionState.Ready>(groupSectionFor(hosted, viewModel.sections.value)).details.partySize)
         }
     }
 

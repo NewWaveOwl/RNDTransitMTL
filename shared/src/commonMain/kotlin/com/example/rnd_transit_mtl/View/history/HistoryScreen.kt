@@ -110,8 +110,9 @@ fun HistoryScreen(
     val groupRepository = LocalGroupRepository.current
     val groupHistory = groupRepository?.let { viewModel { GroupHistoryViewModel(it) } }
     val groupSections = groupHistory?.sections?.collectAsStateWithLifecycle()?.value
-    LaunchedEffect(groupHistory, historyRecords.mapNotNull { it.groupTripId }) {
-        groupHistory?.load(historyRecords)
+    // Reloaded on every visit: a group trip can gain participants after the user finished it.
+    LaunchedEffect(groupHistory, historyRecords.mapNotNull { it.groupTripId }, isDestinationActive) {
+        if (isDestinationActive) groupHistory?.load(historyRecords)
     }
 
     // Do not leave a confirmation pending after navigating away.
