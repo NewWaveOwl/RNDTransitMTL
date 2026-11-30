@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,10 +36,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -67,8 +65,6 @@ import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
-import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_down
-import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
 import rnd_transit_mtl.shared.generated.resources.rnd_recenter
 
 // Layout settings — dp limits for the trip proposal sheet; shared max width is in TripLabelValueField.kt.
@@ -241,89 +237,66 @@ private fun ProposalSummarySheet(
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
     Box(modifier.fillMaxWidth().background(TransitComplementary), contentAlignment = Alignment.TopCenter) {
         DockedTripSheet(
-            collapseLabel = "Collapse trip details",
-            expandLabel = "Expand trip details",
-            modifier = Modifier.widthIn(max = ProposalPanelMaxWidth)
-                .heightIn(max = ProposalPanelMaximumHeight)
-                .padding(horizontal = ProposalSheetPadding)
-                .padding(bottom = ProposalSheetPadding),
-            header = { expanded, toggle ->
-                val distanceTenths = (trip.distanceKm * 10).roundToInt()
-                val distance = "${distanceTenths / 10},${distanceTenths % 10}"
-                val minutes = resolveProposalDurationMinutes(trip, scheduled)
-                val titleStyle = TextStyle(
-                    color = TransitWhite,
-                    fontSize = 26.sp,
-                    lineHeight = if (browser) 34.sp else TextUnit.Unspecified,
-                    fontWeight = FontWeight.Bold,
+            description = "Trip preview panel",
+            modifier = Modifier.widthIn(max = ProposalPanelMaxWidth).heightIn(max = ProposalPanelMaximumHeight),
+            contentPadding = PaddingValues(
+                start = ProposalSheetPadding,
+                end = ProposalSheetPadding,
+                bottom = ProposalSheetPadding,
+            ),
+        ) { scroll ->
+            val distanceTenths = (trip.distanceKm * 10).roundToInt()
+            val distance = "${distanceTenths / 10},${distanceTenths % 10}"
+            val minutes = resolveProposalDurationMinutes(trip, scheduled)
+            val titleStyle = TextStyle(
+                color = TransitWhite,
+                fontSize = 26.sp,
+                lineHeight = if (browser) 34.sp else TextUnit.Unspecified,
+                fontWeight = FontWeight.Bold,
+            )
+            if (canRename) {
+                BasicTextField(
+                    value = nameDraft,
+                    onValueChange = { name ->
+                        onNameChange(if (browser) name.replace('\n', ' ').replace('\r', ' ') else name)
+                    },
+                    singleLine = !browser,
+                    maxLines = if (browser) 3 else 1,
+                    keyboardOptions = if (browser) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
+                    textStyle = titleStyle,
+                    cursorBrush = SolidColor(TransitWhite),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = "Trip name" }
+                        .onFocusChanged { if (!it.isFocused) onNameFocusLost() },
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth()
-                        .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = if (expanded) "Collapse trip details" else "Expand trip details",
-                            onClick = toggle,
-                        ),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ProposalSheetSpacing)) {
-                        if (expanded && canRename) {
-                            BasicTextField(
-                                value = nameDraft,
-                                onValueChange = { name ->
-                                    onNameChange(if (browser) name.replace('\n', ' ').replace('\r', ' ') else name)
-                                },
-                                singleLine = !browser,
-                                maxLines = if (browser) 3 else 1,
-                                keyboardOptions = if (browser) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
-                                textStyle = titleStyle,
-                                cursorBrush = SolidColor(TransitWhite),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics { contentDescription = "Trip name" }
-                                    .onFocusChanged { if (!it.isFocused) onNameFocusLost() },
-                            )
-                        } else {
-                            Text(
-                                text = nameDraft.ifBlank { trip.title },
-                                style = titleStyle,
-                                maxLines = if (browser) 3 else 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            text = "$minutes min ($distance km)",
-                            color = TransitWhite,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Icon(
-                        painterResource(if (expanded) Res.drawable.ic_arrow_drop_up else Res.drawable.ic_arrow_drop_down),
-                        contentDescription = null,
-                        tint = TransitWhite,
-                    )
-                }
-            },
-            details = { scroll ->
-                Box(Modifier.weight(1f, fill = false).padding(top = ProposalSheetSpacing)
-                    .verticalScroll(scroll)) {
-                    TripPreviewRouteLegs(trip, TransitWhite, nowMillis)
-                }
-                Row(
-                    Modifier.padding(top = ProposalSheetSpacing),
-                    horizontalArrangement = Arrangement.spacedBy(ProposalActionRowSpacing),
-                ) {
-                    ProposalButton("Generate another", false, onGenerateAnother, Modifier.weight(1f))
-                    ProposalButton("Edit settings", false, onEditSettings, Modifier.weight(1f))
-                }
-            },
-            footer = {
-                ProposalButton("Start Trip", true, onStart, Modifier.padding(top = ProposalSheetSpacing))
-            },
-        )
+            } else {
+                Text(
+                    text = nameDraft.ifBlank { trip.title },
+                    style = titleStyle,
+                    maxLines = if (browser) 3 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = "$minutes min ($distance km)",
+                color = TransitWhite,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = ProposalSheetSpacing),
+            )
+            Box(Modifier.weight(1f, fill = false).padding(top = ProposalSheetSpacing).verticalScroll(scroll)) {
+                TripPreviewRouteLegs(trip, TransitWhite, nowMillis)
+            }
+            Row(
+                Modifier.padding(top = ProposalSheetSpacing),
+                horizontalArrangement = Arrangement.spacedBy(ProposalActionRowSpacing),
+            ) {
+                ProposalButton("Generate another", false, onGenerateAnother, Modifier.weight(1f))
+                ProposalButton("Edit settings", false, onEditSettings, Modifier.weight(1f))
+            }
+            ProposalButton("Start Trip", true, onStart, Modifier.padding(top = ProposalSheetSpacing))
+        }
     }
 }
 

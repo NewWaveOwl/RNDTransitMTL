@@ -42,6 +42,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.location.LocationAccur
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.rememberAnimatedMapPosition
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetMinimumHeight
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetNestedScrollConnection
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
@@ -220,7 +221,7 @@ fun ActiveMapContent(
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val panelMaxHeight = maxHeight * ActiveMapPanelMaximumHeightFraction
-        val panelMinHeight = ActiveSheetMinimumHeight.coerceAtMost(panelMaxHeight)
+        val panelMinHeight = TripSheetMinimumHeight.coerceAtMost(panelMaxHeight)
         val panelRangePx = with(density) { (panelMaxHeight - panelMinHeight).toPx() }
         val panelVisibleHeight = panelMinHeight + (panelMaxHeight - panelMinHeight) * panelExpansion
         val mapInteractive = actionsEnabled && !confirmingCancel && !confirmingFinish

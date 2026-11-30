@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -146,49 +147,47 @@ internal fun TripSearchPanel(
     }
     Box(modifier.fillMaxWidth().background(TransitComplementary), contentAlignment = Alignment.TopCenter) {
         DockedTripSheet(
-            collapseLabel = "Collapse trip search",
-            expandLabel = "Expand trip search",
-            modifier = Modifier.widthIn(max = ProposalPanelMaxWidth)
-                .heightIn(max = LoadingPanelMaximumHeight)
-                .padding(horizontal = LoadingPanelPadding)
-                .padding(bottom = LoadingPanelPadding),
-            header = { _, _ -> TripSearchBar() },
-            details = { scroll ->
-                Column(
-                    Modifier.verticalScroll(scroll).padding(top = LoadingPanelSpacing),
-                    verticalArrangement = Arrangement.spacedBy(LoadingPanelSpacing),
-                ) {
-                    if (wildWalkingPreference != null && showWildModeLabel) WildModeLabel()
-                    Crossfade(searchMessage, label = "Search status") { message ->
-                        Text(
-                            if (wildWalkingPreference == null) {
-                                listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message]
-                            } else {
-                                listOf("Looking around...", "Checking the area...", "Choosing a mystery point...")[message]
-                            },
-                            color = TransitWhite,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
+            description = "Trip search panel",
+            modifier = Modifier.widthIn(max = ProposalPanelMaxWidth).heightIn(max = LoadingPanelMaximumHeight),
+            contentPadding = PaddingValues(
+                start = LoadingPanelPadding,
+                end = LoadingPanelPadding,
+                bottom = LoadingPanelPadding,
+            ),
+        ) { scroll ->
+            TripSearchBar()
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(top = LoadingPanelSpacing),
+                verticalArrangement = Arrangement.spacedBy(LoadingPanelSpacing),
+            ) {
+                if (wildWalkingPreference != null && showWildModeLabel) WildModeLabel()
+                Crossfade(searchMessage, label = "Search status") { message ->
                     Text(
-                        text = if (wildWalkingPreference == null) {
-                            "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved."
-                        } else "$minutes min · $wildWalkingPreference pace",
+                        if (wildWalkingPreference == null) {
+                            listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message]
+                        } else {
+                            listOf("Looking around...", "Checking the area...", "Choosing a mystery point...")[message]
+                        },
                         color = TransitWhite,
-                        fontSize = 16.sp,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-            },
-            footer = {
-                ProposalButton(
-                    label = "Cancel search",
-                    primary = false,
-                    onClick = onCancel,
-                    modifier = Modifier.padding(top = LoadingPanelSpacing),
+                Text(
+                    text = if (wildWalkingPreference == null) {
+                        "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved."
+                    } else "$minutes min · $wildWalkingPreference pace",
+                    color = TransitWhite,
+                    fontSize = 16.sp,
                 )
-            },
-        )
+            }
+            ProposalButton(
+                label = "Cancel search",
+                primary = false,
+                onClick = onCancel,
+                modifier = Modifier.padding(top = LoadingPanelSpacing),
+            )
+        }
     }
 }

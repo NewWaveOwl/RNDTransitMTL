@@ -17,6 +17,7 @@ import com.example.rnd_transit_mtl.View.main.TripLoadingContent
 import com.example.rnd_transit_mtl.View.main.TripProposalContent
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetMinimumHeight
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import java.io.File
 import kotlin.test.Test
@@ -61,7 +62,7 @@ class TripProposalContentTest {
 
     @OptIn(ExperimentalComposeUiApi::class)
     @Test
-    fun previewAndSearchStayDockedWhileDraggingAndKeepThePrimaryActionVisible() {
+    fun previewAndSearchDragDownToTheHandleAndIgnoreTapsOnIt() {
         for (loading in listOf(true, false)) {
             val action = if (loading) "Cancel search" else "Start Trip"
             val scene = ImageComposeScene(412, 720) {
@@ -83,11 +84,17 @@ class TripProposalContentTest {
             fun described(label: String) = nodes().first {
                 it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
             }
-            fun actionBottom() = nodes().first {
+            fun primaryAction() = nodes().firstOrNull {
                 it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == action } == true
-            }.boundsInRoot.bottom
+            }
             fun mapBottom() = described("Test map").boundsInRoot.bottom
             fun handle() = described("Trip panel handle")
+            fun tapHandle() {
+                val point = handle().boundsInRoot.center
+                scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
+                scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
+                render(20)
+            }
             fun drag(distance: Float): Float {
                 val start = handle().boundsInRoot.center
                 scene.sendPointerEvent(PointerEventType.Press, start, timeMillis = time / 1_000_000)
@@ -107,15 +114,23 @@ class TripProposalContentTest {
             try {
                 render(20)
                 val expandedBottom = mapBottom()
-                val footerBottom = actionBottom()
-                assertEquals(expandedBottom, handle().boundsInRoot.top, 1f)
-                assertTrue(drag(42f) > expandedBottom)
-                val collapsedBottom = drag(175f)
-                assertEquals(collapsedBottom, handle().boundsInRoot.top, 1f)
-                assertEquals(footerBottom, actionBottom(), 1f)
-                assertTrue(drag(-175f) < collapsedBottom)
+                assertNotNull(primaryAction())
+                assertEquals(null, handle().config.getOrNull(SemanticsActions.OnClick))
+                tapHandle()
                 assertEquals(expandedBottom, mapBottom(), 1f)
-                assertEquals(footerBottom, actionBottom(), 1f)
+
+                val partialBottom = drag(42f)
+                val collapsedBottom = drag(350f)
+                assertTrue(partialBottom > expandedBottom && partialBottom < collapsedBottom)
+                assertEquals(720f - TripSheetMinimumHeight.value, collapsedBottom, 1f)
+                assertEquals(720f, handle().boundsInRoot.bottom, 1f)
+                assertEquals(null, primaryAction())
+                tapHandle()
+                assertEquals(collapsedBottom, mapBottom(), 1f)
+
+                assertTrue(drag(-350f) < collapsedBottom)
+                assertEquals(expandedBottom, mapBottom(), 1f)
+                assertNotNull(primaryAction())
             } finally { scene.close() }
         }
     }
@@ -152,7 +167,7 @@ class TripProposalContentTest {
 
     @OptIn(ExperimentalComposeUiApi::class)
     @Test
-    fun mobilePreviewCollapsesAndHidesOnlyShortWalkingRows() {
+    fun mobilePreviewHidesOnlyShortWalkingRows() {
         val base = reviewedHistoryPreviewTrip
         val start = base.origin.point
         val end = base.destination.point
@@ -183,29 +198,14 @@ class TripProposalContentTest {
                 scene.render(elapsed).close()
             }
         }
-        fun toggle(label: String) {
-            val action = nodes().first { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
-            action.config[SemanticsActions.OnClick].action?.invoke()
-            render(20)
-        }
         try {
             render()
             assertEquals(1, texts().count { it == "Walking" })
             assertEquals(1, texts().count { it == "1 min" })
             assertTrue("Bike" in texts())
-            val summary = texts().single { it.contains(" min (") }
-            toggle("Collapse trip details")
             assertTrue(trip.title in texts())
-            assertTrue(summary in texts())
-            assertTrue("Start Trip" in texts())
-            assertFalse("Walking" in texts())
-            assertFalse("Generate another" in texts())
-            assertFalse("Edit settings" in texts())
-
-            toggle("Expand trip details")
-            assertTrue("Walking" in texts())
+            assertTrue(texts().any { it.contains(" min (") })
             assertTrue("Edit settings" in texts())
-            toggle("Collapse trip details")
             val start = nodes().first {
                 it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Start Trip" } == true &&
                     it.config.getOrNull(SemanticsActions.OnClick) != null

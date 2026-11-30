@@ -36,18 +36,16 @@ import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetHandle
-import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetHandleHeight
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetTopPadding
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
 
 // Layout settings — dp padding, spacing, and drag-handle sizing for the active trip sheet.
 private val ActiveSheetHorizontalPadding = 16.dp
-internal val ActiveSheetTopPadding = 4.dp
 private val ActiveSheetBottomPadding = 12.dp
 private val ActiveSheetHeaderSpacing = 4.dp
 private val ActiveSheetActionSpacing = 12.dp
-internal val ActiveSheetMinimumHeight = ActiveSheetTopPadding + TripSheetHandleHeight
 
 /**
  * Continuously draggable bottom sheet displaying active trip progress, status notes, and controls.
@@ -130,7 +128,7 @@ internal fun ActiveMapBottomSheet(
                 .padding(
                     start = ActiveSheetHorizontalPadding,
                     end = ActiveSheetHorizontalPadding,
-                    top = ActiveSheetTopPadding,
+                    top = TripSheetTopPadding,
                     bottom = ActiveSheetBottomPadding,
                 ),
             verticalArrangement = Arrangement.spacedBy(ActiveSheetHeaderSpacing),
