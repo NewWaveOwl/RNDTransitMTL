@@ -96,7 +96,7 @@ class MainPlannerViewModel(
     /** Copies only the preferences actually recorded in a completed trip.
      * @param trip Saved trip; its identity, endpoints, and review are never changed.
      */
-    fun copyTripPreferences(trip: Trip, liveMap: Boolean = false) {
+    fun copyTripPreferences(trip: Trip, liveMap: Boolean = false, keepGeographicOrigin: Boolean = liveMap) {
         mutableUiState.update {
             it.copy(
                 minutes = Trip.coercePlannedMinutes(trip.plannedMinutes),
@@ -110,7 +110,7 @@ class MainPlannerViewModel(
                 walkingPreference = trip.walkingPreference ?: it.walkingPreference,
                 roundTrip = trip.journey?.kind == com.example.rnd_transit_mtl.model.trip.TripJourneyKind.RoundTrip,
                 origin = if (liveMap) null else trip.origin.toSampleMapPoint(),
-                originPlace = trip.origin.takeIf { liveMap },
+                originPlace = trip.origin.takeIf { keepGeographicOrigin },
                 originIsManual = true
             )
         }

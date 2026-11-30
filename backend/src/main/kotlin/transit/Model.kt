@@ -126,20 +126,25 @@ internal fun parseRequest(v: JsonElement): Request {
     return Request(clean,minutes.toInt(),modes,pace,zones,lines,excluded,bikeSpeed.toInt(),destination,compareModes,roundTrip,count,seed)
 }
 /** Uniform-area arbitrary coordinates, independent of stops or a POI catalogue. */
-internal fun candidates(input: Request, random: Random=Random.Default, check: ()->Unit = {}): List<Point> {
+internal fun candidates(input: Request, random: Random=Random.Default, nearby: Boolean = false, check: ()->Unit = {}): List<Point> {
     val speed=when { input.modes.any { it in listOf("train","metro") } -> 30.0; "bus" in input.modes -> 15.0; "bike" in input.modes -> input.bikeSpeedKmh/3.6; else -> input.speed }
-    val radius=min(100_000.0,input.minutes*60/(1/speed+0.06)); val inner=cos(min(250.0,radius/4)/earthRadius); val outer=cos(radius/earthRadius)
+    val radius=if(nearby) walkingFallbackRadius(input) else min(100_000.0,input.minutes*60/(1/speed+0.06))
+    val limit=if(nearby) 8 else 128
+    val inner=cos(min(250.0,radius/4)/earthRadius); val outer=cos(radius/earthRadius)
     val result=mutableListOf<Point>()
     val origin=input.start
-    repeat(128*64) { index ->
+    repeat(limit*64) { index ->
         if(index%64==0) check()
-        if(result.size==128) return result
+        if(result.size==limit) return result
         val meters=earthRadius*acos((inner-random.nextDouble()*(inner-outer)).coerceIn(-1.0,1.0))
         val p=destination(origin,meters,random.nextDouble()*2*PI)
         if(inServiceArea(p) && input.excluded.none { distance(p,it)<100 } && result.none { distance(p,it)<100 }) result+=p
     }
     return result
 }
+
+/** Estimate a nearby destination using up to 20 minutes at the selected walking pace, including orientation time. */
+internal fun walkingFallbackRadius(input: Request): Double = min(input.minutes, 20) * 60 / (1 / input.speed + 0.06)
 internal fun decodePolyline(text: String, check: ()->Unit = {}): List<Point> {
     require(text.length<=1_000_000)
     var index=0; var lat=0; var lon=0

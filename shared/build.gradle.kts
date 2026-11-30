@@ -30,6 +30,7 @@ kotlin {
     jvm()
 
     js {
+        useEsModules()
         browser()
         binaries.executable()
     }
@@ -64,7 +65,14 @@ kotlin {
         }
     }
 
+    applyDefaultHierarchyTemplate()
     sourceSets {
+        val maplibreMain by creating {
+            dependsOn(commonMain.get())
+            dependencies { implementation(libs.maplibre.compose) }
+        }
+        androidMain.get().dependsOn(maplibreMain)
+        jsMain.get().dependsOn(maplibreMain)
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
@@ -91,7 +99,6 @@ kotlin {
         }
 
         androidMain.dependencies {
-            implementation(libs.maplibre.compose)
             implementation(libs.androidx.activity.compose)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)

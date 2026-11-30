@@ -1,6 +1,5 @@
 package com.example.rnd_transit_mtl.layout
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -136,20 +135,11 @@ fun SharedBottomBar(
                         }
 
                         MainViewTab.Compass -> {
-                            // Preserve the teal ring and white active needle.
-                            Image(
-                                painter = painterResource(
-                                    if (isSelected) {
-                                        Res.drawable
-                                            .rnd_nav_compass_active
-                                    } else {
-                                        Res.drawable.rnd_nav_compass
-                                    }
-                                ),
+                            Icon(
+                                painter = painterResource(Res.drawable.rnd_nav_compass),
                                 contentDescription = null,
-                                modifier = Modifier.size(
-                                    BottomIconSize
-                                )
+                                tint = if (isSelected) TransitWhite else TransitComplementary,
+                                modifier = Modifier.size(BottomIconSize),
                             )
                         }
 

@@ -67,9 +67,12 @@ sealed class TripGenerationResult {
     data class Success(val trip: Trip) : TripGenerationResult()
     data class InvalidInput(val message: String) : TripGenerationResult()
     data object IdUnavailable : TripGenerationResult()
+    data object GuestSignInUnavailable : TripGenerationResult()
 
     /** The routing service found no route, or a point is outside its area. */
     data object NoRoute : TripGenerationResult()
+
+    internal data class UnlinkedWalkingOrigin(val offer: WildModeOffer?) : TripGenerationResult()
 
     /** The routing service failed; retrying later may work. */
     data class RoutingUnavailable(val message: String) : TripGenerationResult()

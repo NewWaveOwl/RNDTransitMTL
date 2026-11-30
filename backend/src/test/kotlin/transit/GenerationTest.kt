@@ -3,13 +3,121 @@ package transit
 import org.junit.Test
 import org.junit.Assert.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.serialization.json.*
+import java.nio.file.Files
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 class GenerationTest {
+    @Test fun localModeAllowsMoreThanFiveSuccessesWithoutAuthorization() = runBlocking {
+        var time = 0L
+        val api = Api(generator { response() }, userLimit = UserGenerationLimit { time })
+        val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
+        repeat(6) {
+            val (status, proposal) = api.handle("application/json", null) { body }
+            assertEquals(200, status)
+            assertEquals("success", proposal.field("status").text())
+            time += 3000
+        }
+    }
+
+    @Test fun guestAllowanceRejectsSixthSuccessButDoesNotAffectAnotherIdentity() = runBlocking {
+        var time = 0L
+        var calls = 0
+        val api = Api(generator { calls++; response() }, authorize = { it ?: "guest:a" },
+            userLimit = UserGenerationLimit { time })
+        // A fixed destination models repeated requests without destination-history exclusions.
+        val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
+        repeat(5) {
+            assertEquals("success", api.handle("application/json", null) { body }.second.field("status").text())
+            time += 3000
+        }
+        time -= 3000 // Daily-limit copy takes precedence even during the existing cooldown.
+        val completedCalls = calls
+        val limited = api.handle("application/json", null) { body }
+        assertEquals(429, limited.first)
+        assertEquals("guest_daily_limit", limited.second.field("reason").text())
+        assertTrue(limited.second.field("retryAfterSeconds").number()!! > 0)
+        assertEquals(completedCalls, calls)
+        val before = calls
+        assertEquals("success", api.handle("application/json", "guest:b") { body }.second.field("status").text())
+        assertTrue(calls > before)
+    }
+
+    @Test fun deadlineDuringQuotaPersistenceStillReturnsTheCommittedProposal() =
+        quotaPersistenceAt(40_001, expectedStatus = 200)
+
+    @Test fun clientDeadlineDuringQuotaPersistenceLeavesGuestQuotaUntouched() =
+        quotaPersistenceAt(45_001, expectedStatus = 503)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun quotaPersistenceAt(elapsed: Long, expectedStatus: Int) = runTest {
+        val folder = Files.createTempDirectory("generation-timeout")
+        val path = folder.resolve("quota.json")
+        val persisting = CountDownLatch(1)
+        val finishPersistence = CountDownLatch(1)
+        var clockReads = 0
+        val ledger = GenerationLedger(path) {
+            if (++clockReads == 2) {
+                // The first read checks eligibility. The second is inside the quota commit.
+                persisting.countDown()
+                check(finishPersistence.await(5, TimeUnit.SECONDS))
+            }
+            now
+        }
+        val generator = Generator(emptyList(), zones(), { response() }, { now }, { listOf(end) },
+            preparationDispatcher = StandardTestDispatcher(testScheduler))
+        val api = Api(generator, authorize = { "guest:a" }, ledger = ledger,
+            elapsedMillis = { testScheduler.currentTime })
+        val body = JsonObject(input() + ("destination" to obj("label" to "Target", "point" to end.toJson()))).toString()
+        try {
+            val pending = async { api.handle("application/json", null) { body } }
+            try {
+                runCurrent()
+                assertTrue("Quota persistence did not start", persisting.await(5, TimeUnit.SECONDS))
+                testScheduler.advanceTimeBy(elapsed)
+            } finally {
+                finishPersistence.countDown()
+            }
+            val (status, proposal) = pending.await()
+            assertEquals(expectedStatus, status)
+            if (expectedStatus == 200) {
+                assertEquals("success", proposal.field("status").text())
+                val persisted = json.parseToJsonElement(Files.readString(path))
+                assertEquals(1.0, persisted.field("guest:a").field("count").number()!!, 0.0)
+            } else {
+                assertEquals("unavailable", proposal.field("status").text())
+                assertFalse(Files.exists(path))
+                assertTrue(ledger.request("guest:a", parseRequest(input())).excluded.isEmpty())
+                assertEquals(0L, Files.list(folder).use { it.count() })
+            }
+        } finally {
+            Files.deleteIfExists(path)
+            Files.delete(folder)
+        }
+    }
+
+    @Test fun eachCandidateFetchRefreshesDepartureAndAcceptedEstimates() = runBlocking {
+        var current = now
+        val departures = mutableListOf<Instant>()
+        val generator = Generator(emptyList(), zones(), { query ->
+            val departure = Instant.parse(query.field("variables").field("departure").text())
+            departures += departure
+            if (departures.size == 1) {
+                current = now.plusSeconds(30)
+                obj("data" to obj("planConnection" to obj("routingErrors" to emptyList<Any>(), "edges" to emptyList<Any>())))
+            } else response(20.5)
+        }, { current }, { listOf(Point(45.52, -73.6), end) })
+        val result = generator.generate(parseRequest(input()))
+        assertEquals(listOf(now, now.plusSeconds(30)), departures)
+        assertEquals(now.plusSeconds(30).toString(), result.field("departure").text())
+        assertEquals(1260.0, result.field("elapsedSeconds").number()!!, 0.0)
+    }
     private val start=Point(45.5,-73.6)
     private val end=Point(45.51,-73.6)
     private val now=Instant.parse("2026-11-13T15:00:00Z")
@@ -22,9 +130,11 @@ class GenerationTest {
         return points.joinToString("") { val a=kotlin.math.round(it.latitude*1e5).toInt(); val b=kotlin.math.round(it.longitude*1e5).toInt(); val s=delta(a-lat)+delta(b-lon); lat=a;lon=b;s }
     }
     private fun response(minutes: Double=20.0, meters: Double=1000.0, mode: String="WALK", points: List<Point> = listOf(start,end)): JsonObject {
+        val arrival = now.plusMillis((minutes * 60000).toLong())
         val leg=obj("mode" to mode,"distance" to meters,"duration" to 600,
             "route" to obj("gtfsId" to "STM:55"),
-            "end" to obj("scheduledTime" to now.plusMillis((minutes*60000).toLong()).toString()),
+            "start" to obj("scheduledTime" to arrival.minusSeconds(600).toString()),
+            "end" to obj("scheduledTime" to arrival.toString()),
             "legGeometry" to obj("length" to points.size,"points" to encode(points)))
         return planResponse(leg)
     }
@@ -44,6 +154,146 @@ class GenerationTest {
         assertEquals("no_trip",generator { response(29.5) }.generate(parseRequest(input()))["status"].text())
         assertEquals(1800.0,generator { response(29.0) }.generate(parseRequest(input()))["elapsedSeconds"].number()!!,0.0)
         assertEquals("no_trip",generator { response(40.0) }.generate(parseRequest(input()))["status"].text())
+    }
+
+    @Test fun unreachableRandomDestinationRetriesWithinWalkingRangeUsingTheSelectedMode() = runBlocking {
+        val first = Point(45.58, -73.6)
+        val excluded = Point(45.503, -73.6)
+        val request = parseRequest(input(modes=listOf("bus"))).copy(minutes = 120, excluded = listOf(excluded))
+        val targets = mutableListOf<Point>()
+        val generator = Generator(emptyList(), zones(), { query ->
+            val variables = query.field("variables")
+            assertEquals(JsonPrimitive(true), variables.field("modes").field("transitOnly"))
+            val target = Point(variables.field("destinationLat").number()!!, variables.field("destinationLon").number()!!)
+            targets += target
+            if (target == first) {
+                obj("data" to obj("planConnection" to obj("edges" to emptyList<Any>(),
+                    "routingErrors" to listOf(obj("code" to "LOCATION_NOT_FOUND", "inputField" to "TO")))))
+            } else response(mode = "BUS", points = listOf(start, target))
+        }, { now }, { listOf(first) }, maxAttempts = 2)
+
+        val result = generator.generate(request)
+        assertEquals("success", result["status"].text())
+        assertEquals(first, targets.first())
+        val fallback = targets.last()
+        assertTrue(distance(start, fallback) <= walkingFallbackRadius(request))
+        assertTrue(distance(excluded, fallback) >= 100)
+        assertEquals(fallback.toJson(), result.field("destination").field("point"))
+    }
+
+    private fun outdoorAreasAroundStart(): WildAreas {
+        val ring = listOf(listOf(-73.62,45.48),listOf(-73.58,45.48),listOf(-73.58,45.52),
+            listOf(-73.62,45.52),listOf(-73.62,45.48))
+        return WildAreas(obj("features" to listOf(obj("geometry" to obj("type" to "Polygon", "coordinates" to listOf(ring))))))
+    }
+
+    @Test fun disconnectedWalkingOriginOffersOutdoorPointsButAnUnreachableDestinationDoesNot() = runBlocking {
+        val areas = outdoorAreasAroundStart()
+        val request = parseRequest(input()).copy(minutes = 15, pace = "Walk")
+        val disconnected = Point(45.501, -73.6)
+        val routeWithSnap = Generator(emptyList(), zones(), {
+            response(minutes = 10.0, points = listOf(disconnected, end))
+        }, { now }, { listOf(end) }, wildAreas = areas)
+        val result = routeWithSnap.generate(request)
+        assertEquals("no_trip", result["status"].text())
+        assertEquals("unlinked_walking_origin", result["reason"].text())
+        val targets = result["wildDestinations"].items().map(::point)
+        assertTrue(targets.isNotEmpty())
+        assertTrue(targets.all { distance(start, it) in 50.0..660.0 })
+        assertNull(result["otp"])
+        assertTrue(routeWithSnap.generate(request.copy(origin = obj(
+            "label" to "Outside coverage", "point" to Point(45.53, -73.60).toJson(),
+        )))["wildDestinations"].items().isEmpty())
+
+        val destinationOnly = Generator(emptyList(), zones(), {
+            obj("data" to obj("planConnection" to obj("edges" to emptyList<Any>(),
+                "routingErrors" to listOf(obj("code" to "LOCATION_NOT_FOUND", "inputField" to "TO")))))
+        }, { now }, { listOf(end) }, maxAttempts = 1, wildAreas = areas)
+        assertNull(destinationOnly.generate(request)["wildDestinations"])
+    }
+
+    @Test fun confirmedDisconnectedOriginStopsOneWayAndLoopSearchesBeforeTheDeadline() = runTest {
+        val areas = outdoorAreasAroundStart()
+        val disconnected = obj("data" to obj("planConnection" to obj("edges" to emptyList<Any>(),
+            "routingErrors" to listOf(obj("code" to "LOCATION_NOT_FOUND", "inputField" to "FROM")))))
+        for (roundTrip in listOf(false, true)) {
+            var calls = 0
+            val generator = Generator(emptyList(), zones(), {
+                if (++calls == 1) disconnected else awaitCancellation()
+            }, { now }, { if (roundTrip) listOf(end) else listOf(end, Point(45.52, -73.60)) },
+                timeoutMillis = 1_000, preparationDispatcher = StandardTestDispatcher(testScheduler), wildAreas = areas)
+            val result = generator.generate(parseRequest(input()).copy(roundTrip = roundTrip))
+            assertEquals(1, calls)
+            assertEquals("no_trip", result["status"].text())
+            assertEquals("unlinked_walking_origin", result["reason"].text())
+            assertTrue(result["wildDestinations"].items().isNotEmpty())
+        }
+    }
+
+    @Test fun directionLineRejectsAHoleEvenWhenBothEndpointsAreOnLand() {
+        val outer = listOf(listOf(-73.62,45.48),listOf(-73.58,45.48),listOf(-73.58,45.52),
+            listOf(-73.62,45.52),listOf(-73.62,45.48))
+        val water = listOf(listOf(-73.601,45.501),listOf(-73.599,45.501),listOf(-73.599,45.502),
+            listOf(-73.601,45.502),listOf(-73.601,45.501))
+        val land = PreparedGeometry(obj("type" to "Polygon", "coordinates" to listOf(outer, water)))
+        assertTrue(land.contains(start))
+        assertTrue(land.contains(end))
+        assertFalse(land.containsSegment(start, end))
+        assertTrue(land.containsSegment(start, Point(45.507, -73.615)))
+    }
+
+    private fun timedLeg(mode: String, from: Point, to: Point, boarding: Long, arrival: Long, delay: Long? = null): JsonObject {
+        fun time(seconds: Long) = obj("scheduledTime" to now.plusSeconds(seconds).toString(),
+            "estimated" to delay?.let { obj("time" to now.plusSeconds(seconds + it).toString()) })
+        return obj("mode" to mode, "route" to obj("gtfsId" to "STM:55"), "distance" to distance(from, to),
+            "duration" to arrival - boarding, "realTime" to (delay != null), "start" to time(boarding),
+            "end" to time(arrival), "legGeometry" to obj("length" to 2, "points" to encode(listOf(from, to))))
+    }
+
+    @Test fun firstBoardingCapsTheWaitIncludingTimeBeforeAccessWalking() = runBlocking {
+        val stop = Point(45.505, -73.6)
+        val request = parseRequest(input(modes = listOf("bus"))).copy(minutes = 90)
+        for ((boarding, delay, expected) in listOf(
+            Triple(2100L, null, "success"), Triple(2101L, null, "no_trip"), Triple(2100L, 1L, "no_trip"),
+        )) {
+            val generator = generator {
+                planResponse(timedLeg("WALK", start, stop, 1500, 1800),
+                    timedLeg("BUS", stop, end, boarding, boarding + 600, delay))
+            }
+            assertEquals(expected, generator.generate(request)["status"].text())
+        }
+    }
+
+    @Test fun fixedDestinationAppliesTheCapToEachTransferExcludingWalking() = runBlocking {
+        val busStop = Point(45.503, -73.6)
+        val trainStation = Point(45.506, -73.6)
+        val request = parseRequest(input(modes = listOf("bus"))).copy(
+            minutes = 120, modes = listOf("bus", "train"), zones = mapOf("bus" to listOf("A"), "train" to listOf("A")),
+            destination = obj("label" to "Fixed stop", "point" to end.toJson()),
+        )
+        for (extra in listOf(0L, 1L)) {
+            val generator = generator {
+                planResponse(timedLeg("BUS", start, busStop, 1800, 2400),
+                    timedLeg("WALK", busStop, trainStation, 3300, 3600),
+                    timedLeg("RAIL", trainStation, end, 4500 + extra, 5100 + extra))
+            }
+            assertEquals(if (extra == 0L) "success" else "no_trip", generator.generate(request)["status"].text())
+        }
+    }
+
+    @Test fun fixedDestinationRejectsBoardingBeforeThePreviousLegActuallyArrives() = runBlocking {
+        val transferStop = Point(45.505, -73.6)
+        val request = parseRequest(input(modes = listOf("bus"))).copy(
+            modes = listOf("bus", "train"), zones = mapOf("bus" to listOf("A"), "train" to listOf("A")),
+            destination = obj("label" to "Fixed stop", "point" to end.toJson()),
+        )
+        for ((boarding, expected) in listOf(600L to "no_trip", 720L to "success")) {
+            val generator = generator {
+                planResponse(timedLeg("BUS", start, transferStop, 0, 480, delay = 240),
+                    timedLeg("RAIL", transferStop, end, boarding, 1_500))
+            }
+            assertEquals(expected, generator.generate(request)["status"].text())
+        }
     }
     @Test fun namesBindToSpeedsAndGraphqlUsesMetresPerSecond() {
         walkingSpeeds.forEach { (pace,kmh) ->

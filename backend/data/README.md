@@ -14,3 +14,22 @@ https://creativecommons.org/licenses/by/4.0/
 Refresh the cached file when ARTM publishes new boundaries. Zone validation covers
 transit geometry (vertices and points at most 100 metres apart), including intermediate
 zones. This is a geographical planner restriction, not a ticket-price calculator.
+
+## Wild Mode coverage
+
+The backend bundles outdoor polygons derived from the same Montréal OpenStreetMap extract
+used to build the routing graph. The generator subtracts mapped water, restricted areas,
+buildings and selected barriers before it checks possible directions. Mapped boundaries
+and access can change. Wild Mode gives a bearing and straight-line distance only.
+The bundled polygons were derived from the Montréal PBF identified by SHA-256
+`F1541B75E5422FFAEBCEF4BB5FF263ED2F4EE0ADE2EFCCE650BF7FDAAEFD36E0`.
+
+To rebuild after refreshing the routing extract:
+
+```powershell
+python -m pip install osmium shapely
+python backend/scripts/build-wild-areas.py tool/otp/Montreal.osm.pbf backend/src/main/resources/montreal-wild-areas.geojson.gz
+```
+
+Outdoor polygon data © OpenStreetMap contributors, licensed under the
+[Open Database License](https://www.openstreetmap.org/copyright).

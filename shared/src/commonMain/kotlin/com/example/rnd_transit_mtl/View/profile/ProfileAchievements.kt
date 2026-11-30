@@ -1,0 +1,177 @@
+package com.example.rnd_transit_mtl.View.profile
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.rnd_transit_mtl.data.authentication.AccountSession
+import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
+import com.example.rnd_transit_mtl.data.trips.FIRST_WILD_MODE_BADGE
+import com.example.rnd_transit_mtl.data.trips.LocalProfileAchievementCache
+import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.PROFILE_ACHIEVEMENT_REFRESH_MILLIS
+import com.example.rnd_transit_mtl.data.trips.ProfileAchievement
+import com.example.rnd_transit_mtl.data.trips.tryCloudAction
+import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
+import com.example.rnd_transit_mtl.ui.theme.*
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
+import rnd_transit_mtl.shared.generated.resources.*
+
+private enum class Badge(val id: String, val label: String, val active: DrawableResource, val locked: DrawableResource) {
+    FirstTrip("first_trip", "First trip", Res.drawable.web_badge_first_trip_active, Res.drawable.web_badge_first_trip_inactive),
+    FirstKm("first_km", "First kilometre", Res.drawable.web_badge_first_km_active, Res.drawable.web_badge_first_km_inactive),
+    HundredKm("hundred_km", "100 kilometres", Res.drawable.web_badge_hundred_km_active, Res.drawable.web_badge_hundred_km_inactive),
+    Group("group", "First group trip", Res.drawable.web_badge_group_active, Res.drawable.web_badge_group_inactive),
+    TenTrips("ten_trips", "10 trips", Res.drawable.web_badge_ten_trips_active, Res.drawable.web_badge_ten_trips_inactive),
+    Night("night", "Night trip", Res.drawable.web_badge_night_active, Res.drawable.web_badge_night_inactive),
+    WildMode(FIRST_WILD_MODE_BADGE, "First Wild Mode trip", Res.drawable.web_badge_wild_mode_active, Res.drawable.web_badge_wild_mode_inactive),
+}
+
+// Servers can still return the original badges during a staggered Wild Mode rollout.
+private val requiredBadges = Badge.entries.filterNot { it == Badge.WildMode }.map { it.id }
+
+@Composable
+internal fun ProfileAchievements(web: Boolean) {
+    val session = LocalAccountSession.current
+    val cache = LocalProfileAchievementCache.current
+    val wildAchievement = LocalWildModeAchievement.current
+    val progress = LocalTripsStore.current.state.value.guestAchievements
+    val stats = cache?.rows
+    var failed by remember(cache) { mutableStateOf(false) }
+    var attempt by remember(cache) { mutableIntStateOf(0) }
+    LaunchedEffect(cache, cache?.revision, attempt) {
+        if (cache == null) return@LaunchedEffect
+        while (true) {
+            failed = false
+            failed = !tryCloudAction { cache.refreshIfNeeded(requiredBadges) }
+            val nextRefresh = if (failed) PROFILE_ACHIEVEMENT_REFRESH_MILLIS else cache.millisUntilRefresh(requiredBadges)
+            delay(nextRefresh.coerceAtLeast(1L))
+        }
+    }
+    val earned = if (session == AccountSession.Guest) remember(progress) { progress?.earnedBadges().orEmpty() }
+        else stats?.filterValues { it.earned }?.keys
+    val wildEarned = wildAchievement?.earned == true
+    val earnedWithWild = if (wildEarned) earned?.plus(FIRST_WILD_MODE_BADGE) else earned
+    key(session) {
+        AchievementCollection(web, earnedWithWild, wildEarned, stats.orEmpty(), failed) { attempt++ }
+    }
+}
+
+@Composable
+private fun AchievementCollection(
+    web: Boolean,
+    earned: Set<String>?,
+    wildEarned: Boolean,
+    stats: Map<String, ProfileAchievement>,
+    failed: Boolean,
+    retry: () -> Unit,
+) {
+    var selected by remember { mutableStateOf<Badge?>(null) }
+    val summary = earned?.let { set -> "${Badge.entries.count { it.id in set }} of ${Badge.entries.size} earned" }
+    val visibleBadges = when {
+        earned != null -> Badge.entries
+        wildEarned -> listOf(Badge.WildMode)
+        else -> emptyList()
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (web) 16.dp else 8.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Achievements", color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
+            if (!web && summary != null) Text(summary, color = TransitMain, fontSize = 12.sp)
+        }
+        if (web && summary != null) Text(summary, color = TransitMain, fontWeight = FontWeight.Bold)
+        if (failed) {
+            Text(if (stats.isEmpty()) "Couldn’t load achievements" else "Couldn’t refresh achievements", color = TransitComplementary)
+            TextButton(onClick = retry) { Text("Retry") }
+        } else if (earned == null) {
+            Text("Loading achievements…", color = TransitComplementary)
+        }
+        if (visibleBadges.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val gap = if (web) 10.dp else 8.dp
+            val minimum = if (web) 150.dp else 96.dp
+            val columns = ((maxWidth + gap) / (minimum + gap)).toInt().coerceIn(1, 3)
+            Column(Modifier.widthIn(max = if (web) 599.dp else 520.dp),
+                verticalArrangement = Arrangement.spacedBy(if (web) 14.dp else 8.dp)) {
+                for (badges in visibleBadges.chunked(columns)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        for (badge in badges) {
+                            AchievementBadge(badge, badge.id in earned.orEmpty() || (wildEarned && badge == Badge.WildMode), web, selected == badge,
+                                stats[badge.id]?.detail() ?: ProfileAchievement.Unavailable,
+                                onToggle = { selected = if (selected == badge) null else badge },
+                                onDismiss = { selected = null }, modifier = Modifier.weight(1f))
+                        }
+                        repeat(columns - badges.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AchievementBadge(
+    badge: Badge, isEarned: Boolean, web: Boolean, expanded: Boolean,
+    detail: String, onToggle: () -> Unit, onDismiss: () -> Unit, modifier: Modifier,
+) {
+    val disclosure = LocalWebBadgeDisclosure.current
+    val trigger = remember { FocusRequester() }
+    var labelBounds by remember { mutableStateOf(Rect.Zero) }
+    val open = disclosure?.let { it.anchor?.id == badge.id } ?: expanded
+    val style = if (web) Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F3))
+        else Modifier
+    Column(modifier.then(style).focusRequester(trigger).clickable(role = Role.Button) {
+        if (disclosure == null) onToggle()
+        else disclosure.anchor = if (open) null else WebBadgeAnchor(badge.id, labelBounds, detail, trigger)
+    }.semantics { stateDescription = if (isEarned) "Earned" else "Locked" }
+        .padding(vertical = if (web) 8.dp else 0.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(painterResource(if (isEarned) badge.active else badge.locked), null,
+            Modifier.size(if (web) 87.dp else 64.dp))
+        if (web) Spacer(Modifier.height(10.dp))
+        else if (badge == Badge.WildMode) Spacer(Modifier.height(4.dp))
+        Box(Modifier.onGloballyPositioned { labelBounds = it.boundsInWindow() }, contentAlignment = Alignment.Center) {
+            val wildMobile = !web && badge == Badge.WildMode
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Text(badge.label, if (wildMobile) Modifier.requiredWidth(134.dp) else Modifier.weight(1f, fill = false),
+                    color = TransitComplementary,
+                    fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
+                    fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
+                if (!wildMobile) {
+                    Icon(painterResource(Res.drawable.rnd_distance_chevron), null, tint = TransitMain,
+                        modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
+                }
+            }
+            if (disclosure == null && expanded) DropdownMenu(expanded = true, onDismissRequest = onDismiss,
+                containerColor = TransitWhite, shape = RoundedCornerShape(12.dp)) {
+                Text(detail,
+                    modifier = Modifier.width(252.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = TransitComplementary, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+        }
+        if (web) Spacer(Modifier.height(17.dp))
+    }
+}

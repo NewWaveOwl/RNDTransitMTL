@@ -15,7 +15,9 @@ import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.MockTripMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
-import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.toSampleMapLegs
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TripMapProjection
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.fullMapImage
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.mapLegs
 
 // Layout settings — fills the parent viewport; camera insets are supplied in dp by ActiveMapContent.kt.
 
@@ -53,6 +55,7 @@ internal fun ActiveMapSurface(
     bottomInset: Dp,
     onManualCameraMove: () -> Unit,
     groupMarkers: List<GroupMapMarker> = emptyList(),
+    cameraInsetsReady: Boolean = topInset > 0.dp && bottomInset > 0.dp,
 ) {
     if (liveMap) {
         TransitMap(
@@ -69,40 +72,45 @@ internal fun ActiveMapSurface(
                 topInset = topInset,
                 bottomInset = bottomInset,
                 sharedTripFlow = true,
-                cameraInsetsReady = topInset > 0.dp && bottomInset > 0.dp,
+                cameraInsetsReady = cameraInsetsReady,
                 groupMarkers = groupMarkers,
             ),
             modifier = Modifier.fillMaxSize(),
         ) {}
     } else {
+        val browser = com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current
+        val projection = remember(browser, trip) {
+            if (browser && trip.legs.any { it.isRouted }) TripMapProjection(trip) else null
+        }
+        val imageBounds = projection?.imageBounds ?: fullMapImage
+        fun mapPoint(point: GeoPoint, label: String) = projection?.point(point, label) ?: point.toSampleMapPoint(label)
         // Keep the bundled map's viewport fixed just like Android's shared map.
         // The panel and directions are overlays, never map-size constraints.
         MockTripMap(
-            start = trip.origin.toSampleMapPoint(),
-            destination = trip.destination.toSampleMapPoint(),
-            waypoints = trip.explorationWaypoints.map { it.toSampleMapPoint() },
-            legs = trip.toSampleMapLegs(),
+            start = mapPoint(trip.origin.point, trip.origin.label),
+            destination = mapPoint(trip.destination.point, trip.destination.label),
+            waypoints = trip.explorationWaypoints.map { mapPoint(it.point, it.label) },
+            legs = remember(trip, projection) { trip.mapLegs { mapPoint(it, "Route") } },
             progress = retainedMapProgress,
             interactive = mapInteractive,
-            matchPlannerBackground = true,
+            matchPlannerBackground = imageBounds == fullMapImage,
             followPosition = followPosition,
             onManualCameraMove = onManualCameraMove,
             showControls = false,
             showPosition = positionAvailable,
-            userPosition = renderedUserPosition?.toSampleMapPoint("Your location")
+            userPosition = renderedUserPosition?.let { mapPoint(it, "Your location") }
                 .takeIf { !simulationEnabled && positionAvailable },
-            userUncertaintyRing = remember(renderedUserPosition, userUncertaintyMeters, simulationEnabled) {
+            userUncertaintyRing = remember(renderedUserPosition, userUncertaintyMeters, simulationEnabled, projection) {
                 if (simulationEnabled) emptyList()
                 else renderedUserPosition?.let { point ->
-                    userUncertaintyMeters?.let { radius ->
-                        point.uncertaintyRing(radius).map { it.toSampleMapPoint("Location uncertainty") }
-                    }
+                    userUncertaintyMeters?.let { radius -> point.uncertaintyRing(radius).map { mapPoint(it, "Location uncertainty") } }
                 }.orEmpty()
             },
             recenterRequest = recenterRequest,
             topInset = topInset,
             bottomInset = bottomInset,
             groupMarkers = groupMarkers,
+            imageBounds = imageBounds,
             modifier = Modifier.fillMaxSize(),
         )
     }

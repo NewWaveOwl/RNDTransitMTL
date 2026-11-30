@@ -33,6 +33,10 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
 
 
 
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebAchievementOverlay { WebProfileContent(viewModel, state) }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         PageTitle(title = ProfileScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
         Column(
@@ -52,6 +56,8 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
                     else -> "Loading…"
                 },
                 color = TransitComplementary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+
+            ProfileAchievements(web = false)
 
             Spacer(Modifier.height(2.dp))
 

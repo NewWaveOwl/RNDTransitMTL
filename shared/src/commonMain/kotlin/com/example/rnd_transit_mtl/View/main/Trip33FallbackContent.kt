@@ -35,6 +35,10 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.current_trip.TripActionButton
 import com.example.rnd_transit_mtl.View.current_trip.TripWarning
 import com.example.rnd_transit_mtl.model.trip.TripPoint
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
@@ -80,6 +84,9 @@ internal fun Trip33FallbackContent(
     onCancelPicking: () -> Unit,
     modifier: Modifier = Modifier,
     sampleLabel: String? = null,
+    originPoint: GeoPoint? = null,
+    onSignIn: () -> Unit = {},
+    onWildMode: (() -> Unit)? = null,
 ) {
     var selectedX by rememberSaveable(pickingOrigin) { mutableStateOf<Float?>(null) }
     var selectedY by rememberSaveable(pickingOrigin) { mutableStateOf<Float?>(null) }
@@ -95,17 +102,31 @@ internal fun Trip33FallbackContent(
         val panelWidth = maxWidth.coerceAtMost(FallbackPanelMaximumWidth)
         val permissionTop = maxHeight * FallbackPermissionTopFraction
 
-        FigmaOriginMap(
-            origin = if (pickingOrigin) selected else null,
-            enabled = enabled,
-            onPick = if (pickingOrigin) {
-                { point ->
-                    selectedX = point.x
-                    selectedY = point.y
-                }
-            } else null,
+        val panelTop = if (permission || pickingOrigin) permissionTop
+        else maxHeight - with(density) { failurePanelHeightPx.toDp() }
+        TransitMap(
+            data = TransitMapData(
+                browsing = true,
+                sharedTripFlow = true,
+                interactive = enabled,
+                pin = originPoint,
+                bottomInset = maxHeight - panelTop,
+                cameraInsetsReady = permission || pickingOrigin || failurePanelHeightPx > 0,
+            ),
             modifier = Modifier.fillMaxSize(),
-        )
+        ) {
+            FigmaOriginMap(
+                origin = if (pickingOrigin) selected else null,
+                enabled = enabled,
+                onPick = if (pickingOrigin) {
+                    { point ->
+                        selectedX = point.x
+                        selectedY = point.y
+                    }
+                } else null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
 
         if (!permission && !pickingOrigin) {
             TripLabelValueField(
@@ -169,14 +190,15 @@ internal fun Trip33FallbackContent(
                 enabled = enabled,
                 onRetry = onRetry,
                 onEditSettings = onEditSettings,
+                onSignIn = onSignIn,
+                onChooseMap = onChooseMap,
+                onWildMode = onWildMode,
                 onMeasuredHeight = { failurePanelHeightPx = it },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
 
-        val panelTop = if (permission || pickingOrigin) permissionTop
-        else maxHeight - with(density) { failurePanelHeightPx.toDp() }
-        Text(
+        if (LocalTransitMap.current == null) Text(
             "© OpenStreetMap contributors · Sample map",
             color = TransitComplementary,
             style = MaterialTheme.typography.labelSmall,
@@ -261,9 +283,12 @@ private fun FallbackRouteFailureSheet(
     maxHeight: Dp,
     enabled: Boolean,
     onRetry: () -> Unit,
+    onSignIn: () -> Unit,
     onEditSettings: () -> Unit,
     onMeasuredHeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onChooseMap: () -> Unit,
+    onWildMode: (() -> Unit)?,
 ) {
     Column(
         modifier
@@ -275,12 +300,15 @@ private fun FallbackRouteFailureSheet(
     ) {
         val title = when (failure) {
             Trip33Failure.NoRoute -> "No trip fits these choices"
+            Trip33Failure.UnlinkedWalkingOrigin -> "No walking route from this start"
+            Trip33Failure.SignInRequired -> "Sign in to generate a trip"
             Trip33Failure.ProviderUnavailable -> "Routing service unavailable"
             else -> "Check your trip settings"
         }
         val explanation = detail.ifBlank {
             when (failure) {
                 Trip33Failure.NoRoute -> "Try more time or another supported transport mode."
+                Trip33Failure.UnlinkedWalkingOrigin -> "Move the starting pin closer to a mapped trail or entrance."
                 Trip33Failure.ProviderUnavailable -> "The service could not be reached. Your choices are saved."
                 else -> "Correct the request and try again."
             }
@@ -291,9 +319,18 @@ private fun FallbackRouteFailureSheet(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (failure == Trip33Failure.UnlinkedWalkingOrigin) {
+                WildModeRecovery(onChooseMap, onWildMode, enabled)
+                return@Column
+            }
             Text("Your request is unchanged", color = TransitWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text(requestSummary, color = TransitWhite, fontSize = 14.sp)
 
+            if (failure == Trip33Failure.SignInRequired) {
+                TripActionButton("Sign in", onSignIn, enabled = enabled)
+                TripActionButton("Back to planner", onEditSettings, secondary = true, enabled = enabled)
+                return@Column
+            }
             val provider = failure == Trip33Failure.ProviderUnavailable
             TripActionButton(
                 label = if (provider) "Try again" else "Adjust time or modes",
