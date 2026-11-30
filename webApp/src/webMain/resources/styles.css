@@ -5,3 +5,28 @@ html, body {
     padding: 0;
     overflow: hidden;
 }
+
+#web-app {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+}
+
+#web-app[inert] {
+    visibility: hidden;
+}
+
+#portrait-message:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    text-align: center;
+    background: #28454c;
+    color: #f8f8f8;
+    font: 600 1.25rem/1.4 system-ui, sans-serif;
+}

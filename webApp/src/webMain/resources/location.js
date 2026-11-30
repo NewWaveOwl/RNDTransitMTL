@@ -4,8 +4,36 @@ const locationOptions = { enableHighAccuracy: true, timeout: 12000, maximumAge: 
 function rndIsPhoneBrowser() {
     return navigator.userAgentData?.mobile === true ||
         /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent) ||
-        window.matchMedia("(max-width: 599px) and (pointer: coarse)").matches;
+        (window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600);
 }
+
+function rndPhoneIsLandscape() {
+    const type = screen.orientation?.type;
+    if (type) return type.startsWith("landscape");
+    if (typeof window.orientation === "number") return Math.abs(window.orientation) % 180 === 90;
+    // A keyboard can make a portrait viewport wider than it is tall, without widening the screen.
+    return window.matchMedia("(orientation: landscape)").matches &&
+        window.innerWidth > Math.min(screen.width, screen.height);
+}
+
+function rndProtectPortraitLayout() {
+    if (!rndIsPhoneBrowser()) return;
+    const app = document.getElementById("web-app");
+    const message = document.getElementById("portrait-message");
+    const sync = () => {
+        const landscape = rndPhoneIsLandscape();
+        if (message.hidden === !landscape) return;
+        app.toggleAttribute("inert", landscape);
+        message.hidden = !landscape;
+        if (landscape) message.focus();
+    };
+    screen.orientation?.addEventListener("change", sync);
+    window.addEventListener("orientationchange", sync);
+    window.addEventListener("resize", sync);
+    sync();
+}
+
+rndProtectPortraitLayout();
 
 function rndIsAppleMobileBrowser() {
     return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
