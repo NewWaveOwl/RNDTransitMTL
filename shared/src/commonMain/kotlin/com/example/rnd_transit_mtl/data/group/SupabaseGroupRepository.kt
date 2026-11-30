@@ -42,14 +42,14 @@ import kotlinx.serialization.json.jsonObject
  *
  * @param userId The signed-in user; owner of the trips this repository creates.
  * @param client Supabase client with Postgrest (and Realtime for the default change source).
- * @param changes Live change signals; Realtime by default.
+ * @param changes Live change signals; Realtime by default, plus a reread every [GROUP_REFRESH_MILLIS].
  * @param newTripId Creates the ID of a member's own copy of a group trip.
  * @param now Current time in epoch milliseconds.
  */
 internal class SupabaseGroupRepository(
     private val userId: UserId,
     private val client: SupabaseClient = SupabaseBackend.client,
-    private val changes: GroupChangeSource = RealtimeGroupChangeSource(client),
+    private val changes: GroupChangeSource = RealtimeGroupChangeSource(client).withPeriodicRefresh(GROUP_REFRESH_MILLIS),
     private val newTripId: () -> String = { Uuid.random().toString() },
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : GroupRepository {

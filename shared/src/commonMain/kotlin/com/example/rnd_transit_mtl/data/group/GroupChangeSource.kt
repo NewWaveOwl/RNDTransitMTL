@@ -10,6 +10,7 @@ import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.merge
@@ -45,6 +46,35 @@ internal fun interface GroupChangeSource {
  *
  * @param client Supabase client with the Realtime plugin installed.
  */
+/**
+ * Reread the group (members, shared trip) at least this often. Realtime makes it faster while its
+ * connection holds, but a missed event or a dropped socket must not leave the roster, the Join trip
+ * action or the planner gate stale (PR #122 review).
+ */
+internal const val GROUP_REFRESH_MILLIS = 5_000L
+
+/**
+ * Adds a [GroupChange.Changed] every [intervalMillis] to this source's signals. Realtime can drop,
+ * miss events, and can't filter DELETE events, so a member leaving may produce no signal on a
+ * filtered channel; the periodic reread makes every change show within the interval anyway.
+ *
+ * @param intervalMillis Time between extra rereads, in milliseconds.
+ */
+internal fun GroupChangeSource.withPeriodicRefresh(intervalMillis: Long): GroupChangeSource {
+    val source = this
+    return GroupChangeSource { id ->
+        channelFlow {
+            launch {
+                while (true) {
+                    delay(intervalMillis)
+                    send(GroupChange.Changed)
+                }
+            }
+            source.changes(id).collect { send(it) }
+        }
+    }
+}
+
 internal class RealtimeGroupChangeSource(
     private val client: SupabaseClient,
 ) : GroupChangeSource {
