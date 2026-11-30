@@ -1,7 +1,6 @@
 package com.example.rnd_transit_mtl.View.current_trip
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -27,14 +26,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
@@ -49,6 +44,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.location.LocationAccur
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.rememberAnimatedMapPosition
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetMinimumHeight
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetNestedScrollConnection
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
@@ -153,7 +150,8 @@ fun ActiveMapContent(
         userPosition != null
     }
     val reference = trip.id.value.takeLast(3)
-    val positionLabel = resolvePositionLabel(sampleStateLabel, simulationEnabled, locationState, userPosition)
+    val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
+    val positionLabel = resolvePositionLabel(sampleStateLabel, simulationEnabled, locationState, userPosition, browser)
 
     var followPosition by rememberSaveable(trip.id) { mutableStateOf(false) }
     var retainedMapProgress by rememberSaveable(trip.id) { mutableFloatStateOf(fraction) }
@@ -233,7 +231,7 @@ fun ActiveMapContent(
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val panelMaxHeight = maxHeight * ActiveMapPanelMaximumHeightFraction
-        val panelMinHeight = ActiveSheetMinimumHeight.coerceAtMost(panelMaxHeight)
+        val panelMinHeight = TripSheetMinimumHeight.coerceAtMost(panelMaxHeight)
         val panelRangePx = with(density) { (panelMaxHeight - panelMinHeight).toPx() }
         val panelVisibleHeight = panelMinHeight + (panelMaxHeight - panelMinHeight) * panelExpansion
         val mapInteractive = actionsEnabled && !confirmingCancel && !confirmingFinish
@@ -245,7 +243,7 @@ fun ActiveMapContent(
             } else 0f
         }
         val latestResizePanel by rememberUpdatedState(resizePanel)
-        val panelNestedScroll = rememberSheetNestedScrollConnection(
+        val panelNestedScroll = rememberTripSheetNestedScrollConnection(
             panelScroll = panelScroll,
             dragEnabled = mapInteractive,
             panelExpansion = panelExpansion,
@@ -412,7 +410,14 @@ private fun resolvePositionLabel(
     simulationEnabled: Boolean,
     locationState: TripLocationState,
     userPosition: GeoPoint?,
+    browser: Boolean,
 ): String? = sampleStateLabel ?: when {
+    !simulationEnabled && browser && (locationState == TripLocationState.LowAccuracy ||
+        locationState == TripLocationState.MatchedLowAccuracy) -> if (userPosition == null) {
+        "Low accuracy"
+    } else {
+        "Approximate location · Low accuracy"
+    }
     !simulationEnabled && locationState == TripLocationState.LastKnown -> "Last known position"
     !simulationEnabled && locationState == TripLocationState.LowAccuracy -> "Low GPS accuracy"
     !simulationEnabled && locationState == TripLocationState.MatchedLowAccuracy -> "Estimated position · Low GPS accuracy"
@@ -436,38 +441,4 @@ private fun resolveCompactInstruction(
         else -> "Finding your location"
     }
     else -> trip.compactGuidanceAt(retainedMapProgress, userPosition)
-}
-
-/** Coordinates vertical scroll boundaries inside the active sheet with sheet drag resizing. */
-@Composable
-private fun rememberSheetNestedScrollConnection(
-    panelScroll: ScrollState,
-    dragEnabled: Boolean,
-    panelExpansion: Float,
-    resizePanel: (Float) -> Float,
-): NestedScrollConnection {
-    val latestResizePanel by rememberUpdatedState(resizePanel)
-    val latestDragEnabled by rememberUpdatedState(dragEnabled)
-    val latestPanelExpansion by rememberUpdatedState(panelExpansion)
-    return remember(panelScroll) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!latestDragEnabled || source != NestedScrollSource.UserInput) return Offset.Zero
-                return if (available.y < 0f || !panelScroll.canScrollBackward) {
-                    Offset(0f, latestResizePanel(available.y))
-                } else Offset.Zero
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource,
-            ): Offset = if (latestDragEnabled && source == NestedScrollSource.UserInput) {
-                Offset(0f, latestResizePanel(available.y))
-            } else Offset.Zero
-
-            override suspend fun onPreFling(available: Velocity): Velocity =
-                if (latestDragEnabled && latestPanelExpansion < 1f) Velocity(0f, available.y) else Velocity.Zero
-        }
-    }
 }

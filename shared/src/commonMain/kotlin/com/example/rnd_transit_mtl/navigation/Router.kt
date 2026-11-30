@@ -256,10 +256,11 @@ private fun DestinationDisplay(
                 val trips by LocalTripsStore.current.state
                 val active = trips.activeTrip
                 val completedId = trips.pendingReviewTripId
-                if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
-                    val previousReview = navigator.findLast { it is TripReviewScreenKey } as? TripReviewScreenKey
+                val desktopLayout = LocalBrowserLayout.current
+                val previousReview = navigator.findLast { it is TripReviewScreenKey } as? TripReviewScreenKey
+                if (desktopLayout && (active != null || completedId != null || previousReview != null)) {
                     val returnToReview: (() -> Unit)? = when {
-                        trips.pendingReviewTripId != null -> { { navigation.recoverPendingReview() } }
+                        completedId != null -> { { navigation.recoverPendingReview() } }
                         previousReview != null -> { { navigator.open(previousReview) } }
                         else -> null
                     }
@@ -283,7 +284,9 @@ private fun DestinationDisplay(
                         plannerSession = plannerSession,
                         isDestinationActive = navigator.current == CompassScreenKey,
                         onReturnToMap = {
-                            if (navigator.current == CompassScreenKey) navigation.returnToPlanner()
+                            if (navigator.current == CompassScreenKey) {
+                                navigation.returnToPlanner(preserveReviewDraft = desktopLayout)
+                            }
                         },
                     )
                 } else CompassScreen(

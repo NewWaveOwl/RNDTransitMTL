@@ -11,6 +11,7 @@ import com.example.rnd_transit_mtl.state.trip.TripsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 internal val LocalCloudTrips = staticCompositionLocalOf<CloudTrips?> { null }
 
@@ -23,6 +24,8 @@ internal class CloudTrips(
     private val mutex = Mutex()
     private var cachedHistory: List<Trip>? = null
     private var cachedRevision = -1
+    private var cachedTitles = emptyList<String>()
+    private var titlesRevision = -1
     var revision by mutableStateOf(0)
         private set
 
@@ -30,18 +33,36 @@ internal class CloudTrips(
         cachedHistory?.takeIf { cachedRevision == revision } ?: loadHistory()
     }
 
+    /** Use account history for names without blocking offline trip planning. */
+    suspend fun titlesForNaming(): List<String> {
+        withTimeoutOrNull(1_500L) {
+            mutex.withLock {
+                if (titlesRevision != revision) {
+                    tryCloudAction {
+                        cachedTitles = repository.listHistoryTitles()
+                        titlesRevision = revision
+                    }
+                }
+            }
+        }
+        return cachedTitles
+    }
+
     /** Shares the refreshed result with History, so its revision effect does not fetch it again. */
     suspend fun refreshAfterIdle() = mutex.withLock {
         for (trip in store.pendingFinalTrips()) persistFinalTrip(trip)
         val records = repository.listHistory()
         revision++
-        cachedHistory = records
-        cachedRevision = revision
+        cacheHistory(records)
     }
 
-    private suspend fun loadHistory(): List<Trip> = repository.listHistory().also {
-        cachedHistory = it
+    private suspend fun loadHistory(): List<Trip> = repository.listHistory().also(::cacheHistory)
+
+    private fun cacheHistory(records: List<Trip>) {
+        cachedHistory = records
         cachedRevision = revision
+        cachedTitles = records.map(Trip::title)
+        titlesRevision = revision
     }
 
     suspend fun details(id: TripId): Trip? = mutex.withLock {

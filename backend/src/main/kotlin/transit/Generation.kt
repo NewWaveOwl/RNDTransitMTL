@@ -69,9 +69,10 @@ internal fun bikeResponse(body: JsonObject, input: Request): JsonObject {
     return JsonObject(body + ("data" to JsonObject(data + ("planConnection" to JsonObject(plan + ("edges" to JsonArray(converted)))))))
 }
 internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: FareZones,allowed: Set<String>?,
-    originLink: OriginLink? = null, check: ()->Unit = {}): Boolean = try {
+    originLink: OriginLink? = null, outwardPath: OutwardRoute? = null, check: ()->Unit = {}): Boolean = try {
     var previous=input.start; var meters=0.0
     val legs=itinerary.field("legs").items()
+    val geometry = outwardPath?.let { mutableListOf<List<Point>>() }
     require(legs.isNotEmpty())
     require("walk" in input.modes || legs.any { it.field("mode").text() != "WALK" })
     if(input.walkBike) {
@@ -94,6 +95,7 @@ internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: Far
         if (index == 0) originLink?.observe(connects)
         require(connects)
         require(points.all(::inServiceArea))
+        geometry?.add(points)
         if(mode !in listOf("walk","bike")) {
             val route=leg.field("route").field("gtfsId").text() ?: error("Missing route")
             require(allowed==null || route in allowed)
@@ -108,7 +110,7 @@ internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: Far
         }
         previous=points.last()
     }
-    meters>0 && distance(previous,end)<=35
+    meters>0 && distance(previous,end)<=35 && (geometry == null || outwardPath.allows(geometry, check))
 } catch (cancelled: CancellationException) { throw cancelled } catch (_: IllegalArgumentException) { false } catch (_: IllegalStateException) { false } catch (_: NoSuchElementException) { false }
 internal fun elapsed(itinerary: JsonElement,start: Instant): Long? {
     val duration=itinerary.field("duration").number() ?: return null
@@ -183,18 +185,37 @@ internal suspend fun destinationCandidates(input: Request, routes: List<JsonElem
     checkpoint(); context.ensureActive()
     val speed=if(transitSelected) 8.0 else input.directSpeed
     val target=input.minutes*60.0/(1/speed+0.06)
-    val ranked=stops.shuffled(random).mapIndexed { index,point ->
-        if(index%128==0) context.ensureActive()
-        point to abs(distance(origin,point)-target)
+    val directAllowed = input.modes.any { it in listOf("walk", "bike") }
+    suspend fun rankedCandidates(distanceScale: Double): List<Point> {
+        val ranked = stops.shuffled(random).mapIndexed { index, point ->
+            if (index % 128 == 0) context.ensureActive()
+            point to abs(distance(origin, point) - target * distanceScale)
+        }
+        val anchors = ranked.sortedBy { it.second }.take(96).chunked(8)
+            .flatMap { nearby -> nearby.shuffled(random).map { it.first } }
+        checkpoint(); context.ensureActive()
+        val geographic = candidates(input, random, distanceScale = distanceScale, check = { context.ensureActive() })
+        return when {
+            anchors.isEmpty() -> geographic
+            !directAllowed -> anchors
+            else -> buildList {
+                for (i in 0 until 64) {
+                    anchors.getOrNull(i)?.let(::add)
+                    geographic.getOrNull(i)?.let(::add)
+                }
+            }
+        }
     }
-    val anchors=ranked.sortedBy { it.second }.take(96).map { it.first }
-    checkpoint(); context.ensureActive()
-    val geographic=candidates(input,random,check={ context.ensureActive() })
-    if(anchors.isEmpty()) geographic else if(input.modes.any { it in listOf("walk","bike") })
-        buildList { for(i in 0 until 64) { anchors.getOrNull(i)?.let(::add); geographic.getOrNull(i)?.let(::add) } } else anchors
+    val scale = input.puzzledDestinationScale
+    if (scale == 1.0) rankedCandidates(1.0) else {
+        val closer = rankedCandidates(scale).take(12)
+        (closer + rankedCandidates(1.0)).distinct()
+    }
 }
 
 internal fun searchBudgetSeconds(minutes: Int): Long = 20L + minutes / 60
+
+private const val ROUTE_SHAPE_CANDIDATE_LIMIT = 8
 
 /** Query/schema/authentication failures affect all destinations and must not be retried per candidate.
  * @param body OTP GraphQL response, inspected without logging provider messages.
@@ -218,13 +239,15 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
     private val maxAttempts: Int=128,
     private val diagnostic: (String)->Unit = { println("RndTransitGeneration $it") },
     private val preparationDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val wildAreas: WildAreas? = null) {
+    private val wildAreas: WildAreas? = null,
+    private val mainRoads: MainRoads? = null) {
     suspend fun generate(input: Request, requestId: String = "internal"): JsonObject {
         val originLink = if (wildAreas != null && "walk" in input.modes && input.destination == null) OriginLink() else null
+        val roadPreference = mainRoads.takeIf { input.routeShape == 100 }
         if (input.roundTrip) {
             val result = generateRoundTrip(
                 input, routes, zones, route, now(), sample,
-                timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000, requestId, diagnostic, originLink,
+                timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000, requestId, diagnostic, originLink, roadPreference,
             )
             return wildFallback(input, result, originLink, wildAreas)
         }
@@ -235,18 +258,32 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
         fun log(event: String) = diagnostic("request=$requestId elapsedMs=${timer.elapsedNow().inWholeMilliseconds} $event")
         log("search=start modes=${input.modes.joinToString()} minutes=${input.minutes}")
         val start = now()
+        val outwardPath = OutwardRoute(input.start)
         var attempts = 0
         var best: JsonObject? = null
-        var bestTotal = Long.MIN_VALUE
+        var bestScore = Double.NEGATIVE_INFINITY
+        var shapedCandidates = 0
+        val shapeBias = input.routeShapeBias
+        var detourTrials = 0
+        val canDetour = shapeBias > 0 && input.modes.any { it == "walk" || it == "bike" }
+        val firstDetourSide = if (canDetour && kotlin.random.Random.nextBoolean()) -1 else 1
+        val availableSeconds = input.minutes * 60.0
         val budget = timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000
         val result = withTimeoutOrNull(budget) {
             val searchContext = currentCoroutineContext()
+            val check = { searchContext.ensureActive() }
+            fun score(total: Double, itinerary: JsonElement): Double {
+                val ratio = total / availableSeconds
+                if (shapeBias == 0.0) return ratio
+                val winding = shapeAdjustment(shapeBias, listOf(itineraryLines(itinerary, check)), check, ratio)
+                return ratio + winding - (roadPreference?.penalty(listOf(itinerary), check) ?: 0.0)
+            }
             val allowed = withContext(preparationDispatcher) { allowedLines(input, routes) { searchContext.ensureActive() } }
             tryDirectFallback(input, start, budget, requestId) { query -> attempts++; route(query) }?.let { fallback ->
                 val total = fallback.field("elapsedSeconds")?.number()?.toLong()
-                if (fallback.field("status").text() == "success" && total != null && total > bestTotal) {
+                if (fallback.field("status").text() == "success" && total != null) {
                     best = fallback
-                    bestTotal = total
+                    bestScore = score(total.toDouble(), routeItinerary(fallback))
                 }
             }
             var failures = 0
@@ -308,6 +345,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     queuedNearby = true
                     log("attempt=$attempts fallback=nearby count=${nearby.size}")
                 }
+                var detourBase: JsonObject? = null
                 for (edge in plan.field("edges").items()) {
                     val itinerary = edge.field("node") ?: continue
                     val travel = elapsed(itinerary, departure) ?: continue
@@ -320,16 +358,46 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                         maybeQueueShortenedCandidate(itinerary, input, total, pending) { searchContext.ensureActive() }
                         continue
                     }
-                    if (!accepts(itinerary, input, end, zones, allowed, originLink) { searchContext.ensureActive() }) {
-                        log("attempt=$attempts rejected=geometry-mode-line-zone")
+                    if (!accepts(itinerary, input, end, zones, allowed, originLink, outwardPath) { searchContext.ensureActive() }) {
+                        log("attempt=$attempts rejected=geometry-mode-line-zone-or-retrace")
                         continue
                     }
-                    if (total <= bestTotal) continue
-                    bestTotal = total
+                    if (shapeBias != 0.0) shapedCandidates++
+                    val score = score(total.toDouble(), itinerary)
+                    val useAsDetourBase = canDetour && detourBase == null && detourTrials < PUZZLED_DETOUR_LIMIT
+                    if (!useAsDetourBase && score <= bestScore) continue
+                    val proposal = buildSuccessPayload(input, end, departure, total, travel, buffer, attempts, body, plan, edge)
+                    if (useAsDetourBase) detourBase = proposal
+                    if (score <= bestScore) continue
+                    bestScore = score
                     log("attempt=$attempts accepted totalSeconds=$total")
-                    best = buildSuccessPayload(input, end, departure, total, travel, buffer, attempts, body, plan, edge)
-                    if (total >= input.minutes * 60 * 0.95) return@withTimeoutOrNull best
+                    best = proposal
+                    if (shapeBias == 0.0 && total >= availableSeconds * 0.95) return@withTimeoutOrNull best
                 }
+                if (detourBase != null && attempts <= maxAttempts - 2) {
+                    val side = if (detourTrials++ % 2 == 0) firstDetourSide else -firstDetourSide
+                    val detourBudget = (budget / 6).coerceIn(1, 2_200)
+                    val detour = puzzledDetour(input, detourBase, availableSeconds.toLong(), side, zones, outwardPath,
+                        detourBudget, roadPreference) { section, time ->
+                        routeToDestination(section, routes, zones, { query ->
+                            if (attempts >= maxAttempts) emptyPlanningResponse()
+                            else {
+                                attempts++
+                                route(query)
+                            }
+                        }, time, detourBudget)
+                    }
+                    if (detour != null) {
+                        val total = detour["elapsedSeconds"].number()!!
+                        val score = score(total, routeItinerary(detour))
+                        if (score > bestScore) {
+                            bestScore = score
+                            best = detour
+                            log("attempt=$attempts accepted=puzzled totalSeconds=$total")
+                        }
+                    }
+                }
+                if (shapedCandidates >= ROUTE_SHAPE_CANDIDATE_LIMIT) return@withTimeoutOrNull best
             }
             if (best != null) return@withTimeoutOrNull best
             if (failures > 0 && originLink?.confirmedUnavailable != true) throw ProviderError("Routing service unavailable.")

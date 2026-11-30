@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ViewModels.main.isPlannerTransportAvailable
+import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.ui.theme.*
@@ -86,6 +87,8 @@ private val PreferenceDropdownEasing = FastOutSlowInEasing
  * @param onOpenDetailedSettings Opens the existing Settings destination.
  * @param expandedTransportId Mode whose zone dropdown is open, independently of selection.
  * @param onExpandedTransportChange Opens, closes, or switches the transit dropdown.
+ * @param routeShape Preference from straight to winding.
+ * @param onRouteShapeChange Updates the route shape when live generation is available.
  */
 internal fun LazyListScope.PlannerPreferenceBands(
     scale: Float,
@@ -104,6 +107,8 @@ internal fun LazyListScope.PlannerPreferenceBands(
     onExpandedTransportChange: (TransportId) -> Unit,
     bikeSpeedKmh: Int,
     onBikeSpeedChange: (Int) -> Unit,
+    routeShape: Int = DEFAULT_ROUTE_SHAPE,
+    onRouteShapeChange: ((Int) -> Unit)? = null,
 ) {
     item(key = "transport") {
         // Animate the dropdown itself so following bands move with its visible height.
@@ -182,6 +187,11 @@ internal fun LazyListScope.PlannerPreferenceBands(
             ChoiceGrid(MainPlannerViewModel.attractionIds, selectedAttractionIds, enabled, onToggleAttraction, scale)
             Text("Sample routes don’t yet reflect walking pace, bike speed, or attraction preferences.",
                 color = TransitWhite, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (onRouteShapeChange != null) {
+        item(key = "route-shape") {
+            RouteShapePanel(routeShape, onRouteShapeChange, enabled, scale)
         }
     }
     item(key = "settings") {

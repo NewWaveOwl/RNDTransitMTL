@@ -1,10 +1,5 @@
 package com.example.rnd_transit_mtl.View.compass
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.shape.CircleShape
-import org.jetbrains.compose.resources.painterResource
-import rnd_transit_mtl.shared.generated.resources.Res
-import rnd_transit_mtl.shared.generated.resources.web_vector_compass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,13 +21,9 @@ import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
-import com.example.rnd_transit_mtl.model.trip.pointAlongRoute
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
-import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
-import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.ui.theme.*
-import com.example.rnd_transit_mtl.layout.BrandedGo
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
 import kotlin.math.*
 
@@ -73,38 +64,16 @@ internal fun webCompassGuidance(trip: Trip, position: GeoPoint?, fresh: Boolean)
 @Composable
 internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: () -> Unit) {
     if (trip == null) {
-        val actions = LocalBrowserPlannerActions.current
-        BoxWithConstraints(Modifier.fillMaxSize().background(TransitComplementary)) {
-            val wide = maxWidth >= 760.dp
-            if (wide) {
-                Image(painterResource(Res.drawable.web_vector_compass), null,
-                    Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.42f).padding(32.dp)
-                        .widthIn(max = 320.dp).aspectRatio(1f).background(TransitWhite, CircleShape).padding(28.dp))
-            }
-            Column(Modifier.fillMaxWidth(if (wide) 0.55f else 1f).fillMaxHeight()
-                .verticalScroll(rememberScrollState()).padding(if (wide) 48.dp else 24.dp),
-                verticalArrangement = Arrangement.Center) {
-                Text("Compass", color = TransitWhite, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(12.dp))
-                if (onReview != null) {
-                    Text("Finish your trip review before starting a new trip.", color = TransitWhite)
-                    Button(onClick = onReview) { Text("Continue review") }
-                } else {
-                    Text("Follow the arrow to a surprise destination. Its name appears within 250 m.",
-                        modifier = Modifier.widthIn(max = 440.dp), color = TransitWhite, fontSize = 18.sp, lineHeight = 26.sp)
-                    Spacer(Modifier.height(24.dp))
-                    BrandedGo("Generate compass trip", onClick = {
-                        actions.compassRequested = true
-                        onOpenMap()
-                    }, showLabel = true)
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = {
-                        actions.compassPreferencesRequested = true
-                        onOpenMap()
-                    }, colors = ButtonDefaults.outlinedButtonColors(containerColor = TransitWhite, contentColor = TransitComplementary)) {
-                        Text("Trip preferences")
-                    }
-                }
+        Column(
+            Modifier.fillMaxSize().background(TransitComplementary)
+                .verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("Compass", color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            if (onReview != null) {
+                Text("Finish your trip review before starting a new trip.", color = TransitWhite)
+                Button(onClick = onReview) { Text("Continue review") }
             }
         }
         return
@@ -113,15 +82,16 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
     val snapshot by store.state
     val active = snapshot.activeTrip?.takeIf { it.trip.id == trip.id }
     val location = LocalPlannerLocation.current
-    val simulated = LocalDebugModeState.current?.simulationEnabled == true
+    val isDestinationActive = LocalNavigator.current.current == CompassScreenKey
+    val playback = active?.let { rememberCompassSimulation(it, isDestinationActive) }
+    val simulated = playback != null
     val model = viewModel(key = "compass-location:${trip.id.value}") {
         CurrentTripLocationViewModel(trip,store,location?.fix,location?.jumpFilter ?: LocationJumpFilter())
     }
     val state by model.state.collectAsStateWithLifecycle()
     var requested by rememberSaveable(trip.id.value) { mutableStateOf(false) }
-    CurrentTripLocationTrackingEffect(location,model,simulated,LocalNavigator.current.current == CompassScreenKey,true,active != null,requested,{ requested = true })
-    val progress = active?.let { if (simulated) it.elapsedMillis.toFloat()/TRIP_SIMULATION_DURATION_MILLIS else it.routeProgress ?: 0f } ?: 0f
-    val position = if (simulated) trip.pointAlongRoute(progress) else state.trustedPosition
+    CurrentTripLocationTrackingEffect(location,model,simulated,isDestinationActive,true,active != null,requested,{ requested = true })
+    val position = playback?.position ?: state.trustedPosition
     val fresh = simulated || state.availability == TripLocationAvailability.Available
     val guidance = webCompassGuidance(trip, position, fresh)
     val browserActions = LocalBrowserPlannerActions.current
@@ -140,7 +110,13 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
                     lineHeight = if (wide) 50.sp else 42.sp, fontWeight = FontWeight.Bold, color = TransitWhite)
                 Text(guidance.proximityLabel(revealed),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
                 Text("${bearing.roundToInt()}°",fontSize = 44.sp,lineHeight = 50.sp,color = TransitWhite)
-                Text(guidance.sourceLabel,color = TransitWhite)
+                val sourceLabel = if (!simulated && state.availability == TripLocationAvailability.LowAccuracy) {
+                    "Approximate location · Low accuracy"
+                } else guidance.sourceLabel
+                Text(sourceLabel, color = TransitWhite)
+                playback?.onToggle?.let { toggle ->
+                    Button(onClick = toggle) { Text(playback.actionLabel) }
+                }
                 OutlinedButton(onClick = onOpenMap,colors = ButtonDefaults.outlinedButtonColors(containerColor = TransitWhite,contentColor = TransitMain)) { Text("Back to map") }
             }
         }

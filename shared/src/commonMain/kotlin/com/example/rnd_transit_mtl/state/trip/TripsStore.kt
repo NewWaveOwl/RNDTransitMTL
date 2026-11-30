@@ -164,6 +164,18 @@ class TripsStore private constructor(
         findCompleted(tripId)
             ?: mutableState.value.cancelledTrips.firstOrNull { it.id == tripId }
 
+    internal fun editSavedTrip(tripId: TripId, title: String, description: String): Boolean {
+        val trip = findInHistory(tripId) ?: return false
+        if (title.isBlank() || description.isBlank()) return false
+        val updated = trip.copy(title = title.trim(), description = description.trim())
+        val current = mutableState.value
+        mutableState.value = current.copy(
+            completedTrips = current.completedTrips.map { if (it.id == tripId) updated else it },
+            cancelledTrips = current.cancelledTrips.map { if (it.id == tripId) updated else it },
+        )
+        return true
+    }
+
     fun findCompleted(tripId: TripId): Trip? =
         mutableState.value.completedTrips.firstOrNull {
             it.id == tripId

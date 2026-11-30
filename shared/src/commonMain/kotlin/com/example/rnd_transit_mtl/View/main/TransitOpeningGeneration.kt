@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.View.main
 
+import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPlace
@@ -48,7 +49,7 @@ internal sealed interface PreparedTripGeneration {
  * @param generationBounds Measured sample-map bounds, required when [liveMap] is false.
  * @param location Optional live location provider.
  * @param transportTypes Supported transport-mode catalogue.
- * @param completedTripsCount Number of completed trips used for default numbering.
+ * @param suggestTitle Resolves the next default title after validation.
  * @param sampleOutcome Explicit preview/test fixture; [Trip33Sample.Normal] runs real generation.
  * @param onDefaultOriginResolved Called when a fresh automatic live location is resolved.
  * @return Ready request payload or explicit failure cause.
@@ -60,7 +61,7 @@ internal suspend fun prepareTripGenerationInput(
     generationBounds: TripGenerationBounds?,
     location: PlannerLocation?,
     transportTypes: List<TransportType>,
-    completedTripsCount: Int,
+    suggestTitle: suspend () -> String,
     sampleOutcome: Trip33Sample,
     onDefaultOriginResolved: (Place) -> Unit,
     routeFromSampleMap: Boolean = false,
@@ -137,7 +138,7 @@ internal suspend fun prepareTripGenerationInput(
     }
 
     val input = TripGenerationInput(
-        title = "Trip ${completedTripsCount + 1}",
+        title = suggestTitle(),
         description = "Random route with $boundedMinutes planned minutes.",
         imageUrl = "",
         plannedMinutes = boundedMinutes,
@@ -152,6 +153,7 @@ internal suspend fun prepareTripGenerationInput(
         bikeSpeedKmh = planner.bikeSpeedKmh,
         roundTrip = planner.roundTrip,
         interestZoneCount = explorationZoneCount(planner.selectedAttractionIds.size),
+        routeShape = planner.routeShape.takeUnless { it == DEFAULT_ROUTE_SHAPE },
     )
     return PreparedTripGeneration.Ready(input = input, bounds = bounds)
 }

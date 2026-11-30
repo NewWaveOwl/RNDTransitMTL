@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
+import kotlinx.browser.document
 import kotlinx.browser.window
 
 /**
@@ -9,8 +10,9 @@ import kotlinx.browser.window
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    val app = document.getElementById("web-app") ?: return
     afterBrowserGraphicsReady {
-        ComposeViewport {
+        ComposeViewport(app) {
             BrowserApp(generationEndpoint = "${window.location.origin}/v1/trips/generate")
         }
     }

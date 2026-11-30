@@ -1,6 +1,45 @@
 // Platform bridge used by both Kotlin/JS and Kotlin/Wasm.
 const locationOptions = { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 };
 
+function rndIsPhoneBrowser() {
+    return navigator.userAgentData?.mobile === true ||
+        /Android.*Mobile|iPhone|iPod|Windows Phone/i.test(navigator.userAgent) ||
+        (window.matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600);
+}
+
+function rndPhoneIsLandscape() {
+    const type = screen.orientation?.type;
+    if (type) return type.startsWith("landscape");
+    if (typeof window.orientation === "number") return Math.abs(window.orientation) % 180 === 90;
+    // A keyboard can make a portrait viewport wider than it is tall, without widening the screen.
+    return window.matchMedia("(orientation: landscape)").matches &&
+        window.innerWidth > Math.min(screen.width, screen.height);
+}
+
+function rndProtectPortraitLayout() {
+    if (!rndIsPhoneBrowser()) return;
+    const app = document.getElementById("web-app");
+    const message = document.getElementById("portrait-message");
+    const sync = () => {
+        const landscape = rndPhoneIsLandscape();
+        if (message.hidden === !landscape) return;
+        app.toggleAttribute("inert", landscape);
+        message.hidden = !landscape;
+        if (landscape) message.focus();
+    };
+    screen.orientation?.addEventListener("change", sync);
+    window.addEventListener("orientationchange", sync);
+    window.addEventListener("resize", sync);
+    sync();
+}
+
+rndProtectPortraitLayout();
+
+function rndIsAppleMobileBrowser() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
 function readTransitLocation(onFix) {
     return ({ coords, timestamp }) => {
         onFix(coords.latitude, coords.longitude, coords.accuracy, timestamp, coords.speed ?? -1);

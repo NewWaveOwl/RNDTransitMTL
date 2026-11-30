@@ -9,7 +9,8 @@ internal suspend fun generateRoundTrip(
     route: suspend (JsonObject) -> JsonObject, departure: Instant,
     sample: (suspend (Request) -> List<Point>)?, timeoutMillis: Long,
     requestId: String, diagnostic: (String) -> Unit, originLink: OriginLink? = null,
+    roadPreference: MainRoads? = null,
 ): JsonObject {
-    val search = LoopSearch(input, routes, zones, route, departure, timeoutMillis, requestId, diagnostic, originLink)
+    val search = LoopSearch(input, routes, zones, route, departure, timeoutMillis, requestId, diagnostic, originLink, roadPreference)
     return generateExplorationLoop(input, departure, sample, search)
 }

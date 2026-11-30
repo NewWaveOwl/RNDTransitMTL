@@ -58,6 +58,8 @@ data class TripGenerationInput(
     val roundTrip: Boolean = false,
     /** Number of generated exploration waypoints; ignored for regular trips. */
     val interestZoneCount: Int = 1,
+    /** Optional 0–100 route preference for generated adventures. */
+    val routeShape: Int? = null,
 )
 
 /**

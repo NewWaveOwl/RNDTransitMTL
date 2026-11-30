@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -159,7 +160,7 @@ internal fun PortableTransitMap(data: TransitMapData, modifier: Modifier, isOffl
                 data.onManualCameraMove()
             }
         }
-        Box(modifier) {
+        Box(modifier.clipToBounds()) {
             MaplibreMap(
                 modifier = Modifier.fillMaxSize(),
                 state = map,

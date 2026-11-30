@@ -43,6 +43,20 @@ class BackendTripGeneratorTest {
     }.toString()
 
     @Test
+    fun routeShapeIsSentOnlyForNewAdventuresWithASelection() = runTest {
+        for ((preference, sent) in listOf(input to null, input.copy(routeShape = 87) to 87,
+            input.copy(destinationPlace = destination, routeShape = 87) to null)) {
+            val result = BackendTripGenerator(post = { body, _ ->
+                val request = Json.parseToJsonElement(body).jsonObject
+                assertEquals(sent?.let(::JsonPrimitive), request["routeShape"])
+                response()
+            }).generate(preference, modes, emptySet())
+            val trip = assertIs<TripGenerationResult.Success>(result).trip
+            assertFalse("routeShape" in Json.encodeToJsonElement(trip).jsonObject)
+        }
+    }
+
+    @Test
     fun fixedDestinationIsSentAndValidatedWithoutChangingTheInputOrigin() = runTest {
         val fixed = input.copy(destinationPlace = destination, compareModes = true)
         var failure: Exception? = null

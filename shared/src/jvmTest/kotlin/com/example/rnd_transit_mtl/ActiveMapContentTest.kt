@@ -12,6 +12,7 @@ import com.example.rnd_transit_mtl.View.current_trip.*
 import com.example.rnd_transit_mtl.View.history.previews.reviewedHistoryPreviewTrip
 import com.example.rnd_transit_mtl.model.trip.pointAlongRoute
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import java.io.File
@@ -76,10 +77,13 @@ class ActiveMapContentTest {
         var location by mutableStateOf(TripLocationState.LastKnown)
         var progress by mutableStateOf(0.2f)
         var radius by mutableDoubleStateOf(20.0)
+        var browser by mutableStateOf(false)
         val scene = ImageComposeScene(412, 720) {
-            RNDTransitTheme {
-                ActiveMapContent(trip, progress, true, {}, {}, simulationEnabled = false,
-                    locationState = location, userPosition = trip.pointAlongRoute(progress), userUncertaintyMeters = radius)
+            CompositionLocalProvider(LocalBrowserPlatform provides browser) {
+                RNDTransitTheme {
+                    ActiveMapContent(trip, progress, true, {}, {}, simulationEnabled = false,
+                        locationState = location, userPosition = trip.pointAlongRoute(progress), userUncertaintyMeters = radius)
+                }
             }
         }
         var time = 0L
@@ -145,6 +149,12 @@ class ActiveMapContentTest {
             location = TripLocationState.Live
             render()
             assertFalse(texts().any { "Estimated position" in it || "Position paused" in it || "Low GPS accuracy" in it || "not updating" in it })
+
+            browser = true
+            location = TripLocationState.LowAccuracy
+            render()
+            assertTrue(texts().any { "Approximate location · Low accuracy" in it })
+            assertFalse("Location uncertainty circle" in mapDescription())
         } finally { scene.close() }
     }
 

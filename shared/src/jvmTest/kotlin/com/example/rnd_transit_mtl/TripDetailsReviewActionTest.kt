@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.AnnotatedString
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.example.rnd_transit_mtl.View.history.previews.reviewedHistoryPreviewTrip
@@ -17,6 +18,9 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripDetailsV3
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.*
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.*
@@ -81,6 +85,71 @@ class TripDetailsReviewActionTest {
             trip = trip.copy(review = null)
             render()
             assertNotNull(textNode("Not reviewed"))
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun guestCanRenameSavedTripAndCollapseItsInformationWithoutChangingRoute() = runBlocking(Dispatchers.Main) {
+        val trip = reviewedHistoryPreviewTrip
+        val store = TripsStore().apply { restoreGuestHistory(listOf(trip)) }
+        val navigation = TripNavigation(Navigator(NavBackStack<NavKey>(TripDetailsScreenKey(trip.id))), store)
+        val scene = ImageComposeScene(412, 720) {
+            CompositionLocalProvider(LocalTripsStore provides store, LocalTripNavigation provides navigation) {
+                RNDTransitTheme { TripDetailsScreen(trip.id, {}) }
+            }
+        }
+        var time = 0L
+        suspend fun render(frames: Int = 8) = repeat(frames) {
+            yield()
+            time += 16_000_000
+            scene.render(time).close()
+        }
+        fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+        fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+        fun hasText(node: SemanticsNode, label: String) =
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+        fun click(label: String) {
+            val node = nodes().first {
+                val action = it.config.getOrNull(SemanticsActions.OnClick)
+                action != null && (action.label == label || hasText(it, label))
+            }
+            assertTrue(node.config[SemanticsActions.OnClick].action!!.invoke())
+        }
+        try {
+            render()
+            click("Trip settings")
+            render()
+            val editor = nodes().first {
+                it.config.getOrNull(SemanticsProperties.EditableText)?.text == trip.title
+            }
+            editor.config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("  Waterfront walk  "))
+            render()
+            click("Save")
+            render()
+            assertEquals(trip.copy(title = "Waterfront walk"), store.findInHistory(trip.id))
+
+            fun summaryTop() = nodes().first {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label?.endsWith("trip information") == true
+            }.boundsInRoot.top
+
+            val expandedTop = summaryTop()
+            click("Collapse trip information")
+            render(6)
+            val movingTop = summaryTop()
+            render(20)
+            val collapsedTop = summaryTop()
+            assertTrue(expandedTop < movingTop && movingTop < collapsedTop)
+            assertTrue(nodes().any { hasText(it, "Waterfront walk") })
+            assertFalse(nodes().any { hasText(it, "Trip settings") })
+            click("Expand trip information")
+            render(6)
+            assertTrue(summaryTop() > expandedTop && summaryTop() < collapsedTop)
+            render(20)
+            assertEquals(expandedTop, summaryTop())
+            assertTrue(nodes().any { hasText(it, "Trip settings") })
+
+            val restored = assertNotNull(TripsStore.fromSavedStateJson(store.toSavedStateJson()))
+            assertEquals(trip.copy(title = "Waterfront walk"), restored.findInHistory(trip.id))
         } finally { scene.close() }
     }
 

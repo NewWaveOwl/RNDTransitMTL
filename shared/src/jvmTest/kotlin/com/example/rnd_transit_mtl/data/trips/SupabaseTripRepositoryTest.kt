@@ -32,8 +32,11 @@ import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import java.net.InetSocketAddress
+import java.net.URLDecoder
 import java.util.Properties
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -64,6 +67,41 @@ class SupabaseTripRepositoryTest {
         selectedRoutes = emptyList(), attractionIntensity = 50f,
         createdAt = 1000L, completedAt = 2000L,
     )
+
+    @Test
+    fun namingReadsOnlyThisOwnersSavedTitlesAndReusesTheSessionCache() = runTest {
+        val requests = mutableListOf<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/rest/v1/trips") { exchange ->
+            requests += URLDecoder.decode(exchange.requestURI.rawQuery, Charsets.UTF_8)
+            val body = """[{"title":"Darwin Beagle"},{"title":"Cook Endeavour 1"}]""".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+            exchange.close()
+        }
+        server.start()
+        val client = createSupabaseClient("http://127.0.0.1:${server.address.port}", "test-key") {
+            install(Postgrest)
+        }
+        try {
+            val repository = SupabaseTripRepository(owner, client)
+            val cloud = CloudTrips(repository, TripsStore())
+            assertEquals(listOf("Darwin Beagle", "Cook Endeavour 1"), repository.listHistoryTitles())
+            val first = withContext(Dispatchers.Default) { cloud.titlesForNaming() }
+            assertEquals(first, cloud.titlesForNaming())
+            assertEquals(listOf("Darwin Beagle", "Cook Endeavour 1"), first)
+            assertEquals(2, requests.size)
+            requests.forEach {
+                assertTrue("select=title" in it)
+                assertTrue("owner_id=eq.owner" in it)
+                assertTrue("status=in.(completed,cancelled)" in it)
+            }
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
 
     @Test
     fun retryAcknowledgesExistingTripAfterRemoteEdits() = runTest {

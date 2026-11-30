@@ -1,7 +1,6 @@
 package com.example.rnd_transit_mtl.View.trip_details
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -118,18 +117,32 @@ fun TripDetailsScreen(
 
     if (trip != null) {
         fun saveChanges() {
-            if (cloud == null || saving) return
+            if (saving) return
+            val editingTrip = edit
+            val updatedTitle = title.trim()
+            val updatedDescription = description.trim()
             saving = true
             scope.launch {
                 try {
-                    if (tryCloudAction {
+                    val saved = if (cloud == null) {
+                        editingTrip && tripsStore.editSavedTrip(tripId, updatedTitle, updatedDescription)
+                    } else {
+                        tryCloudAction {
                             cloud.flushFinalTrip(tripId)
                             cloud.mutate {
-                                if (edit) check(updateTrip(tripId, title, description)) { "Trip unavailable." }
-                                else deleteReview(tripId)
+                                if (editingTrip) {
+                                    check(updateTrip(tripId, updatedTitle, updatedDescription)) { "Trip unavailable." }
+                                } else {
+                                    deleteReview(tripId)
+                                }
                             }
                         }
-                    ) {
+                    }
+                    if (saved) {
+                        if (cloud != null && editingTrip) {
+                            storedTrip = storedTrip?.copy(title = updatedTitle, description = updatedDescription)
+                            tripsStore.editSavedTrip(tripId, updatedTitle, updatedDescription)
+                        }
                         edit = false
                         confirmingReviewDeletion = false
                         errorMessage = null
@@ -142,42 +155,30 @@ fun TripDetailsScreen(
             }
         }
 
-        Column(modifier) {
-            if (cloud != null) {
-                Text("Trip ID ${trip.id.value}")
-                Row {
-                    TextButton(
-                        enabled = isDestinationActive,
-                        onClick = {
-                            title = trip.title
-                            description = trip.description
-                            errorMessage = null
-                            edit = true
-                        },
-                    ) { Text("Edit trip") }
-                    if (trip.review != null) {
-                        TextButton(
-                            enabled = isDestinationActive,
-                            onClick = {
-                                errorMessage = null
-                                confirmingReviewDeletion = true
-                            },
-                        ) { Text("Delete review") }
-                    }
+        TripDetailsV3(
+            trip = trip,
+            completedLabel = formatTripTimestampUtc(trip.completedAt ?: trip.cancelledAt ?: trip.createdAt),
+            onRepeat = { if (latestDestinationActive) navigation.openPlannerCopy(tripId, true) },
+            onEditCopy = { if (latestDestinationActive) navigation.openPlannerCopy(tripId, false) },
+            onReview = reviewCallback.takeIf { trip.status == TripStatus.Completed },
+            onTripSettings = {
+                title = trip.title
+                description = trip.description
+                errorMessage = null
+                edit = true
+            },
+            onDeleteReview = if (cloud != null && trip.review != null) {
+                {
+                    errorMessage = null
+                    confirmingReviewDeletion = true
                 }
-            }
-            TripDetailsV3(
-                trip = trip,
-                completedLabel = formatTripTimestampUtc(trip.completedAt ?: trip.cancelledAt ?: trip.createdAt),
-                onRepeat = { if (latestDestinationActive) navigation.openPlannerCopy(tripId, true) },
-                onEditCopy = { if (latestDestinationActive) navigation.openPlannerCopy(tripId, false) },
-                onReview = reviewCallback.takeIf { trip.status == TripStatus.Completed },
-                enabled = isDestinationActive,
-                errorMessage = errorMessage,
-                groupSection = groupSectionFor(trip, groupSections),
-                onRetryGroup = groupHistory?.let { it::retry },
-            )
-        }
+            } else null,
+            enabled = isDestinationActive,
+            errorMessage = errorMessage,
+            modifier = modifier,
+            groupSection = groupSectionFor(trip, groupSections),
+            onRetryGroup = groupHistory?.let { it::retry },
+        )
 
         if (isDestinationActive && (edit || confirmingReviewDeletion)) {
             TripDetailsEditOrDeleteDialog(
@@ -243,11 +244,17 @@ private fun TripDetailsEditOrDeleteDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (editingTrip) "Edit trip" else "Delete this review?") },
+        title = { Text(if (editingTrip) "Trip settings" else "Delete this review?") },
         text = {
             Column {
                 if (editingTrip) {
-                    OutlinedTextField(title, onTitleChange, label = { Text("Title") }, enabled = !saving)
+                    OutlinedTextField(
+                        title,
+                        onValueChange = { onTitleChange(it.replace('\n', ' ').replace('\r', ' ')) },
+                        label = { Text("Trip name") },
+                        enabled = !saving,
+                        singleLine = true,
+                    )
                     OutlinedTextField(description, onDescriptionChange, label = { Text("Description") }, enabled = !saving)
                 }
                 errorMessage?.let { Text(it) }

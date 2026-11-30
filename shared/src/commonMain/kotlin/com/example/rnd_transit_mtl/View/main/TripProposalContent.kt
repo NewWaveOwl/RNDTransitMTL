@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,14 +14,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -29,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
@@ -37,17 +40,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalSharedTransitMapHost
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.MockTripMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.toSampleMapLegs
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.DockedTripSheet
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
@@ -61,7 +69,6 @@ import rnd_transit_mtl.shared.generated.resources.rnd_recenter
 
 // Layout settings — dp limits for the trip proposal sheet; shared max width is in TripLabelValueField.kt.
 private val ProposalPanelMaximumHeight = 340.dp
-private val ProposalPanelBottomGap = 28.dp
 private val ProposalRecenterSize = 48.dp
 private val ProposalHeaderPadding = 16.dp
 private val ProposalSheetPadding = 16.dp
@@ -110,106 +117,103 @@ internal fun TripProposalContent(
         return
     }
     val liveMap = LocalTransitMap.current != null
+    val hostedMap = LocalSharedTransitMapHost.current != null
     val density = LocalDensity.current
     var headerHeight by remember { mutableIntStateOf(0) }
     var panelHeight by remember { mutableIntStateOf(0) }
     var recenterRequest by remember(trip.id) { mutableIntStateOf(0) }
 
-    Box(modifier.fillMaxSize()) {
-        TransitMap(
-            data = TransitMapData(
-                trip = trip,
-                progress = 0f,
-                recenterRequest = recenterRequest,
-                topInset = with(density) { headerHeight.toDp() },
-                bottomInset = with(density) { panelHeight.toDp() } + ProposalPanelBottomGap,
-                sharedTripFlow = true,
-                cameraInsetsReady = headerHeight > 0 && panelHeight > 0,
-            ),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            MockTripMap(
-                start = trip.origin.toSampleMapPoint(),
-                destination = trip.destination.toSampleMapPoint(),
-                waypoints = trip.explorationWaypoints.map { it.toSampleMapPoint() },
-                legs = trip.toSampleMapLegs(),
-                progress = 0f,
-                recenterRequest = recenterRequest,
-                showControls = false,
-                matchPlannerBackground = true,
+    Column(modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+            TransitMap(
+                data = TransitMapData(
+                    trip = trip,
+                    progress = 0f,
+                    recenterRequest = recenterRequest,
+                    topInset = with(density) { headerHeight.toDp() },
+                    bottomInset = with(density) { if (hostedMap) panelHeight.toDp() else 0.dp },
+                    sharedTripFlow = true,
+                    cameraInsetsReady = headerHeight > 0 && panelHeight > 0,
+                ),
                 modifier = Modifier.fillMaxSize(),
-            )
-        }
+            ) {
+                MockTripMap(
+                    start = trip.origin.toSampleMapPoint(),
+                    destination = trip.destination.toSampleMapPoint(),
+                    waypoints = trip.explorationWaypoints.map { it.toSampleMapPoint() },
+                    legs = trip.toSampleMapLegs(),
+                    progress = 0f,
+                    recenterRequest = recenterRequest,
+                    showControls = false,
+                    matchPlannerBackground = true,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .onSizeChanged { headerHeight = it.height }
-                .tripPanelEntrance(liveMap, fromBottom = false)
-                .widthIn(max = ProposalPanelMaxWidth)
-                .fillMaxWidth()
-                .padding(ProposalHeaderPadding),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (generationError != null) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .onSizeChanged { headerHeight = it.height }
+                    .tripPanelEntrance(liveMap, fromBottom = false)
+                    .widthIn(max = ProposalPanelMaxWidth)
+                    .fillMaxWidth()
+                    .padding(ProposalHeaderPadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (generationError != null) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = TransitWhite) {
+                        Text(generationError, color = TransitMain, modifier = Modifier.padding(ProposalSheetPadding))
+                    }
+                }
+                TripLabelValueField(
+                    label = "Starting point",
+                    value = trip.origin.label,
+                    showLocationIcon = true,
+                )
                 Surface(shape = RoundedCornerShape(16.dp), color = TransitWhite) {
-                    Text(generationError, color = TransitMain, modifier = Modifier.padding(ProposalSheetPadding))
+                    Text(
+                        text = "${if (trip.routedDurationSeconds != null) "Generated trip" else "Sample trip"} · #${trip.id.value.takeLast(3)}",
+                        color = TransitMain,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
                 }
             }
-            TripLabelValueField(
-                label = "Starting point",
-                value = trip.origin.label,
-                showLocationIcon = true,
+
+            Image(
+                painterResource(Res.drawable.rnd_recenter),
+                contentDescription = "Recenter on route preview",
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = ProposalHeaderPadding, bottom = 12.dp)
+                    .size(ProposalRecenterSize)
+                    .clickable { recenterRequest++ },
             )
-            Surface(shape = RoundedCornerShape(16.dp), color = TransitWhite) {
-                Text(
-                    text = "${if (trip.routedDurationSeconds != null) "Generated trip" else "Sample trip"} · #${trip.id.value.takeLast(3)}",
-                    color = TransitMain,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
+            if (!liveMap) {
+                SampleMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 6.dp))
             }
         }
-
-        Image(
-            painterResource(Res.drawable.rnd_recenter),
-            contentDescription = "Recenter on route preview",
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(
-                    end = ProposalHeaderPadding,
-                    bottom = with(density) { panelHeight.toDp() } + ProposalPanelBottomGap + 12.dp,
-                )
-                .size(ProposalRecenterSize)
-                .clickable { recenterRequest++ },
-        )
-
-        ProposalSummarySheet(
-            trip = trip,
-            nameDraft = nameDraft,
-            scheduled = scheduled,
-            nowMillis = nowMillis,
-            liveMap = liveMap,
-            onNameChange = { name ->
-                nameDraft = name
-                if (name.isNotBlank()) onRename?.invoke(name.trim())
-            },
-            onNameFocusLost = {
-                if (nameDraft.isBlank()) nameDraft = trip.title
-            },
-            canRename = onRename != null,
-            onStart = onStart,
-            onGenerateAnother = onGenerateAnother,
-            onEditSettings = onEditSettings,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = ProposalPanelBottomGap)
-                .onSizeChanged { panelHeight = it.height }
-                .tripPanelEntrance(liveMap)
-                .widthIn(max = ProposalPanelMaxWidth)
-                .fillMaxWidth(),
-        )
+        key(trip.id.value) {
+            ProposalSummarySheet(
+                trip = trip,
+                nameDraft = nameDraft,
+                scheduled = scheduled,
+                nowMillis = nowMillis,
+                onNameChange = { name ->
+                    nameDraft = name
+                    if (name.isNotBlank()) onRename?.invoke(name.trim())
+                },
+                onNameFocusLost = {
+                    if (nameDraft.isBlank()) nameDraft = trip.title
+                },
+                canRename = onRename != null,
+                onStart = onStart,
+                onGenerateAnother = onGenerateAnother,
+                onEditSettings = onEditSettings,
+                modifier = Modifier.onSizeChanged { panelHeight = it.height },
+            )
+        }
     }
 }
 
@@ -222,7 +226,6 @@ private fun ProposalSummarySheet(
     nameDraft: String,
     scheduled: Boolean,
     nowMillis: Long,
-    liveMap: Boolean,
     onNameChange: (String) -> Unit,
     onNameFocusLost: () -> Unit,
     canRename: Boolean,
@@ -231,61 +234,68 @@ private fun ProposalSummarySheet(
     onEditSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        if (!liveMap) SampleMapAttribution(Modifier.padding(start = 8.dp))
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = ProposalPanelMaximumHeight)
-                .background(TransitComplementary)
-                .verticalScroll(rememberScrollState())
-                .padding(ProposalSheetPadding),
-            verticalArrangement = Arrangement.spacedBy(ProposalSheetSpacing),
-        ) {
-            BasicTextField(
-                value = nameDraft,
-                onValueChange = onNameChange,
-                readOnly = !canRename,
-                singleLine = true,
-                textStyle = TextStyle(
-                    color = TransitWhite,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                cursorBrush = SolidColor(TransitWhite),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { contentDescription = "Trip name" }
-                    .onFocusChanged { if (!it.isFocused) onNameFocusLost() },
-            )
+    val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
+    Box(modifier.fillMaxWidth().background(TransitComplementary), contentAlignment = Alignment.TopCenter) {
+        DockedTripSheet(
+            description = "Trip preview panel",
+            modifier = Modifier.widthIn(max = ProposalPanelMaxWidth).heightIn(max = ProposalPanelMaximumHeight),
+            contentPadding = PaddingValues(
+                start = ProposalSheetPadding,
+                end = ProposalSheetPadding,
+                bottom = ProposalSheetPadding,
+            ),
+        ) { scroll ->
             val distanceTenths = (trip.distanceKm * 10).roundToInt()
             val distance = "${distanceTenths / 10},${distanceTenths % 10}"
             val minutes = resolveProposalDurationMinutes(trip, scheduled)
+            val titleStyle = TextStyle(
+                color = TransitWhite,
+                fontSize = 26.sp,
+                lineHeight = if (browser) 34.sp else TextUnit.Unspecified,
+                fontWeight = FontWeight.Bold,
+            )
+            if (canRename) {
+                BasicTextField(
+                    value = nameDraft,
+                    onValueChange = { name ->
+                        onNameChange(if (browser) name.replace('\n', ' ').replace('\r', ' ') else name)
+                    },
+                    singleLine = !browser,
+                    maxLines = if (browser) 3 else 1,
+                    keyboardOptions = if (browser) KeyboardOptions(imeAction = ImeAction.Done) else KeyboardOptions.Default,
+                    textStyle = titleStyle,
+                    cursorBrush = SolidColor(TransitWhite),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = "Trip name" }
+                        .onFocusChanged { if (!it.isFocused) onNameFocusLost() },
+                )
+            } else {
+                Text(
+                    text = nameDraft.ifBlank { trip.title },
+                    style = titleStyle,
+                    maxLines = if (browser) 3 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = "$minutes min ($distance km)",
                 color = TransitWhite,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = ProposalSheetSpacing),
             )
-            TripRouteLegs(trip, TransitWhite, nowMillis)
-
-            ProposalButton("Start Trip", true, onStart)
-
-            Row(horizontalArrangement = Arrangement.spacedBy(ProposalActionRowSpacing)) {
-                ProposalButton(
-                    "Generate another",
-                    false,
-                    onGenerateAnother,
-                    Modifier.weight(1f),
-                )
-                ProposalButton(
-                    "Edit settings",
-                    false,
-                    onEditSettings,
-                    Modifier.weight(1f),
-                )
+            Box(Modifier.weight(1f, fill = false).padding(top = ProposalSheetSpacing).verticalScroll(scroll)) {
+                TripPreviewRouteLegs(trip, TransitWhite, nowMillis)
             }
+            Row(
+                Modifier.padding(top = ProposalSheetSpacing),
+                horizontalArrangement = Arrangement.spacedBy(ProposalActionRowSpacing),
+            ) {
+                ProposalButton("Generate another", false, onGenerateAnother, Modifier.weight(1f))
+                ProposalButton("Edit settings", false, onEditSettings, Modifier.weight(1f))
+            }
+            ProposalButton("Start Trip", true, onStart, Modifier.padding(top = ProposalSheetSpacing))
         }
     }
 }
