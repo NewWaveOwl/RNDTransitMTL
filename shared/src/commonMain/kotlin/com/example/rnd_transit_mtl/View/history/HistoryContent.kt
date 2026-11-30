@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
@@ -66,8 +67,23 @@ fun HistoryContent(
     loadMoreFailed: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
 ) {
-    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
-        WebHistoryContent(trips,filter,totalCount,onFilterChange,onOpenDetails,onReview,onRemove,actionsEnabled,errorMessage,isLoading)
+    if (LocalBrowserLayout.current) {
+        WebHistoryContent(
+            trips = trips,
+            filter = filter,
+            totalCount = totalCount,
+            onFilter = onFilterChange,
+            onDetails = onOpenDetails,
+            onReview = onReview,
+            onRemove = onRemove,
+            enabled = actionsEnabled,
+            error = errorMessage,
+            loading = isLoading,
+            loadFailed = loadFailed,
+            loadingMore = isLoadingMore,
+            loadMoreFailed = loadMoreFailed,
+            onLoadMore = onLoadMore,
+        )
         return
     }
     Box(
@@ -88,11 +104,7 @@ fun HistoryContent(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (onLoadMore != null) {
-                            "$totalCount trips loaded"
-                        } else {
-                            "$totalCount saved " + if (totalCount == 1) "trip" else "trips"
-                        },
+                        text = historyCountLabel(totalCount, onLoadMore != null),
                         style = MaterialTheme.typography.titleMedium,
                         color = TransitWhite
                     )
@@ -229,20 +241,29 @@ fun HistoryContent(
 
             if (onLoadMore != null) {
                 item {
-                    Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {
-                        if (isLoadingMore) {
-                            Text("Loading more trips…", color = TransitMain)
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        } else {
-                            if (loadMoreFailed) {
-                                Text("Could not load more trips.", color = TransitMain)
-                            }
-                            TextButton(onClick = onLoadMore, enabled = actionsEnabled && !isLoading) {
-                                Text(if (loadMoreFailed) "Retry loading more trips" else "Load more trips")
-                            }
-                        }
-                    }
+                    HistoryLoadMoreFooter(isLoadingMore, loadMoreFailed, actionsEnabled && !isLoading, onLoadMore)
                 }
+            }
+        }
+    }
+}
+
+internal fun historyCountLabel(count: Int, hasMore: Boolean): String = when {
+    hasMore -> "$count trips loaded"
+    count == 1 -> "1 saved trip"
+    else -> "$count saved trips"
+}
+
+@Composable
+internal fun HistoryLoadMoreFooter(loading: Boolean, failed: Boolean, enabled: Boolean, onLoadMore: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {
+        if (loading) {
+            Text("Loading more trips…", color = TransitMain)
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+            if (failed) Text("Could not load more trips.", color = TransitMain)
+            TextButton(onClick = onLoadMore, enabled = enabled) {
+                Text(if (failed) "Retry loading more trips" else "Load more trips")
             }
         }
     }

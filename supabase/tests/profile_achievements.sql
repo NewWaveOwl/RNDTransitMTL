@@ -7,8 +7,13 @@ select set_config('request.jwt.claims',
     '{"role":"authenticated","sub":"95000000-0000-4000-8000-000000000001","is_anonymous":true}', true);
 do $$
 begin
-    if (select count(*) from public.profile_achievements() where total_users = 0 and percentage is null) <> 6 then
-        raise exception 'Empty population must produce six unavailable percentages'; end if;
+    if (select count(*) from public.profile_achievements() where total_users = 0 and percentage is null) <> 7 then
+        raise exception 'Empty population must produce seven unavailable percentages'; end if;
+    begin
+        perform public.record_wild_mode_completion('95000000-0000-4000-8000-000000000001');
+        raise exception 'Anonymous account awarded a Wild Mode badge';
+    exception when insufficient_privilege then null;
+    end;
 end;
 $$;
 reset role;
@@ -117,6 +122,41 @@ begin
        exists (select 1 from achievement_private.awards where owner_id = participant and badge = 'first_km') then
        raise exception 'Group participation, route distance or deduplication failed';
     end if;
+end;
+$$;
+
+set local role authenticated;
+select set_config('request.jwt.claims',
+    '{"role":"authenticated","sub":"95000000-0000-4000-8000-000000000002","is_anonymous":false}', true);
+do $$
+begin
+    begin
+        perform public.record_wild_mode_completion('95000000-0000-4000-8000-000000000003');
+        raise exception 'Caller awarded a Wild Mode badge to another account';
+    exception when insufficient_privilege then null;
+    end;
+    if (select earned from public.profile_achievements() where badge = 'first_wild_mode') then
+        raise exception 'Ordinary trip completion earned the Wild Mode badge';
+    end if;
+end;
+$$;
+select public.record_wild_mode_completion('95000000-0000-4000-8000-000000000002');
+select public.record_wild_mode_completion('95000000-0000-4000-8000-000000000002');
+do $$
+begin
+    if not exists (select 1 from public.profile_achievements()
+        where badge = 'first_wild_mode' and earned and earned_users = 1 and total_users = 2 and percentage = 50) then
+        raise exception 'Wild Mode award, deduplication, or aggregate count incorrect'; end if;
+end;
+$$;
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+set local role anon;
+do $$
+begin
+    if has_function_privilege('anon', 'public.record_wild_mode_completion(uuid)', 'EXECUTE') or
+        not exists (select 1 from public.profile_achievements()
+            where badge = 'first_wild_mode' and not earned and earned_users = 1) then
+        raise exception 'Public Wild Mode grant or aggregate count incorrect'; end if;
 end;
 $$;
 rollback;

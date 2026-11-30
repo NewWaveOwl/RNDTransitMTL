@@ -251,7 +251,8 @@ private fun AndroidTransitMap(
         styleState = styleState.dismissStillOffline()
     }
     val trip = data.trip
-    val fix = session.fix.takeIf { data.browsing }
+    val simulatingWildDirection = data.directionLine.size == 2 && data.userPosition != null
+    val fix = session.fix.takeIf { data.browsing && !simulatingWildDirection }
     val confirmedPin = data.pin.takeIf { !data.pickerOpen && data.centerOnPin }
     val regionalBounds = remember {
         with(MontrealBrowsingBounds) { BoundingBox(west = west, south = south, east = east, north = north) }
@@ -284,7 +285,7 @@ private fun AndroidTransitMap(
             }
             val uncertaintyCenter = data.userPosition ?: browsingPosition ?: fix?.point
             val uncertaintyMeters = data.userUncertaintyMeters ?: session.uncertaintyMeters ?: fix?.accuracyMeters
-            if (uncertaintyCenter != null && uncertaintyMeters != null && uncertaintyMeters.isFinite() && uncertaintyMeters > 0) {
+            if (!simulatingWildDirection && uncertaintyCenter != null && uncertaintyMeters != null && uncertaintyMeters.isFinite() && uncertaintyMeters > 0) {
                 AccuracyArea(uncertaintyCenter, uncertaintyMeters)
             }
             if (trip != null) {
@@ -307,9 +308,16 @@ private fun AndroidTransitMap(
                 }
                 TripDot("trip-start", trip.origin.point, TransitMain, 7)
             }
+            if (data.directionLine.size == 2) WildDirectionLine(data.directionLine)
         }
 
         val styleLoadState = map.style.loadState
+        LaunchedEffect(map, styleLoadState, data.directionLine, data.cameraInsetsReady) {
+            if (styleLoadState == StyleLoadState.Ready && data.directionLine.size == 2 && data.cameraInsetsReady) {
+                session.autoCenterPending = false
+                map.fitWildDirection(data)
+            }
+        }
         if (onFirstFrame != null) {
             LaunchedEffect(map) {
                 snapshotFlow { map.style.loadState == StyleLoadState.Ready && map.viewport != null }.first { it }
@@ -360,7 +368,10 @@ private fun AndroidTransitMap(
                 overlay = {
                     val selectedOrigin = data.pin.takeIf { data.pickerOpen || data.centerOnPin }
                     val liveBrowsingPosition = browsingPosition?.takeUnless { it == selectedOrigin }
-                    if (liveBrowsingPosition != null || data.userPosition != null) {
+                    if (simulatingWildDirection) {
+                        val heading = data.directionLine[0].initialBearingDegreesTo(data.directionLine[1])
+                        UserPointer(data.userPosition, (heading - map.cameraPosition.bearing).toFloat())
+                    } else if (liveBrowsingPosition != null || data.userPosition != null) {
                         val deviceHeading = if (active) {
                             val headings = LocalCompassHeadings.current
                             val freshHeadings = remember(headings) {
@@ -502,6 +513,7 @@ private fun AndroidBrowsingCameraEffects(
     val latestLocalFix by rememberUpdatedState(localFix)
     val hasLocalFix = localFix != null
     var centeredPin by remember { mutableStateOf(confirmedPin.takeIf { savedCamera != null }) }
+    var handledPlannerRecenter by remember { mutableIntStateOf(0) }
     var cameraReady by remember { mutableStateOf(false) }
 
     LaunchedEffect(map) {
@@ -550,15 +562,20 @@ private fun AndroidBrowsingCameraEffects(
         }
     }
 
-    LaunchedEffect(map, cameraReady, styleLoadState, hasLocalFix, session.recenter, data.pickerOpen, data.interactive, confirmedPin) {
+    LaunchedEffect(map, cameraReady, styleLoadState, hasLocalFix, session.recenter, data.recenterRequest, data.pickerOpen, data.interactive, confirmedPin, data.directionLine) {
+        if (data.directionLine.isNotEmpty()) return@LaunchedEffect
         if (data.pickerOpen) {
             centeredPin = null
             return@LaunchedEffect
         }
-        if (!cameraReady || styleLoadState != StyleLoadState.Ready || !data.interactive) return@LaunchedEffect
+        if (data.recenterRequest == 0) handledPlannerRecenter = 0
+        val plannerRecenter = data.recenterRequest != 0 && data.recenterRequest != handledPlannerRecenter
+        // A GO transition must not cancel centering on its confirmed request origin.
+        if (!cameraReady || styleLoadState != StyleLoadState.Ready || (!data.interactive && !plannerRecenter)) return@LaunchedEffect
         val request = session.recenter
         val recenterOnFix = hasLocalFix && request != 0
-        val targetPin = confirmedPin?.takeIf { it != centeredPin && !recenterOnFix }
+        // The planner confirms the origin and camera target together after a fresh measurement.
+        val targetPin = if (plannerRecenter) data.pin else confirmedPin?.takeIf { it != centeredPin && !recenterOnFix }
         val centeringOnFix = recenterOnFix || (hasLocalFix && session.autoCenterPending)
         if (targetPin == null && !centeringOnFix) return@LaunchedEffect
 
@@ -590,6 +607,7 @@ private fun AndroidBrowsingCameraEffects(
             if (automatic) CameraAnimation.Ease { duration = AUTO_CENTER_EASE_DURATION_MILLIS.milliseconds }
             else CameraAnimation.Ease.Standard,
         )
+        handledPlannerRecenter = data.recenterRequest
         if (session.recenter == request) session.recenter = 0
     }
 }

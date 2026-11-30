@@ -18,7 +18,7 @@ import kotlinx.coroutines.sync.withLock
 
 /** Reuses one cancellable client. Tokens are read at request time after session refresh. */
 @Composable
-internal fun rememberBackendTripGenerator(endpoint: String?): BackendTripGenerator? {
+internal fun rememberBackendTripGenerator(endpoint: String?, requiresAuth: Boolean): BackendTripGenerator? {
     val sessionMutex = remember { Mutex() }
     val client = remember(endpoint) {
         if (endpoint.isNullOrBlank()) null else HttpClient {
@@ -26,16 +26,16 @@ internal fun rememberBackendTripGenerator(endpoint: String?): BackendTripGenerat
         }
     }
     DisposableEffect(client) { onDispose { client?.close() } }
-    return remember(endpoint, client) {
+    return remember(endpoint, client, requiresAuth) {
         client?.let {
             BackendTripGenerator(post = { body, requestId ->
                 val started = TimeSource.Monotonic.markNow()
                 println("RndTransitGeneration request=$requestId http=start")
-                val token = generationAccessToken(SupabaseBackend.client.auth, sessionMutex)
+                val token = if (requiresAuth) generationAccessToken(SupabaseBackend.client.auth, sessionMutex) else null
                 val response = it.post(requireNotNull(endpoint)) {
                     header("X-Request-ID", requestId)
                     contentType(ContentType.Application.Json)
-                    bearerAuth(token)
+                    if (token != null) bearerAuth(token)
                     setBody(body)
                 }
                 println("RndTransitGeneration request=$requestId http=${response.status.value} elapsedMs=${started.elapsedNow().inWholeMilliseconds}")

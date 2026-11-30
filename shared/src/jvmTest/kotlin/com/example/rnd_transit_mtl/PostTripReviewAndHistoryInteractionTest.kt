@@ -5,9 +5,12 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextLayoutResult
 import com.example.rnd_transit_mtl.View.current_trip.TripCompletionContent
 import com.example.rnd_transit_mtl.View.history.HistoryContent
 import com.example.rnd_transit_mtl.View.history.TripHistoryFilter
+import com.example.rnd_transit_mtl.View.history.formatTripTimestampUtc
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.View.history.previews.reviewedHistoryPreviewTrip
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.*
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
@@ -21,23 +24,60 @@ import kotlin.test.*
 class PostTripReviewAndHistoryInteractionTest {
     @OptIn(ExperimentalComposeUiApi::class)
     @Test
-    fun filteredHistoryKeepsPaginationAvailable() = runBlocking(Dispatchers.Main) {
+    fun populatedWebHistoryFitsTheTimestampAndActionsAt390Pixels() = runBlocking(Dispatchers.Main) {
+        val trip = reviewedHistoryPreviewTrip.copy(review = null)
+        val scene = ImageComposeScene(390, 844) {
+            RNDTransitTheme {
+                CompositionLocalProvider(LocalBrowserLayout provides true) {
+                    HistoryContent(listOf(trip), TripHistoryFilter.ALL, 1, {}, {}, {}, {})
+                }
+            }
+        }
+        try {
+            repeat(6) { yield(); scene.render(it * 16_000_000L).close() }
+            fun nodes(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::nodes)
+            val visible = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
+            for (label in listOf(formatTripTimestampUtc(requireNotNull(trip.completedAt)), "Review", "Remove")) {
+                val node = visible.first {
+                    it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
+                }
+                val layouts = mutableListOf<TextLayoutResult>()
+                assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
+                assertEquals(1, layouts.single().lineCount, label)
+                val textWidth = layouts.single().getLineRight(0) - layouts.single().getLineLeft(0)
+                assertTrue(textWidth <= node.boundsInRoot.width + 1f, "$label spans $textWidth px in ${node.boundsInRoot}")
+                assertTrue(node.boundsInRoot.left >= 0 && node.boundsInRoot.right <= 390, label)
+            }
+        } finally { scene.close() }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun filteredHistoryKeepsPaginationAvailable() = assertFilteredHistoryPagination(browser = false)
+
+    @Test
+    fun filteredWebHistoryKeepsPaginationAvailable() = assertFilteredHistoryPagination(browser = true)
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun assertFilteredHistoryPagination(browser: Boolean) = runBlocking(Dispatchers.Main) {
         var loading by mutableStateOf(false)
         var failed by mutableStateOf(false)
         val scene = ImageComposeScene(412, 720) {
             RNDTransitTheme {
-                HistoryContent(
-                    trips = emptyList(),
-                    filter = TripHistoryFilter.CANCELLED,
-                    totalCount = 20,
-                    onFilterChange = {},
-                    onOpenDetails = null,
-                    onReview = null,
-                    onRemove = {},
-                    isLoadingMore = loading,
-                    loadMoreFailed = failed,
-                    onLoadMore = { loading = true },
-                )
+                CompositionLocalProvider(LocalBrowserLayout provides browser) {
+                    HistoryContent(
+                        trips = emptyList(),
+                        filter = TripHistoryFilter.CANCELLED,
+                        totalCount = 20,
+                        onFilterChange = {},
+                        onOpenDetails = null,
+                        onReview = null,
+                        onRemove = {},
+                        isLoadingMore = loading,
+                        loadMoreFailed = failed,
+                        onLoadMore = { loading = true },
+                    )
+                }
             }
         }
         var time = 0L
@@ -56,6 +96,7 @@ class PostTripReviewAndHistoryInteractionTest {
         try {
             val initial = nodes()
             assertTrue(initial.any { it.hasLabel("No matching trips loaded") })
+            assertTrue(initial.any { it.hasLabel("20 trips loaded") })
             val button = initial.first { it.hasLabel("Load more trips") }
             val point = button.boundsInRoot.center
             scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)

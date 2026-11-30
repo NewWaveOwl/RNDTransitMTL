@@ -1,6 +1,5 @@
 package com.example.rnd_transit_mtl.View.profile
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -8,7 +7,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -18,7 +16,6 @@ import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.data.authentication.*
 import com.example.rnd_transit_mtl.data.trips.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
-import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
@@ -30,11 +27,20 @@ internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) 
     val session = LocalAccountSession.current as? AccountSession.SignedIn
     val store by LocalTripsStore.current.state
     val cloud = LocalCloudTrips.current
-    var history by remember(cloud) { mutableStateOf<List<Trip>?>(null) }
-
-    LaunchedEffect(cloud, cloud?.revision) { if (cloud != null) tryCloudAction { history = cloud.history() } }
-    val trips = (store.completedTrips + history.orEmpty()).filter { it.status == com.example.rnd_transit_mtl.model.trip.TripStatus.Completed }.distinctBy { it.id }
-    val distance = trips.sumOf { it.distanceKm }
+    var cloudTotals by remember(cloud) { mutableStateOf<ProfileTripTotals?>(null) }
+    var totalsFailed by remember(cloud) { mutableStateOf(false) }
+    var retryTotals by remember(cloud) { mutableStateOf(0) }
+    LaunchedEffect(cloud, cloud?.revision, retryTotals) {
+        if (cloud != null) {
+            totalsFailed = false
+            totalsFailed = !tryCloudAction { cloudTotals = cloud.repository.profileTripTotals() }
+        }
+    }
+    val totals = if (session == null) {
+        ProfileTripTotals(store.completedTrips.size.toLong(), store.completedTrips.sumOf { it.distanceKm })
+    } else {
+        cloudTotals
+    }
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
         PageTitle("Profile",1f,false)
         BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -56,7 +62,14 @@ internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) 
             val achievements: @Composable () -> Unit = {
                 Column(Modifier.padding(24.dp),verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     ProfileAchievements(web = true)
-                    Text("${trips.size} completed trips · ${(distance*10).toInt()/10.0} km")
+                    if (totals != null) {
+                        Text("${totals.completedTrips} completed trips · ${(totals.distanceKm * 10).toLong() / 10.0} km")
+                    }
+                    if (totalsFailed) {
+                        TextButton(onClick = { retryTotals++ }) { Text("Couldn’t load trip totals. Retry") }
+                    } else if (totals == null && cloud != null) {
+                        Text("Loading trip totals…")
+                    }
                     TextButton(onClick = { nav.navigate(AboutScreenKey) }) { Text("About RND Transit") }
                 }
             }

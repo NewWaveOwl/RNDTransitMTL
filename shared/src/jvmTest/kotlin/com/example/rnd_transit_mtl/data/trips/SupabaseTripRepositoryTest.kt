@@ -3,6 +3,8 @@ package com.example.rnd_transit_mtl.data.trips
 import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.authentication.SignupRejected
 import com.example.rnd_transit_mtl.data.authentication.SupabaseAuthRepository
+import com.example.rnd_transit_mtl.data.generation.generationAccessToken
+import kotlinx.coroutines.sync.Mutex
 import com.example.rnd_transit_mtl.data.remote.dto.toDto
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.ids.TransportId
@@ -57,6 +59,62 @@ class SupabaseTripRepositoryTest {
         selectedRoutes = emptyList(), attractionIntensity = 50f,
         createdAt = 1000L, completedAt = 2000L,
     )
+
+    @Test
+    fun historyCachePurgesInactiveOwnersAndPreventsLateWritesAfterSignOutOrDeletion() {
+        val settings = PropertiesSettings(Properties())
+        val storage = ChunkedTripSettings(settings)
+        val page = TripHistoryPage(listOf(pending))
+        var currentOwner: String? = owner.value
+        val cache = TripHistoryCache(owner.value, storage) { currentOwner == owner.value }
+        val previous = TripHistoryCache("previous-owner", storage)
+        previous.write(page)
+        cache.write(page)
+        settings.putString("transit_trip_history_v1_orphan_1_0", "stale chunk")
+        settings.putString("unrelated", "keep")
+
+        TripHistoryCache.clearInactive(currentOwner, storage)
+        assertEquals(page, cache.read())
+        assertNull(previous.read())
+        assertFalse("transit_trip_history_v1_orphan_1_0" in settings.keys)
+
+        currentOwner = null
+        TripHistoryCache.clearInactive(storage = storage)
+        cache.write(page)
+        assertFalse(settings.keys.any { it.startsWith("transit_trip_history_v1_") })
+
+        currentOwner = owner.value
+        cache.write(page)
+        cache.clear()
+        cache.write(page)
+        assertFalse(settings.keys.any { it.startsWith("transit_trip_history_v1_") })
+        assertEquals("keep", settings.getString("unrelated", ""))
+    }
+
+    @Test
+    fun profileTotalsUsesOwnerScopedRpcAndDecodesTotalsBeyondOnePage() = runTest {
+        var requestBody = ""
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/rest/v1/rpc/profile_trip_totals") { exchange ->
+            requestBody = exchange.requestBody.bufferedReader().use { it.readText() }
+            val body = """[{"completed_trips":50,"distance_km":125.5}]""".toByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/json")
+            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.responseBody.use { it.write(body) }
+        }
+        server.start()
+        val client = createSupabaseClient("http://127.0.0.1:${server.address.port}", "test-key") {
+            install(Postgrest)
+        }
+        try {
+            assertEquals(ProfileTripTotals(50, 125.5), SupabaseTripRepository(owner, client).profileTripTotals())
+            val payload = Json.parseToJsonElement(requestBody).jsonObject
+            assertEquals(owner.value, payload.getValue("p_owner").jsonPrimitive.content)
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
 
     @Test
     fun historyPageMergesStatusesAndUsesOwnerScopedCursor() = runTest {
@@ -360,12 +418,15 @@ class SupabaseTripRepositoryTest {
         val token = "20000000-0000-4000-8000-000000000001"
         val user = """{"id":"owner","aud":"authenticated","email":"$email","user_metadata":{"$GUEST_TRANSFER_TOKEN":"$token"}}"""
         val session = """{"access_token":"test-access","refresh_token":"test-refresh","expires_in":3600,"token_type":"bearer","user":$user}"""
-        for (confirmEmail in listOf(false, true)) {
+        val anonymousUser = """{"id":"guest-owner","aud":"authenticated","is_anonymous":true}"""
+        val anonymousSession = """{"access_token":"guest-access","refresh_token":"guest-refresh","expires_in":3600,"token_type":"bearer","user":$anonymousUser}"""
+        for ((guestGenerated, confirmEmail) in listOf(false to false, false to true, true to false, true to true)) {
             var signupBody = ""
             val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
             server.createContext("/auth/v1/signup") { exchange ->
                 signupBody = exchange.requestBody.bufferedReader().use { it.readText() }
-                val body = (if (confirmEmail) user else session).toByteArray()
+                val isEmailSignup = "email" in Json.parseToJsonElement(signupBody).jsonObject
+                val body = (if (!isEmailSignup) anonymousSession else if (confirmEmail) user else session).toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json")
                 exchange.sendResponseHeaders(200, body.size.toLong())
                 exchange.responseBody.use { it.write(body) }
@@ -386,11 +447,20 @@ class SupabaseTripRepositoryTest {
             }
             try {
                 val auth = SupabaseAuthRepository(client.auth)
-                assertEquals(confirmEmail, auth.signUp(email, "guest-password", token))
+                if (guestGenerated) {
+                    assertEquals("guest-access", generationAccessToken(client.auth, Mutex()))
+                    assertEquals(AccountSession.Guest, auth.session.first())
+                }
+                assertEquals(confirmEmail, auth.signUp(email, "guest-password", token),
+                    "Confirmation requirement must ignore a retained anonymous generation session")
                 val data = Json.parseToJsonElement(signupBody).jsonObject.getValue("data").jsonObject
                 assertEquals(token, data.getValue(GUEST_TRANSFER_TOKEN).jsonPrimitive.content)
                 if (confirmEmail) {
                     assertFalse(auth.session.first() is AccountSession.SignedIn)
+                    if (guestGenerated) {
+                        assertEquals("guest-owner", client.auth.currentSessionOrNull()?.user?.id)
+                        assertEquals(AccountSession.Guest, auth.session.first())
+                    }
                     auth.signIn(email, "guest-password")
                 }
                 assertEquals(AccountSession.SignedIn(owner.value, email, token), auth.session.first())

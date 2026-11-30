@@ -2,8 +2,11 @@ package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.AchievementRepository
-import com.example.rnd_transit_mtl.data.trips.LocalAchievementRepository
+import com.example.rnd_transit_mtl.data.trips.LocalProfileAchievementCache
+import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.ProfileAchievementCache
 import com.example.rnd_transit_mtl.data.trips.SupabaseAchievementRepository
+import com.example.rnd_transit_mtl.data.trips.WildModeAchievement
 import com.example.rnd_transit_mtl.View.landing.WebLandingPage
 import com.example.rnd_transit_mtl.View.landing.WebEntryHeader
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
@@ -52,6 +55,7 @@ import com.example.rnd_transit_mtl.data.trips.TripHistoryCache
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.layout.MainLayout
+import com.example.rnd_transit_mtl.layout.aboveNavigationBar
 import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
@@ -97,12 +101,14 @@ private data class TransportData(
  */
 @Composable
 fun App(
-    generationEndpoint: String? = null
+    generationEndpoint: String? = null,
+    generationRequiresAuth: Boolean = true,
 ) {
     App(
         authRepository = remember { SupabaseAuthRepository() },
         generationEndpoint = generationEndpoint,
         tripRepository = { SupabaseTripRepository(it) },
+        generationRequiresAuth = generationRequiresAuth,
         achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
     )
 }
@@ -112,9 +118,10 @@ internal fun App(
     authRepository: AuthRepository,
     generationEndpoint: String? = null,
     tripRepository: ((UserId) -> TripRepository)? = null,
+    generationRequiresAuth: Boolean = true,
     achievementRepository: AchievementRepository? = null,
 ) {
-    val backendGenerator = rememberBackendTripGenerator(generationEndpoint)
+    val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
     val compassShake = remember { CompassShakePreference() }
 
@@ -195,9 +202,9 @@ internal fun App(
     }
 
     LaunchedEffect(accountSession.value) {
-        when (accountSession.value) {
+        when (val session = accountSession.value) {
             is AccountSession.SignedIn -> {
-
+                TripHistoryCache.clearInactive(session.userId)
                 sessionStores.clearAccountStores(except = signedIdentity)
                 continueAsGuest = false
 //                val owner  = (accountSession.value as AccountSession.SignedIn).userId
@@ -209,6 +216,7 @@ internal fun App(
             }
 
             AccountSession.Guest -> {
+                TripHistoryCache.clearInactive()
                 sessionStores.clearAccountStores()
                 lastSignedIdentity = null
             }
@@ -243,8 +251,28 @@ internal fun App(
 
             val owner = (accountSession.value as? AccountSession.SignedIn)
                 ?.userId
+            val achievementCache = remember(identity, achievementRepository) {
+                achievementRepository?.let { ProfileAchievementCache(identity, it) }
+            }
+            val wildAchievement = remember(identity) { WildModeAchievement(identity) }
+            val wildAwardPending = wildAchievement.needsSync
+            LaunchedEffect(owner, achievementRepository, wildAwardPending, achievementCache) {
+                if (owner == null || achievementRepository == null || !wildAwardPending) return@LaunchedEffect
+                var retryDelay = 2_000L
+                while (!tryCloudAction { achievementRepository.recordWildModeCompletion(owner) }) {
+                    delay(retryDelay)
+                    retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
+                }
+                achievementCache?.invalidate()
+                wildAchievement.acknowledgeSync()
+            }
 
-            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox) {
+            val historyCache = remember(owner, tripRepository) {
+                if (owner == null || tripRepository == null) null else TripHistoryCache(owner) {
+                    (accountSession.value as? AccountSession.SignedIn)?.userId == owner
+                }
+            }
+            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox, achievementCache, historyCache) {
                 if (owner == null || tripRepository == null) {
                     null
                 } else {
@@ -252,13 +280,14 @@ internal fun App(
                     CloudTrips(
                         tripRepository(UserId(owner)),
                         tripsStore,
-                        TripHistoryCache(owner)
+                        historyCache = historyCache,
+                        onAchievementProgressChanged = { achievementCache?.invalidate() },
                     )
                 }
             }
 
-            val accountRepository = remember(owner) {
-                owner?.let { AccountRepository(UserId(it)) }
+            val accountRepository = remember(owner, historyCache) {
+                owner?.let { AccountRepository(UserId(it), onAccountDeleted = { historyCache?.clear() }) }
             }
 
             var transferStatus by remember(owner) { mutableStateOf<String?>(null) }
@@ -328,7 +357,8 @@ internal fun App(
                 LocalNavigator provides navigator,
                 LocalTripsStore provides tripsStore,
                 LocalCloudTrips provides cloudTrips,
-                LocalAchievementRepository provides achievementRepository,
+                LocalProfileAchievementCache provides achievementCache,
+                LocalWildModeAchievement provides wildAchievement,
                 LocalTripNavigation provides tripNavigation,
                 LocalNicknameSession provides appNicknameSession,
                 LocalAuthRepository provides signupAuth,
@@ -368,7 +398,7 @@ internal fun App(
                             }
                         }
                     }
-                    MainLayout {
+                    MainLayout(contentHandlesBarPadding = true) {
                         Box(Modifier.fillMaxSize()) {
                             val pending =
                                 tripsStore.state.value.pendingFinalTripIds
@@ -405,7 +435,7 @@ internal fun App(
                             val guestStatus = transferStatus
                             if (guestStatus != null) {
                                 Snackbar(
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
                                         TextButton(onClick = { transferRetry++ }) { Text("Retry") }
                                     }
@@ -414,7 +444,7 @@ internal fun App(
                                 }
                             } else if (cloudTrips != null && pending.isNotEmpty() && saveFailed) {
                                 Snackbar(
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
                                         TextButton(onClick = { retry++ }) { Text("Retry") }
                                     }

@@ -37,6 +37,9 @@ internal class SupabaseTripRepository(
         "*,review:reviews(overall,quality,interesting,fun,comment,image_url)"
     )
     private val writeJson = Json { encodeDefaults = true }
+    // The shared database can add columns (such as group_trip_id) before this
+    // client uses them. History and save read-back both select the full row.
+    private val readJson = Json { ignoreUnknownKeys = true }
 
     override suspend fun importGuestTrips(transfer: GuestTripTransfer) {
         require(transfer.owner == ownerId.value)
@@ -103,6 +106,10 @@ internal class SupabaseTripRepository(
             next = if (rows.size > HISTORY_PAGE_SIZE) page.last().historyCursor() else null,
         )
     }
+
+    override suspend fun profileTripTotals(): ProfileTripTotals =
+        client.postgrest.rpc("profile_trip_totals", JsonObject(mapOf("p_owner" to JsonPrimitive(ownerId.value))))
+            .decodeSingle<ProfileTripTotals>()
 
     private fun TripDto.historyCursor() =
         TripHistoryCursor(checkNotNull(completedAt ?: cancelledAt), createdAt, id)
@@ -199,7 +206,7 @@ internal class SupabaseTripRepository(
             } else {
                 row
             }
-            Json.decodeFromJsonElement<TripDto>(normalized)
+            readJson.decodeFromJsonElement<TripDto>(normalized)
         }
 
     private fun TripDto.requireTrip(): Trip =

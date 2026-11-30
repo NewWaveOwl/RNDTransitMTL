@@ -1,6 +1,8 @@
 package com.example.rnd_transit_mtl.View.compass
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,8 +12,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -21,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -36,10 +41,22 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rnd_transit_mtl.View.main.TripSearchPanel
+import com.example.rnd_transit_mtl.View.main.ProposalButton
+import com.example.rnd_transit_mtl.View.main.WildModeLabel
+import com.example.rnd_transit_mtl.View.main.WildModeRecovery
+import com.example.rnd_transit_mtl.data.generation.WildExploration
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
@@ -58,6 +75,7 @@ private val NoDeviceHeading = flowOf<CompassHeading?>(null)
 internal val LocalCompassHeadings = staticCompositionLocalOf { NoDeviceHeading }
 
 internal val LocalCompassControlsVisible = staticCompositionLocalOf { false }
+internal val LocalSetCompassControlsVisible = staticCompositionLocalOf<((Boolean) -> Unit)?> { null }
 
 /**
  * Compass presentation keeping destination names private.
@@ -79,14 +97,46 @@ internal fun CompassScreen(
     onFinishTrip: (() -> Unit)? = null,
     onOpenPresets: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    plannedMinutes: Int? = null,
+    transportLabels: List<String> = emptyList(),
+    onGenerate: (() -> Unit)? = null,
+    searching: Boolean = false,
+    onCancelSearch: () -> Unit = {},
+    searchError: String? = null,
+    onSignIn: (() -> Unit)? = null,
+    simulatedPosition: GeoPoint? = null,
+    simulationActionLabel: String = "Simulate trip",
+    onToggleSimulation: (() -> Unit)? = null,
+    completedTripAvailable: Boolean = false,
+    wildWalkingPreference: String? = null,
+    onChooseNewStart: (() -> Unit)? = null,
+    onWildMode: (() -> Unit)? = null,
+    wildExploration: WildExploration? = null,
+    onEndWildMode: (() -> Unit)? = null,
 ) {
+    val setControlsVisible = LocalSetCompassControlsVisible.current
+    val plannerCompass = plannedMinutes != null
+    val toggle by rememberUpdatedState { setControlsVisible?.invoke(!controlsVisible) }
+    val toggleControls = if (setControlsVisible != null && !searching) {
+        Modifier.pointerInput(Unit) {
+            detectTapGestures(onDoubleTap = { toggle() })
+        }.semantics {
+            onClick(label = if (controlsVisible) "Hide compass controls" else "Show compass controls") {
+                toggle()
+                true
+            }
+        }
+    } else Modifier
+    val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
     val model = viewModel { CompassViewModel() }
-    val state = if (activeTrip == null) {
+    val wildDestination = wildExploration?.destination
+    val destination = activeTrip?.destination?.point ?: wildDestination
+    val wild = wildDestination != null || wildWalkingPreference != null
+    val state = if (destination == null) {
         CompassState.NoActiveTrip
     } else {
-        key(activeTrip.id) {
-            val destination = activeTrip.destination.point
+        key(activeTrip?.id, destination) {
             val updates = remember(location) {
                 snapshotFlow {
                     if (location == null) {
@@ -100,16 +150,24 @@ internal fun CompassScreen(
                 }
             }
             val states = remember(model, destination, updates, headings) {
-                model.observe(destination, updates, headings)
+                model.observe(destination, updates, headings, snapshotFlow { latestSimulatedPosition })
             }
             val state by states.collectAsStateWithLifecycle(CompassState.WaitingForLocation)
             state
         }
     }
-    val direction = state as? CompassState.Direction
+    val liveDirection = state as? CompassState.Direction
+    val wildFromStart = wildExploration != null && liveDirection == null && state !is CompassState.Arrived
+    val wildReference = if (wildFromStart) wildExploration.origin.point else simulatedPosition ?: location?.fix?.point
+    val wildBearing = if (wildDestination != null && state !is CompassState.Arrived) {
+        wildReference?.initialBearingDegreesTo(wildDestination)
+    } else null
+    val direction = liveDirection ?: if (wildFromStart && wildDestination != null && wildReference != null && wildBearing != null) {
+        CompassState.Direction(wildReference.distanceMetersTo(wildDestination), wildBearing.toFloat(), northUp = true)
+    } else null
     val distanceMeters = direction?.distanceMeters ?: (state as? CompassState.Arrived)?.distanceMeters
     val status = when (state) {
-        CompassState.NoActiveTrip -> "No active trip"
+        CompassState.NoActiveTrip -> if (completedTripAvailable) "Arrived" else "No active trip"
         CompassState.WaitingForLocation -> "Waiting for location"
         CompassState.PermissionRequired -> "Location permission required"
         CompassState.LocationUnavailable -> "Location unavailable"
@@ -119,7 +177,7 @@ internal fun CompassScreen(
         is CompassState.Direction -> if (state.northUp) "Device heading unavailable" else null
     }
 
-    Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding()) {
+    Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding().then(toggleControls)) {
         Column(
             Modifier
                 .weight(1f)
@@ -130,17 +188,24 @@ internal fun CompassScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.alpha(if (controlsVisible) 1f else 0f),
+                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible) 1f else 0f),
             ) {
-                Text(
+                if (wild) WildModeLabel(28.sp)
+                else Text(
                     if (activeTrip != null) "Find your next direction" else "Follow your curiosity",
-                    color = TransitWhite,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (activeTrip != null) "Trip · Mystery destination" else "Compass · no active trip",
+                    when {
+                        wildWalkingPreference != null -> "Finding a mystery point"
+                        wildDestination != null -> "Mystery destination"
+                        activeTrip != null -> "Trip · Mystery destination"
+                        completedTripAvailable -> "Trip complete"
+                        searching -> "Compass · Generating a trip"
+                        plannerCompass -> "Compass · Trip preferences set"
+                        else -> "Compass · no active trip"
+                    },
                     color = TransitWhite,
                     fontSize = 14.sp,
                 )
@@ -152,64 +217,162 @@ internal fun CompassScreen(
                 CompassDial(
                     directionDegrees = direction?.pointerDegrees,
                     northUp = direction?.northUp != false,
+                    showIdleNeedle = plannerCompass,
                     modifier = Modifier
                         .widthIn(max = CompassDialMaximumWidth)
                         .aspectRatio(1f)
-                        .alpha(if (activeTrip == null && controlsVisible) 0.6f else 1f),
+                        .alpha(if (plannerCompass || (activeTrip == null && controlsVisible)) 0.6f else 1f),
                 )
             }
-            if (status != null) Text(status, color = TransitWhite, fontSize = 14.sp)
+            if (onChooseNewStart != null && !searching) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (searchError != null) Text(searchError, color = TransitWhite, fontSize = 14.sp)
+                    WildModeRecovery(onChooseNewStart, onWildMode)
+                }
+            } else if (plannedMinutes != null && !searching) {
+                CompassPlannerActions(plannedMinutes, transportLabels, onGenerate, searchError, onSignIn)
+                Spacer(Modifier.height(16.dp))
+            } else if (status != null && !searching) {
+                Text(status, color = TransitWhite, fontSize = 14.sp)
+            }
             if (distanceMeters != null) {
                 val meters = distanceMeters.roundToInt()
-                Text("Straight-line distance · $meters m", color = TransitWhite, fontSize = 14.sp)
+                if (wildDestination != null) Text("$meters m", color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (wildBearing != null) {
+                        val heading = wildBearing.roundToInt() % 360
+                        val cardinal = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[(heading / 45f).roundToInt() % 8]
+                        "Straight-line distance · $cardinal $heading°"
+                    } else if (wildDestination != null) "Straight-line distance" else "Straight-line distance · $meters m",
+                    color = TransitWhite, fontSize = 14.sp,
+                )
             }
-            Text(
-                "Hold the screen to reveal controls",
-                color = TransitWhite.copy(alpha = 0.65f),
-                fontSize = 12.sp,
-            )
+            if (wildDestination != null) {
+                if (wildFromStart) Text("Bearing from starting point", color = TransitWhite, fontSize = 12.sp)
+                Text("Direction only. Follow marked trails.", color = TransitWhite, fontSize = 14.sp)
+            }
+            if (!searching) {
+                Text(
+                    if (controlsVisible) "Double-tap to hide controls" else "Double-tap to show controls",
+                    color = TransitWhite.copy(alpha = 0.75f),
+                    fontSize = 12.sp,
+                )
+            }
         }
-        if (controlsVisible) {
+        if (searching && plannedMinutes != null) {
+            TripSearchPanel(
+                minutes = plannedMinutes,
+                transportSummary = transportLabels.joinToString(" and "),
+                onCancel = onCancelSearch,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                wildWalkingPreference = wildWalkingPreference,
+                showWildModeLabel = false,
+            )
+        } else if (onEndWildMode != null) {
+            Column(Modifier.fillMaxWidth().padding(CompassControlsPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (controlsVisible) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(CompassActionRowSpacing)) {
+                        CompassAction("Back to map", onOpenMap, Modifier.weight(1f))
+                        if (onToggleSimulation != null) {
+                            CompassAction(simulationActionLabel, onToggleSimulation, Modifier.weight(1f))
+                        }
+                    }
+                }
+                ProposalButton("End exploration", primary = false, onClick = onEndWildMode)
+            }
+        } else if (controlsVisible) {
             Column(Modifier.fillMaxWidth().background(TransitMain).padding(CompassControlsPadding)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (activeTrip != null) "Current trip" else "Plan your next trip",
+                            when {
+                                activeTrip != null -> "Current trip"
+                                completedTripAvailable -> "Trip complete"
+                                else -> "Plan your next trip"
+                            },
                             color = TransitWhite,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            if (activeTrip != null) "Mystery destination" else "Set your trip preferences on the map.",
+                            when {
+                                onToggleSimulation != null -> "Mystery destination · Trip simulation"
+                                activeTrip != null -> "Mystery destination"
+                                completedTripAvailable -> "Open the completed trip to continue."
+                                else -> "Set your trip preferences on the map."
+                            },
                             color = TransitWhite,
                             fontSize = 12.sp,
                         )
                     }
-                    Text(
-                        "GO",
-                        color = TransitWhite,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .background(
-                                Brush.horizontalGradient(listOf(TransitMain, TransitSelected)),
-                                RoundedCornerShape(14.dp),
-                            )
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
                 }
                 Spacer(Modifier.height(18.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(CompassActionRowSpacing)) {
                     CompassAction(
-                        label = if (activeTrip != null) "Back to map" else "Open map",
+                        label = when {
+                            activeTrip != null -> "Back to map"
+                            completedTripAvailable -> "View completed trip"
+                            else -> "Open map"
+                        },
                         action = onOpenMap,
                         modifier = Modifier.weight(1f),
                     )
-                    CompassAction(
-                        label = if (activeTrip != null) "Finish trip" else "Trip presets",
-                        action = if (activeTrip != null) onFinishTrip else onOpenPresets,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (onToggleSimulation != null) {
+                        CompassAction(
+                            label = simulationActionLabel,
+                            action = onToggleSimulation,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else if (!completedTripAvailable) {
+                        CompassAction(
+                            label = if (activeTrip != null) "Finish trip" else "Trip presets",
+                            action = if (activeTrip != null) onFinishTrip else onOpenPresets,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompassPlannerActions(
+    minutes: Int,
+    transportLabels: List<String>,
+    onGenerate: (() -> Unit)?,
+    error: String?,
+    onSignIn: (() -> Unit)?,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Ready to explore?", color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(
+            if (transportLabels.isEmpty()) "Choose transport on the map"
+            else "$minutes min · ${transportLabels.joinToString(" + ")} · From your trip preferences",
+            color = TransitWhite,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+        )
+        if (error != null) Text(error, color = TransitWhite, fontSize = 14.sp, textAlign = TextAlign.Center)
+        if (onSignIn != null) {
+            CompassAction(label = "Sign in", action = onSignIn, modifier = Modifier)
+        } else {
+            val shape = RoundedCornerShape(16.dp)
+            val canGenerate = onGenerate != null && transportLabels.isNotEmpty()
+            Box(
+                Modifier
+                    .width(72.dp)
+                    .heightIn(min = 48.dp)
+                    .clip(shape)
+                    .alpha(if (canGenerate) 1f else 0.6f)
+                    .background(Brush.horizontalGradient(listOf(TransitMain, TransitSelected)))
+                    .clickable(enabled = canGenerate, role = Role.Button, onClick = { onGenerate?.invoke() }),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("GO", color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

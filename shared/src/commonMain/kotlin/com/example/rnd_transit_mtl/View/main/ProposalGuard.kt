@@ -9,6 +9,7 @@ import com.example.rnd_transit_mtl.state.trip.TripsStore
 enum class Trip33Failure {
     InvalidInput,
     NoRoute,
+    UnlinkedWalkingOrigin,
     ProviderUnavailable,
     SignInRequired,
     PermissionDenied,

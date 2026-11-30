@@ -45,6 +45,8 @@ internal data class BackendGenerationRequest(
 internal data class BackendGenerationResponse(
     val status: String,
     val message: String? = null,
+    val reason: String? = null,
+    val wildDestinations: List<GeoPoint> = emptyList(),
     val origin: Place? = null,
     val destination: Place? = null,
     val elapsedSeconds: Long? = null,
@@ -144,7 +146,19 @@ internal class BackendTripGenerator(
             log("response status=${response.status}")
             stage = "validate"
             when (response.status) {
-                "no_trip" -> TripGenerationResult.NoRoute
+                "no_trip" -> if (
+                    response.reason == "unlinked_walking_origin" && input.destinationPlace == null &&
+                    input.selectedTransportIds.any { it.value == "walk" }
+                ) {
+                    val destinations = response.wildDestinations.distinct().filter {
+                        origin.point.distanceMetersTo(it) in 49.9..1_000.1
+                    }.take(8)
+                    TripGenerationResult.UnlinkedWalkingOrigin(
+                        destinations.takeIf { it.isNotEmpty() }?.let {
+                            WildModeOffer(origin, input.plannedMinutes, input.walkingPreference, it)
+                        },
+                    )
+                } else TripGenerationResult.NoRoute
                 "invalid_input" -> TripGenerationResult.InvalidInput(response.message ?: "Check your trip choices.")
                 "timeout" -> TripGenerationResult.RoutingUnavailable("Trip search timed out. Retry or adjust your choices.")
                 "unauthorized" -> TripGenerationResult.RoutingUnavailable("Sign in again to generate a trip.")
@@ -166,6 +180,7 @@ internal class BackendTripGenerator(
                 error is GenerationHttpFailure -> when(error.status) {
                     401, 403 -> "Sign in again to generate a trip."
                     429 -> when(error.reason) {
+                        "guest_daily_limit" -> "Guests can generate five trips per day. Try again after midnight in Montréal or sign in. Your last trip is still available."
                         "active" -> "A trip is already being generated. Wait for it or cancel it before retrying."
                         "cooldown" -> "Please wait ${error.retryAfterSeconds ?: 3} seconds before generating another trip."
                         "capacity" -> "The trip planner is busy. Try again in ${error.retryAfterSeconds ?: 1} seconds."

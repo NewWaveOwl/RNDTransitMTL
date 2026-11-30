@@ -4,6 +4,7 @@ import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.review.TripReview
 import com.example.rnd_transit_mtl.model.trip.Trip
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 
 internal const val HISTORY_PAGE_SIZE = 20
 
@@ -13,6 +14,12 @@ internal data class TripHistoryCursor(val endedAt: String, val createdAt: String
 @Serializable
 internal data class TripHistoryPage(val trips: List<Trip>, val next: TripHistoryCursor? = null)
 
+@Serializable
+internal data class ProfileTripTotals(
+    @SerialName("completed_trips") val completedTrips: Long,
+    @SerialName("distance_km") val distanceKm: Double,
+)
+
 internal interface TripRepository {
     suspend fun importGuestTrips(transfer: GuestTripTransfer): Unit = error("Guest import is unavailable.")
 
@@ -21,6 +28,8 @@ internal interface TripRepository {
 
     /** Returns one page of the signed-in owner's completed and cancelled trips. */
     suspend fun listHistoryPage(after: TripHistoryCursor? = null): TripHistoryPage
+
+    suspend fun profileTripTotals(): ProfileTripTotals = error("Profile trip totals are unavailable.")
 
     /** Returns null if this trip is absent from the owner's History. */
     suspend fun getTrip(id: TripId): Trip?

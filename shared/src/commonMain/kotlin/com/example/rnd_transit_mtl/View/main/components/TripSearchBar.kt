@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.theme.*
 import kotlinx.coroutines.isActive
 
-private const val SearchSweepNanos = 1_400_000_000L
+internal const val TripSearchSweepMillis = 1_400L
+private const val SearchSweepNanos = TripSearchSweepMillis * 1_000_000L
 private const val SearchCycleNanos = SearchSweepNanos * 2
 
 internal fun advanceSearchPhase(phaseNanos: Long, deltaNanos: Long): Long =

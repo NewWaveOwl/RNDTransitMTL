@@ -86,6 +86,7 @@ internal fun Trip33FallbackContent(
     sampleLabel: String? = null,
     originPoint: GeoPoint? = null,
     onSignIn: () -> Unit = {},
+    onWildMode: (() -> Unit)? = null,
 ) {
     var selectedX by rememberSaveable(pickingOrigin) { mutableStateOf<Float?>(null) }
     var selectedY by rememberSaveable(pickingOrigin) { mutableStateOf<Float?>(null) }
@@ -190,6 +191,8 @@ internal fun Trip33FallbackContent(
                 onRetry = onRetry,
                 onEditSettings = onEditSettings,
                 onSignIn = onSignIn,
+                onChooseMap = onChooseMap,
+                onWildMode = onWildMode,
                 onMeasuredHeight = { failurePanelHeightPx = it },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
@@ -284,6 +287,8 @@ private fun FallbackRouteFailureSheet(
     onEditSettings: () -> Unit,
     onMeasuredHeight: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    onChooseMap: () -> Unit,
+    onWildMode: (() -> Unit)?,
 ) {
     Column(
         modifier
@@ -295,6 +300,7 @@ private fun FallbackRouteFailureSheet(
     ) {
         val title = when (failure) {
             Trip33Failure.NoRoute -> "No trip fits these choices"
+            Trip33Failure.UnlinkedWalkingOrigin -> "No walking route from this start"
             Trip33Failure.SignInRequired -> "Sign in to generate a trip"
             Trip33Failure.ProviderUnavailable -> "Routing service unavailable"
             else -> "Check your trip settings"
@@ -302,6 +308,7 @@ private fun FallbackRouteFailureSheet(
         val explanation = detail.ifBlank {
             when (failure) {
                 Trip33Failure.NoRoute -> "Try more time or another supported transport mode."
+                Trip33Failure.UnlinkedWalkingOrigin -> "Move the starting pin closer to a mapped trail or entrance."
                 Trip33Failure.ProviderUnavailable -> "The service could not be reached. Your choices are saved."
                 else -> "Correct the request and try again."
             }
@@ -312,6 +319,10 @@ private fun FallbackRouteFailureSheet(
             Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (failure == Trip33Failure.UnlinkedWalkingOrigin) {
+                WildModeRecovery(onChooseMap, onWildMode, enabled)
+                return@Column
+            }
             Text("Your request is unchanged", color = TransitWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text(requestSummary, color = TransitWhite, fontSize = 14.sp)
 
