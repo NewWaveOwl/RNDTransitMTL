@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.main.components.TripSearchBar
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.trip.Place
 import com.example.rnd_transit_mtl.model.trip.TripPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
@@ -71,10 +72,11 @@ internal fun TripLoadingContent(
     wildWalkingPreference: String? = null,
 ) {
     val liveMap = LocalTransitMap.current != null
+    val allowMapGestures = !LocalBrowserLayout.current
     Box(modifier.fillMaxSize()) {
         TransitMap(
             data = TransitMapData(
-                interactive = false,
+                interactive = allowMapGestures,
                 sharedTripFlow = true,
                 browsing = true,
                 recenterRequest = liveRecenterRequest,
@@ -83,7 +85,7 @@ internal fun TripLoadingContent(
             ),
             modifier = Modifier.fillMaxSize(),
         ) {
-            FigmaOriginMap(origin = origin, enabled = false, modifier = Modifier.fillMaxSize())
+            FigmaOriginMap(origin = origin, enabled = allowMapGestures, modifier = Modifier.fillMaxSize())
         }
 
         TripLabelValueField(

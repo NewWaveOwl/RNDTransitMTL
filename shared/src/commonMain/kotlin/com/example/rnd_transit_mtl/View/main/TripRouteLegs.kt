@@ -12,16 +12,27 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.tripLegColor
 
+private const val SHORT_WALK_SECONDS = 120L
+
 /** Shows the itinerary in map-colour order, with space for long stop and line names. */
 @Composable
-internal fun TripRouteLegs(trip: Trip, textColor: Color, nowMillis: Long? = null) {
+internal fun TripRouteLegs(
+    trip: Trip,
+    textColor: Color,
+    nowMillis: Long? = null,
+    hideShortWalks: Boolean = false,
+) {
     val transports = trip.selectedTransports.associateBy { it.id }
     val routes = trip.selectedRoutes.associateBy { it.id }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         trip.legs.forEachIndexed { index, leg ->
-            val mode = transports[leg.transportId]?.label ?: leg.transportId.value
+            val modeId = leg.transportId.value
+            if (hideShortWalks && leg.durationSeconds < SHORT_WALK_SECONDS && (modeId == "walk" || modeId == "walking")) {
+                return@forEachIndexed
+            }
+            val mode = transports[leg.transportId]?.label ?: modeId
             val routeName = leg.routeId?.let { routes[it]?.label }
-            val label = if (nowMillis != null && leg.transportId.value in listOf("bus", "metro", "train", "rem")) {
+            val label = if (nowMillis != null && modeId in listOf("bus", "metro", "train", "rem")) {
                 transitDepartureSummary(leg, routeName, nowMillis)
             } else {
                 listOfNotNull(mode, routeName).joinToString(" · ")
