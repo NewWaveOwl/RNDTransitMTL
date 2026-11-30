@@ -34,6 +34,7 @@ import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
 import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.data.generation.WildModeOffer
 import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.awaitFreshFix
@@ -104,6 +105,7 @@ internal fun TransitOpeningScreen(
     val simulationEnabled = LocalDebugModeState.current?.simulationEnabled == true
     val liveMap = LocalTransitMap.current != null
     val location = LocalPlannerLocation.current
+    val browserPermissionHint = LocalBrowserLocationPermissionHint.current
     val backendGenerator = LocalBackendTripGenerator.current
     val routeFromSampleMap = webPlatform && !liveMap && backendGenerator != null
     val generator = remember(location?.containsPoint) {
@@ -627,7 +629,8 @@ internal fun TransitOpeningScreen(
                     when (it) {
                         Trip33Failure.NoRoute -> "No trip fits these choices. Try more time or different transport."
                         Trip33Failure.UnlinkedWalkingOrigin -> "No walking route from this start. Choose a mapped trail or entrance."
-                        Trip33Failure.PermissionDenied -> "Allow location access or choose a starting point on the map."
+                        Trip33Failure.PermissionDenied -> browserPermissionHint
+                            ?: "Allow location access or choose a starting point on the map."
                         Trip33Failure.LocationUnavailable -> "Location is unavailable. Choose a starting point on the map."
                         Trip33Failure.SignInRequired -> "Sign in to generate a trip."
                         Trip33Failure.ProviderUnavailable -> "Routing service unavailable. Try again."
@@ -938,7 +941,7 @@ internal fun TransitOpeningScreen(
                                 } == true
                                 when {
                                     !fresh -> recenterStatus = if (location.currentUpdate == LocationUpdate.PermissionDenied) {
-                                        "Location permission is off. Choose a starting point."
+                                        browserPermissionHint ?: "Location permission is off. Choose a starting point."
                                     } else "Current location unavailable or stale. Try recenter again or choose a starting point."
                                     !location.containsPoint(fix.point) -> recenterStatus =
                                         "Outside the supported area. Choose a starting point."
@@ -1002,11 +1005,12 @@ private fun AutomaticOriginUpdatesEffect(
     onStatusChanged: (String?) -> Unit,
     onDefaultOriginFound: (Place) -> Unit,
 ) {
+    val browserPermissionHint = LocalBrowserLocationPermissionHint.current
     val latestCanApply by rememberUpdatedState(canApplyFix)
     val latestOnStatus by rememberUpdatedState(onStatusChanged)
     val latestOnFound by rememberUpdatedState(onDefaultOriginFound)
 
-    LaunchedEffect(location, enabled) {
+    LaunchedEffect(location, enabled, browserPermissionHint) {
         latestOnStatus(null)
         if (!enabled || location == null) return@LaunchedEffect
         val updates = location.automaticOriginUpdates ?: return@LaunchedEffect
@@ -1022,7 +1026,8 @@ private fun AutomaticOriginUpdatesEffect(
             updates.collect { update ->
                 val usable = update is LocationUpdate.Fix && location.containsPoint(update.point)
                 resolvedStatus = when (update) {
-                    LocationUpdate.PermissionDenied -> "Location permission is off. Choose a starting point."
+                    LocationUpdate.PermissionDenied -> browserPermissionHint
+                        ?: "Location permission is off. Choose a starting point."
                     LocationUpdate.Unavailable -> "Location unavailable. Choose a starting point."
                     is LocationUpdate.Fix -> if (usable) null else "Outside the supported area. Choose a starting point."
                 }

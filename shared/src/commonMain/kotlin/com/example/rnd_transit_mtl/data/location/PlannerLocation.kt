@@ -23,6 +23,7 @@ internal interface PlannerLocation {
 }
 
 internal val LocalPlannerLocation = staticCompositionLocalOf<PlannerLocation?> { null }
+internal val LocalBrowserLocationPermissionHint = staticCompositionLocalOf<String?> { null }
 
 /** Explicit requests wait for a provider measurement; cancellation ignores late callbacks. */
 internal suspend fun PlannerLocation.awaitFreshFix(): LocationUpdate.Fix? =

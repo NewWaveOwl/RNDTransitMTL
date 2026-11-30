@@ -8,6 +8,7 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.example.rnd_transit_mtl.data.location.ForegroundPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
@@ -19,6 +20,7 @@ import kotlinx.coroutines.delay
 
 private typealias BrowserFix = (Double, Double, Double, Double, Double) -> Unit
 private external fun rndIsPhoneBrowser(): Boolean
+private external fun rndIsAppleMobileBrowser(): Boolean
 private external fun rndWatchLocation(onFix: BrowserFix, onError: (Int) -> Unit): Int
 private external fun rndRefreshLocation(onFix: BrowserFix, onError: (Int) -> Unit)
 private external fun rndClearLocation(watch: Int)
@@ -29,6 +31,14 @@ internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -
 fun BrowserApp(generationEndpoint: String) {
     val location = remember { BrowserLocation() }
     val phoneBrowser = remember { rndIsPhoneBrowser() }
+    val permissionHint = remember {
+        if (rndIsAppleMobileBrowser()) {
+            "In Safari, open Page Menu → Website Settings → Location and choose Allow. " +
+                "If Location Services is off, turn it on in Settings → Privacy & Security."
+        } else {
+            "Allow location for this site in your browser’s site settings, then try again."
+        }
+    }
     val mapRenderer = browserTransitMap
     val renderer: (@Composable (TransitMapData, Modifier) -> Unit)? = remember(mapRenderer) {
         mapRenderer?.let { map ->
@@ -53,6 +63,7 @@ fun BrowserApp(generationEndpoint: String) {
         LocalBrowserPlatform provides true,
         LocalBrowserLayout provides !phoneBrowser,
         LocalPlannerLocation provides location.session,
+        LocalBrowserLocationPermissionHint provides permissionHint,
         LocalTransitMap provides renderer,
     ) {
         App(generationEndpoint = generationEndpoint)

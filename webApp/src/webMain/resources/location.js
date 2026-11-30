@@ -7,6 +7,11 @@ function rndIsPhoneBrowser() {
         window.matchMedia("(max-width: 599px) and (pointer: coarse)").matches;
 }
 
+function rndIsAppleMobileBrowser() {
+    return /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}
+
 function readTransitLocation(onFix) {
     return ({ coords, timestamp }) => {
         onFix(coords.latitude, coords.longitude, coords.accuracy, timestamp, coords.speed ?? -1);
