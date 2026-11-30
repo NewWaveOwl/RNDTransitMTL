@@ -54,6 +54,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.MockTripMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.toSampleMapLegs
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.TripPanelDetails
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
@@ -251,7 +252,6 @@ private fun ProposalSummarySheet(
                 .heightIn(max = ProposalPanelMaximumHeight)
                 .background(TransitComplementary)
                 .padding(ProposalSheetPadding),
-            verticalArrangement = Arrangement.spacedBy(ProposalSheetSpacing),
         ) {
             val distanceTenths = (trip.distanceKm * 10).roundToInt()
             val distance = "${distanceTenths / 10},${distanceTenths % 10}"
@@ -311,16 +311,19 @@ private fun ProposalSummarySheet(
                     tint = TransitWhite,
                 )
             }
-            if (expanded) {
-                Box(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            TripPanelDetails(expanded, Modifier.weight(1f, fill = false)) {
+                Box(Modifier.padding(top = ProposalSheetSpacing).verticalScroll(rememberScrollState())) {
                     TripRouteLegs(trip, TransitWhite, nowMillis, hideShortWalks = true)
                 }
             }
 
-            ProposalButton("Start Trip", true, onStart)
+            ProposalButton("Start Trip", true, onStart, Modifier.padding(top = ProposalSheetSpacing))
 
-            if (expanded) {
-                Row(horizontalArrangement = Arrangement.spacedBy(ProposalActionRowSpacing)) {
+            TripPanelDetails(expanded) {
+                Row(
+                    Modifier.padding(top = ProposalSheetSpacing),
+                    horizontalArrangement = Arrangement.spacedBy(ProposalActionRowSpacing),
+                ) {
                     ProposalButton(
                         "Generate another",
                         false,

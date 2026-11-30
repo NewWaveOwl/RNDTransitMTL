@@ -39,6 +39,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.MockTripMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.toSampleMapLegs
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.TripPanelDetails
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
@@ -201,7 +202,6 @@ private fun TripDetailsSummaryPanel(
             .heightIn(max = V3DetailsMaximumPanelHeight)
             .background(TransitComplementary)
             .padding(V3SectionPadding),
-        verticalArrangement = Arrangement.spacedBy(V3DetailsPanelSpacing),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -237,9 +237,9 @@ private fun TripDetailsSummaryPanel(
             )
         }
 
-        if (expanded) {
+        TripPanelDetails(expanded, Modifier.weight(1f, fill = false)) {
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                Modifier.padding(top = V3DetailsPanelSpacing).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(V3DetailsPanelSpacing),
             ) {
                 val cancelled = trip.status == TripStatus.Cancelled

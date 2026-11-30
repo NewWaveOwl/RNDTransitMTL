@@ -99,7 +99,11 @@ class TripDetailsReviewActionTest {
             }
         }
         var time = 0L
-        suspend fun render() = repeat(8) { yield(); time += 16_000_000; scene.render(time).close() }
+        suspend fun render(frames: Int = 8) = repeat(frames) {
+            yield()
+            time += 16_000_000
+            scene.render(time).close()
+        }
         fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
         fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
         fun hasText(node: SemanticsNode, label: String) =
@@ -124,12 +128,24 @@ class TripDetailsReviewActionTest {
             render()
             assertEquals(trip.copy(title = "Waterfront walk"), store.findInHistory(trip.id))
 
+            fun summaryTop() = nodes().first {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label?.endsWith("trip information") == true
+            }.boundsInRoot.top
+
+            val expandedTop = summaryTop()
             click("Collapse trip information")
-            render()
+            render(6)
+            val movingTop = summaryTop()
+            render(20)
+            val collapsedTop = summaryTop()
+            assertTrue(expandedTop < movingTop && movingTop < collapsedTop)
             assertTrue(nodes().any { hasText(it, "Waterfront walk") })
             assertFalse(nodes().any { hasText(it, "Trip settings") })
             click("Expand trip information")
-            render()
+            render(6)
+            assertTrue(summaryTop() > expandedTop && summaryTop() < collapsedTop)
+            render(20)
+            assertEquals(expandedTop, summaryTop())
             assertTrue(nodes().any { hasText(it, "Trip settings") })
 
             val restored = assertNotNull(TripsStore.fromSavedStateJson(store.toSavedStateJson()))

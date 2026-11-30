@@ -83,8 +83,8 @@ class TripProposalContentTest {
         fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
         fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
         fun texts() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
-        fun render() {
-            repeat(3) {
+        fun render(frames: Int = 3) {
+            repeat(frames) {
                 elapsed += 16_000_000L
                 scene.render(elapsed).close()
             }
@@ -92,7 +92,7 @@ class TripProposalContentTest {
         fun toggle(label: String) {
             val action = nodes().first { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
             action.config[SemanticsActions.OnClick].action?.invoke()
-            render()
+            render(20)
         }
         try {
             render()
