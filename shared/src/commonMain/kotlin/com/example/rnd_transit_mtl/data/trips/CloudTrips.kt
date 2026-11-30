@@ -19,10 +19,12 @@ internal val LocalCloudTrips = staticCompositionLocalOf<CloudTrips?> { null }
 internal class CloudTrips(
     val repository: TripRepository,
     private val store: TripsStore,
+    private val historyCache: TripHistoryCache? = null,
     private val onAchievementProgressChanged: () -> Unit = {},
 ) {
     private val mutex = Mutex()
-    private var cachedHistory: List<Trip>? = null
+    var historySnapshot by mutableStateOf(historyCache?.read())
+        private set
     private var cachedRevision = -1
     private var cachedTitles = emptyList<String>()
     private var titlesRevision = -1
@@ -30,7 +32,30 @@ internal class CloudTrips(
         private set
 
     suspend fun history(): List<Trip> = mutex.withLock {
-        cachedHistory?.takeIf { cachedRevision == revision } ?: loadHistory()
+        if (cachedRevision != revision) {
+            val first = repository.listHistoryPage()
+            val restored = historySnapshot
+            // On startup, keep the restored continuation if the first page still
+            // covers the same prefix. A changed prefix starts a new page sequence.
+            val page = if (cachedRevision == -1 && revision == 0 && first.next != null &&
+                restored != null && restored.trips.size > first.trips.size &&
+                restored.trips.take(first.trips.size).map { it.id } == first.trips.map { it.id }
+            ) {
+                restored.copy(trips = first.trips + restored.trips.drop(first.trips.size))
+            } else {
+                first
+            }
+            cacheHistory(page)
+            cachedRevision = revision
+        }
+        historySnapshot?.trips.orEmpty()
+    }
+
+    suspend fun loadMoreHistory(expected: TripHistoryPage) = mutex.withLock {
+        val after = expected.next ?: return@withLock
+        if (historySnapshot !== expected) return@withLock
+        val page = repository.listHistoryPage(after)
+        cacheHistory(page.copy(trips = (expected.trips + page.trips).distinctBy { it.id }))
     }
 
     /** Use account history for names without blocking offline trip planning. */
@@ -51,18 +76,15 @@ internal class CloudTrips(
     /** Shares the refreshed result with History, so its revision effect does not fetch it again. */
     suspend fun refreshAfterIdle() = mutex.withLock {
         for (trip in store.pendingFinalTrips()) persistFinalTrip(trip)
-        val records = repository.listHistory()
+        val page = repository.listHistoryPage()
         revision++
-        cacheHistory(records)
+        cacheHistory(page)
+        cachedRevision = revision
     }
 
-    private suspend fun loadHistory(): List<Trip> = repository.listHistory().also(::cacheHistory)
-
-    private fun cacheHistory(records: List<Trip>) {
-        cachedHistory = records
-        cachedRevision = revision
-        cachedTitles = records.map(Trip::title)
-        titlesRevision = revision
+    private fun cacheHistory(page: TripHistoryPage) {
+        historySnapshot = page
+        historyCache?.write(page)
     }
 
     suspend fun details(id: TripId): Trip? = mutex.withLock {
@@ -95,6 +117,9 @@ internal class CloudTrips(
     suspend fun removeTrip(id: TripId) = mutex.withLock {
         if (id !in store.state.value.pendingFinalTripIds) repository.deleteTrip(id)
         store.removeFromHistory(id)
+        historySnapshot?.let { page ->
+            cacheHistory(page.copy(trips = page.trips.filterNot { it.id == id }))
+        }
         revision++
     }
 

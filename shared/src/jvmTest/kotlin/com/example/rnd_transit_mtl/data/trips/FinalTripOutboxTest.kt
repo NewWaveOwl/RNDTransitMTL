@@ -398,7 +398,7 @@ class FinalTripOutboxTest {
             return review
         }
 
-        override suspend fun listHistory() = records.values.toList()
+        override suspend fun listHistoryPage(after: TripHistoryCursor?) = TripHistoryPage(records.values.toList())
         override suspend fun getTrip(id: TripId) = records[id]
         override suspend fun updateTrip(id: TripId, title: String, description: String) = error("Unexpected update")
         override suspend fun deleteTrip(id: TripId) { records.remove(id); reviews.remove(id) }

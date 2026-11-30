@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
@@ -63,11 +65,30 @@ fun HistoryContent(
     actionsEnabled: Boolean = true,
     errorMessage: String? = null,
     isLoading: Boolean = false,
+    loadFailed: Boolean = false,
+    isLoadingMore: Boolean = false,
+    loadMoreFailed: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
     groupSectionFor: (Trip) -> GroupSectionState = { GroupSectionState.Solo },
 ) {
-    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
-        WebHistoryContent(trips,filter,totalCount,onFilterChange,onOpenDetails,onReview,onRemove,actionsEnabled,errorMessage,isLoading,
-            groupSectionFor = groupSectionFor)
+    if (LocalBrowserLayout.current) {
+        WebHistoryContent(
+            trips = trips,
+            filter = filter,
+            totalCount = totalCount,
+            onFilter = onFilterChange,
+            onDetails = onOpenDetails,
+            onReview = onReview,
+            onRemove = onRemove,
+            enabled = actionsEnabled,
+            error = errorMessage,
+            loading = isLoading,
+            loadFailed = loadFailed,
+            loadingMore = isLoadingMore,
+            loadMoreFailed = loadMoreFailed,
+            onLoadMore = onLoadMore,
+            groupSectionFor = groupSectionFor,
+        )
         return
     }
     Box(
@@ -88,8 +109,7 @@ fun HistoryContent(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "$totalCount saved " +
-                            if (totalCount == 1) "trip" else "trips",
+                        text = historyCountLabel(totalCount, onLoadMore != null),
                         style = MaterialTheme.typography.titleMedium,
                         color = TransitWhite
                     )
@@ -130,17 +150,19 @@ fun HistoryContent(
                 }
             }
 
-            if (isLoading && trips.isEmpty()) {
+            if (isLoading) {
                 item {
-                    Text(
-                        "Loading trips…",
-                        modifier = Modifier.fillMaxWidth().background(TransitWhite).padding(24.dp),
-                        color = TransitMain
-                    )
+                    Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {
+                        Text(
+                            if (totalCount == 0) "Loading trips…" else "Refreshing trips…",
+                            color = TransitMain
+                        )
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
                 }
             }
 
-            if (!isLoading && trips.isEmpty()) {
+            if (!isLoading && !loadFailed && trips.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier
@@ -154,6 +176,7 @@ fun HistoryContent(
                     ) {
                         Text(
                             text = when {
+                                onLoadMore != null -> "No matching trips loaded"
                                 totalCount == 0 -> "No trips yet"
                                 filter == TripHistoryFilter.REVIEWED ->
                                     "No reviewed trips"
@@ -168,10 +191,10 @@ fun HistoryContent(
                         )
 
                         Text(
-                            text = if (totalCount == 0) {
-                                "Finish a trip to add it to History."
-                            } else {
-                                "Choose another filter to see your trips."
+                            text = when {
+                                onLoadMore != null -> "Load more trips or choose another filter."
+                                totalCount == 0 -> "Finish a trip to add it to History."
+                                else -> "Choose another filter to see your trips."
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = TransitMain
@@ -220,6 +243,33 @@ fun HistoryContent(
                     actionsEnabled = actionsEnabled,
                     groupSection = groupSectionFor(trip),
                 )
+            }
+
+            if (onLoadMore != null) {
+                item {
+                    HistoryLoadMoreFooter(isLoadingMore, loadMoreFailed, actionsEnabled && !isLoading, onLoadMore)
+                }
+            }
+        }
+    }
+}
+
+internal fun historyCountLabel(count: Int, hasMore: Boolean): String = when {
+    hasMore -> "$count trips loaded"
+    count == 1 -> "1 saved trip"
+    else -> "$count saved trips"
+}
+
+@Composable
+internal fun HistoryLoadMoreFooter(loading: Boolean, failed: Boolean, enabled: Boolean, onLoadMore: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {
+        if (loading) {
+            Text("Loading more trips…", color = TransitMain)
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+            if (failed) Text("Could not load more trips.", color = TransitMain)
+            TextButton(onClick = onLoadMore, enabled = enabled) {
+                Text(if (failed) "Retry loading more trips" else "Load more trips")
             }
         }
     }

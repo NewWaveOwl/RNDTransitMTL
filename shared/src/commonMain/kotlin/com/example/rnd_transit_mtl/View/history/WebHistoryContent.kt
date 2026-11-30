@@ -34,6 +34,10 @@ internal fun WebHistoryContent(
     enabled: Boolean,
     error: String?,
     loading: Boolean,
+    loadFailed: Boolean = false,
+    loadingMore: Boolean = false,
+    loadMoreFailed: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
     groupSectionFor: (Trip) -> GroupSectionState = { GroupSectionState.Solo },
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(TransitWhite)) {
@@ -42,15 +46,22 @@ internal fun WebHistoryContent(
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Column(Modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(if (totalCount == 1) "1 saved trip" else "$totalCount saved trips", color = TransitComplementary, fontSize = 18.sp)
+                    Text(historyCountLabel(totalCount, onLoadMore != null), color = TransitComplementary, fontSize = 18.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TripHistoryFilter.entries.forEach { option ->
                             FilterChip(filter == option, { onFilter(option) }, enabled = enabled, label = { Text(option.label) })
                         }
                     }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    if (loading) Text("Loading trips…")
-                    else if (trips.isEmpty()) Text("No trips to display", fontSize = 24.sp)
+                    if (loading) {
+                        Text(if (totalCount == 0) "Loading trips…" else "Refreshing trips…")
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else if (!loadFailed && trips.isEmpty()) {
+                        Text(
+                            if (onLoadMore == null) "No trips to display" else "No matching trips loaded",
+                            fontSize = 24.sp,
+                        )
+                    }
                 }
             }
             if (!compact && trips.isNotEmpty()) item {
@@ -82,6 +93,9 @@ internal fun WebHistoryContent(
                     }
                     HorizontalDivider()
                 }
+            }
+            if (onLoadMore != null) {
+                item { HistoryLoadMoreFooter(loadingMore, loadMoreFailed, enabled && !loading, onLoadMore) }
             }
         }
     }
