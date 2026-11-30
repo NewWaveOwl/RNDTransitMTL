@@ -481,6 +481,41 @@ begin
     end if;
 end $$;
 
+-- 11b. A position nobody refreshed for 15 minutes is hidden and deleted (PR #124 review).
+set local role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);
+select set_config('rnd.group7', (public.create_group()).id::text, true);
+select set_config('rnd.trip7', (public.share_group_trip(current_setting('rnd.group7')::uuid, jsonb_build_object(
+    'title', 'Expiry walk', 'description', 'Stale position', 'origin', '{}'::jsonb,
+    'destination', '{}'::jsonb, 'legs', '[{}]'::jsonb, 'planned_minutes', 15,
+    'transports', '[{}]'::jsonb, 'routes', '[]'::jsonb, 'attraction_intensity', 50))).id::text, true);
+select public.share_location(current_setting('rnd.group7')::uuid, 45.46, -73.57, 6, false);
+reset role;
+update public.group_member_locations set updated_at = now() - interval '16 minutes'
+where group_id = current_setting('rnd.group7')::uuid;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);
+do $$
+begin
+    if exists (select 1 from public.group_member_locations where group_id = current_setting('rnd.group7')::uuid) then
+        raise exception 'A position older than 15 minutes is still visible';
+    end if;
+end $$;
+-- The next share clears expired positions from the table, then stores a fresh one.
+select public.share_location(current_setting('rnd.group7')::uuid, 45.47, -73.58, 6, false);
+reset role;
+do $$
+begin
+    if (select count(*) from public.group_member_locations where group_id = current_setting('rnd.group7')::uuid) <> 1
+        or exists (select 1 from public.group_member_locations where updated_at < now() - interval '15 minutes') then
+        raise exception 'Expired positions were not deleted';
+    end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);
+select public.leave_group(current_setting('rnd.group7')::uuid);
+reset role;
+
 -- 12. The host leaving ends the group at once and deletes every position.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', current_setting('rnd.leaver'), true);

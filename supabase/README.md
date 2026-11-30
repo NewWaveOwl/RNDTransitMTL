@@ -98,3 +98,11 @@ need a route on every row keep reading History. New clients still send no route 
 one. `20261130010100_serialize_group_membership.sql`: `create_group` and `join_group` take a lock per
 account, so two sessions of one account can't end up in two groups. `tests/groups_concurrency.sh`
 checks that with two overlapping sessions (set `PSQL` to the psql command for a disposable database).
+
+### Location follow-ups (PR #124 review)
+
+`20261130020000_lock_and_expire_locations.sql`: `share_location` takes the group row lock
+(`FOR SHARE`) before validating, so a send overlapping `finish_group_trip` or `leave_group` waits
+for it and is then refused instead of bringing the position back. Positions not updated for 15
+minutes are hidden from members and deleted on the next share. `tests/groups.sql` §11b covers the
+expiry; `tests/groups_concurrency.sh` also overlaps a send with a finish.
