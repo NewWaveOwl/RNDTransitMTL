@@ -81,8 +81,15 @@ internal class GroupLocationsViewModel(
     private var lastSent: SentLocation? = null
     private var sending = false
     private var following: Job? = null
-    /** The group whose position delete hasn't been acknowledged yet, after Stop sharing. */
-    private var pendingDelete: GroupId? = null
+    /** The group whose shared position must be deleted after Stop sharing. */
+    private var deleteGroup: GroupId? = null
+    /**
+     * Deletes needed after Stop sharing: one for Stop itself, plus one for every send that settles
+     * after it (a late send may have written the position back). Stopped shows only once the server
+     * acknowledged a delete covering all of them and no send is outstanding (PR #124 review).
+     */
+    private var deleteRequests = 0
+    private var deletesAcknowledged = 0
     private var deleting = false
     private var lastDeleteAttempt = Long.MIN_VALUE
 
@@ -128,8 +135,10 @@ internal class GroupLocationsViewModel(
             }
             if (stoppedFor == trip) {
                 // The user stopped while this send was on its way, and it may have landed after
-                // the stop's delete: delete again so the position doesn't come back.
-                pendingDelete = groupId
+                // the stop's delete: Stop stays pending until a later delete is acknowledged.
+                deleteGroup = groupId
+                deleteRequests++
+                mutableState.update { it.copy(sharing = SharingStatus.Stopping) }
                 deleteSharedLocation(groupId)
             } else if (onTrip != null) {
                 mutableState.update { it.copy(sharing = status) }
@@ -142,7 +151,8 @@ internal class GroupLocationsViewModel(
         val trip = onTrip ?: return
         val groupId = group?.id ?: return
         stoppedFor = trip
-        pendingDelete = groupId
+        deleteGroup = groupId
+        deleteRequests++
         mutableState.update { it.copy(sharing = SharingStatus.Stopping) }
         viewModelScope.launch { deleteSharedLocation(groupId) }
     }
@@ -152,7 +162,8 @@ internal class GroupLocationsViewModel(
      * position tick and every location update, so it also runs once the connection is back.
      */
     private fun retryPendingDelete() {
-        val groupId = pendingDelete ?: return
+        val groupId = deleteGroup ?: return
+        if (deletesAcknowledged >= deleteRequests) return
         if (deleting || now() - lastDeleteAttempt < DELETE_RETRY_MILLIS) return
         viewModelScope.launch { deleteSharedLocation(groupId) }
     }
@@ -162,11 +173,15 @@ internal class GroupLocationsViewModel(
         if (deleting) return
         deleting = true
         lastDeleteAttempt = now()
+        val covers = deleteRequests
         try {
             repository.stopSharingLocation(groupId)
-            if (pendingDelete == groupId) pendingDelete = null
-            mutableState.update {
-                if (it.sharing == SharingStatus.Stopping) it.copy(sharing = SharingStatus.Stopped) else it
+            deletesAcknowledged = maxOf(deletesAcknowledged, covers)
+            // A send still on its way may write the position back, so it isn't off yet.
+            if (deletesAcknowledged >= deleteRequests && !sending) {
+                mutableState.update {
+                    if (it.sharing == SharingStatus.Stopping) it.copy(sharing = SharingStatus.Stopped) else it
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -181,7 +196,7 @@ internal class GroupLocationsViewModel(
     fun resumeSharing() {
         if (onTrip == null) return
         stoppedFor = null
-        pendingDelete = null
+        deletesAcknowledged = deleteRequests
         lastSent = null
         mutableState.update { it.copy(sharing = SharingStatus.Sharing) }
     }

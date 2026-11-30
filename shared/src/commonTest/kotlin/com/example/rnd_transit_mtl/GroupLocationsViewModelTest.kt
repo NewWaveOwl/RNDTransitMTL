@@ -221,6 +221,34 @@ class GroupLocationsViewModelTest {
         }
 
     @Test
+    fun stopStaysPendingUntilALateSendSettlesAndItsCleanupIsAcknowledged() =
+        withViewModel(storeWith(groupTrip)) { viewModel, repository, setClock ->
+            viewModel.onGroupChanged(group)
+            val gate = CompletableDeferred<Unit>()
+            repository.shareGate = gate
+            viewModel.onPosition(here, 5.0, simulated = false)
+            advanceUntilIdle()
+            // Stop while the send is on its way: the first delete succeeds, but the send may still land.
+            viewModel.stopSharing()
+            advanceUntilIdle()
+            assertEquals(1, repository.stops)
+            assertEquals(SharingStatus.Stopping, viewModel.state.value.sharing)
+
+            // The send lands after the delete and restores the position; its cleanup delete fails.
+            repository.stopFailuresLeft = 1
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(2, repository.stops)
+            assertEquals(SharingStatus.Stopping, viewModel.state.value.sharing, "The pin may still be visible")
+
+            setClock(100_000L + DELETE_RETRY_MILLIS)
+            viewModel.onPosition(here, 5.0, simulated = false)
+            advanceUntilIdle()
+            assertEquals(3, repository.stops)
+            assertEquals(SharingStatus.Stopped, viewModel.state.value.sharing)
+        }
+
+    @Test
     fun othersPositionsAreFollowedAndAReconnectIsShown() =
         withViewModel(storeWith(groupTrip)) { viewModel, repository, _ ->
             viewModel.onGroupChanged(group)
