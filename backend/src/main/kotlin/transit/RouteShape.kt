@@ -2,6 +2,7 @@ package transit
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -10,6 +11,7 @@ import kotlin.math.sqrt
 
 private const val ROUTE_SHAPE_WEIGHT = 0.40
 internal const val PUZZLED_DETOUR_LIMIT = 3
+private fun strongPuzzled(bias: Double) = (2 * bias - 1).coerceAtLeast(0.0)
 
 /** Leave more of the user's time for the route itself as the preference moves toward Puzzled. */
 internal val Request.puzzledDestinationScale: Double
@@ -21,7 +23,9 @@ internal fun itineraryLines(itinerary: JsonElement?, check: () -> Unit): List<Li
     }
 
 /** Compare each independently routed section to its own straight line, even on closed loops. */
-internal fun shapeAdjustment(bias: Double, sections: List<List<List<Point>>>, check: () -> Unit): Double {
+internal fun shapeAdjustment(
+    bias: Double, sections: List<List<List<Point>>>, check: () -> Unit, budgetUsed: Double = 0.0,
+): Double {
     var routedMeters = 0.0
     var directMeters = 0.0
     for (section in sections) {
@@ -35,10 +39,11 @@ internal fun shapeAdjustment(bias: Double, sections: List<List<List<Point>>>, ch
     }
     if (routedMeters <= 0.0) return 0.0
     val winding = (1 - directMeters / routedMeters).coerceIn(0.0, 1.0)
-    return bias * ROUTE_SHAPE_WEIGHT * winding
+    val weight = ROUTE_SHAPE_WEIGHT + 0.85 * strongPuzzled(bias) * budgetUsed
+    return bias * weight * winding
 }
 
-/** A hidden street waypoint shapes one outward section without adding an exploration stop. */
+/** Hidden street waypoints shape an outward section without adding exploration stops. */
 internal suspend fun puzzledDetour(
     input: Request,
     direct: JsonObject,
@@ -46,6 +51,7 @@ internal suspend fun puzzledDetour(
     side: Int,
     zones: FareZones,
     outwardPath: OutwardRoute,
+    timeoutMillis: Long,
     plan: suspend (Request, Instant) -> JsonObject,
 ): JsonObject? {
     if (input.routeShapeBias <= 0.0) return null
@@ -60,38 +66,85 @@ internal suspend fun puzzledDetour(
     val end = point(target["point"])
     val chord = distance(from, end)
     if (chord < 70) return null
+    val strength = strongPuzzled(input.routeShapeBias)
     val speed = if (streetMode == "bike") input.bikeSpeedKmh / 3.6 else input.speed
     val secondsPerMetre = maxOf(1 / speed + 0.06, directSeconds / chord)
-    val viaLength = chord + extra / secondsPerMetre
-    val offset = (sqrt(viaLength * viaLength - chord * chord) / 2).coerceAtMost(chord * 0.95)
+    fun offset(extraSeconds: Double): Double {
+        val length = chord + extraSeconds / secondsPerMetre
+        return sqrt(length * length - chord * chord) / 2
+    }
+    val usualWidth = offset(extra).coerceAtMost(chord * 0.95)
+    val wide = offset(extra * (1 + 0.24 * strength)).coerceAtMost(chord * (0.95 + strength))
     val departure = Instant.parse(direct["departure"].text())
     val section = input.copy(origin = origin, destination = target, minutes = ((budgetSeconds + 59) / 60).toInt(),
         compareModes = false, roundTrip = false, interestZoneCount = 1)
     val context = currentCoroutineContext()
     val check = { context.ensureActive() }
     val before = shapeAdjustment(input.routeShapeBias, listOf(routeLines(direct, check)), check)
-    for (direction in listOf(side, -side)) {
-        val waypoint = returnOffset(from, end, offset * direction)
-        if (!inServiceArea(waypoint)) continue
-        val hidden = obj("label" to "Routing point", "point" to waypoint.toJson())
-        val first = plan(section.copy(destination = hidden, modes = listOf(streetMode), zones = emptyMap(), lines = emptyList()),
-            departure)
-        if (first["status"].text() != "success") continue
-        val firstSeconds = first["elapsedSeconds"].number()!!.toLong()
-        val remaining = budgetSeconds - firstSeconds
-        if (remaining <= 0) continue
-        val second = plan(section.copy(origin = hidden, minutes = ((remaining + 59) / 60).toInt()), departure.plusSeconds(firstSeconds))
-        if (second["status"].text() != "success") continue
-        val total = firstSeconds + second["elapsedSeconds"].number()!!.toLong()
-        if (total <= directSeconds || total > budgetSeconds) continue
-
-        val combined = combineRouteSections(first, second, origin, target)
-        val itinerary = routeItinerary(combined)
-        // Validate the stitched geometry and the full wait since departure across both sections.
-        if (elapsed(itinerary, departure) == null ||
-            !accepts(itinerary, section, end, zones, null, outwardPath = outwardPath, check = check)) continue
-        val after = shapeAdjustment(input.routeShapeBias, listOf(routeLines(combined, check)), check)
-        if (after > before) return JsonObject(direct + combined)
+    val directions = listOf(side, -side)
+    val patterns = buildList {
+        if (strength > 0) {
+            // Two points on opposite sides create an S-shaped route through the street network.
+            for (scale in listOf(1.0, 0.75)) for (direction in directions) {
+                val width = wide * scale * direction / 2
+                add(listOf(returnOffset(from, end, width, 0.25), returnOffset(from, end, -width, 0.75)))
+            }
+            for (direction in directions) add(listOf(returnOffset(from, end, wide * direction)))
+        }
+        for (direction in directions) add(listOf(returnOffset(from, end, usualWidth * direction)))
     }
-    return null
+    var best: JsonObject? = null
+    var bestScore = Double.NEGATIVE_INFINITY
+    withTimeoutOrNull(timeoutMillis) {
+        val check = { coroutineContext.ensureActive() }
+        for (waypoints in patterns) {
+            if (!waypoints.all(::inServiceArea)) continue
+            val combined = try {
+                routeThroughWaypoints(section, target, waypoints, streetMode, budgetSeconds, departure, plan)
+            } catch (_: ProviderError) {
+                break
+            } ?: continue
+            val total = combined["elapsedSeconds"].number()!!
+            if (total <= directSeconds) continue
+            val itinerary = routeItinerary(combined)
+            // Validate the full wait and reject any repeated outbound segments across the joins.
+            if (elapsed(itinerary, departure) == null ||
+                !accepts(itinerary, section, end, zones, null, outwardPath = outwardPath, check = check)) continue
+            val lines = listOf(routeLines(combined, check))
+            if (shapeAdjustment(input.routeShapeBias, lines, check) <= before) continue
+            val ratio = total / budgetSeconds
+            val score = ratio + shapeAdjustment(input.routeShapeBias, lines, check, ratio)
+            // The more winding pattern takes precedence when the routed scores are effectively tied.
+            if (score > bestScore + 0.005) {
+                best = JsonObject(direct + combined)
+                bestScore = score
+            }
+            if (strength == 0.0) break
+        }
+    }
+    return best
+}
+
+private suspend fun routeThroughWaypoints(
+    section: Request, target: JsonObject, waypoints: List<Point>, streetMode: String, budgetSeconds: Long,
+    departure: Instant, plan: suspend (Request, Instant) -> JsonObject,
+): JsonObject? {
+    val street = section.copy(modes = listOf(streetMode), zones = emptyMap(), lines = emptyList())
+    val stops = waypoints.map { obj("label" to "Routing point", "point" to it.toJson()) } + target
+    var origin = section.origin
+    var elapsed = 0L
+    var combined: JsonObject? = null
+    for ((index, stop) in stops.withIndex()) {
+        val remaining = budgetSeconds - elapsed
+        if (remaining <= 0) return null
+        val request = if (index == stops.lastIndex) section else street
+        val part = plan(request.copy(origin = origin, destination = stop, minutes = ((remaining + 59) / 60).toInt()),
+            departure.plusSeconds(elapsed))
+        if (part["status"].text() != "success") return null
+        elapsed += part["elapsedSeconds"].number()!!.toLong()
+        if (elapsed > budgetSeconds) return null
+        combined = combined?.let { combineRouteSections(it, part, section.origin, stop) } ?: part
+        origin = stop
+    }
+    return combined
 }

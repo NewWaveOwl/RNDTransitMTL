@@ -75,8 +75,9 @@ internal class LoopSearch(
             if (input.routeShapeBias > 0 && detourTrials < PUZZLED_DETOUR_LIMIT &&
                 input.modes.any { it == "walk" || it == "bike" }) {
                 val side = if (detourTrials++ % 2 == 0) 1 else -1
-                val refinement = withTimeoutOrNull((timeoutMillis / 6).coerceIn(1, 2_200)) {
-                    refineOutward(outward, direct, elapsed, side)
+                val detourBudget = (timeoutMillis / 8).coerceIn(1, 1_800)
+                val refinement = withTimeoutOrNull(detourBudget * 2) {
+                    refineOutward(outward, direct, elapsed, side, detourBudget)
                 }
                 refinement?.let { (outbound, inbound) -> retain(accept(outbound, inbound), outbound, inbound) }
             }
@@ -99,7 +100,7 @@ internal class LoopSearch(
 
     /** Use the proven return duration as a reserve, then rebuild it at the later departure. */
     private suspend fun refineOutward(
-        outward: List<JsonObject>, inbound: JsonObject, elapsed: Long, side: Int,
+        outward: List<JsonObject>, inbound: JsonObject, elapsed: Long, side: Int, detourBudget: Long,
     ): Pair<List<JsonObject>, JsonObject>? {
         val previous = outward.dropLast(1)
         val last = outward.last()
@@ -110,7 +111,7 @@ internal class LoopSearch(
         val check = { context.ensureActive() }
         previous.forEach { outwardPath.record(routeLines(it, check), check) }
         return try {
-            val detour = puzzledDetour(input, last, remaining, side, zones, outwardPath) { section, time ->
+            val detour = puzzledDetour(input, last, remaining, side, zones, outwardPath, detourBudget) { section, time ->
                 routeToDestination(section, routes, zones, route, time, legTimeout())
             } ?: return null
             val detourElapsed = elapsedBeforeLast + detour["elapsedSeconds"].number()!!.toLong()
@@ -131,15 +132,15 @@ internal class LoopSearch(
         val shape = if (bias == 0.0) 0.0 else {
             val context = currentCoroutineContext()
             val check = { context.ensureActive() }
-            shapeAdjustment(bias, (outward + inbound).map { routeLines(it, check) }, check)
+            shapeAdjustment(bias, (outward + inbound).map { routeLines(it, check) }, check, ratio)
         }
         val score = ratio * 0.65 + (1 - overlap) * 0.35 + shape
         if (score > bestScore) { best = result; bestScore = score }
     }
 }
 
-/** Local equirectangular projection: midpoint plus a perpendicular offset, all distances in metres. */
-internal fun returnOffset(from: Point, home: Point, offset: Double): Point {
+/** Local equirectangular projection plus a perpendicular offset in metres. */
+internal fun returnOffset(from: Point, home: Point, offset: Double, fraction: Double = 0.5): Point {
     val lat = (from.latitude + home.latitude) / 2
     val lon = (from.longitude + home.longitude) / 2
     val metresPerDegree = PI * 6_371_008.8 / 180
@@ -147,8 +148,9 @@ internal fun returnOffset(from: Point, home: Point, offset: Double): Point {
     val y = (home.latitude - from.latitude) * metresPerDegree
     val length = hypot(x, y)
     require(length > 0)
-    return Point(lat + x / length * offset / metresPerDegree,
-        lon - y / length * offset / (metresPerDegree * cos(Math.toRadians(lat))))
+    val along = fraction - 0.5
+    return Point(lat + (home.latitude - from.latitude) * along + x / length * offset / metresPerDegree,
+        lon + (home.longitude - from.longitude) * along - y / length * offset / (metresPerDegree * cos(Math.toRadians(lat))))
 }
 
 /** Keep provider legs/times intact; the intermediate point is not an exploration stop or flag. */

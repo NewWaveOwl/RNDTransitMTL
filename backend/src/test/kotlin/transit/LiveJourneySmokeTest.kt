@@ -59,10 +59,10 @@ class LiveJourneySmokeTest {
         Upstream().use { upstream ->
             val route: suspend (JsonObject) -> JsonObject = { upstream.json(endpoint!!, it) }
             val zones = zones()
-            val target = destination(request.start, 750.0, 3 * PI / 4)
+            val target = destination(request.start, 750.0, PI / 4)
             val oneWay = Generator(emptyList(), zones, route, sample = { listOf(target) })
             val roundTrip = Generator(emptyList(), zones, route)
-            for ((shape, loop) in listOf(null to false, 100 to false, 100 to true)) {
+            for ((shape, loop) in listOf(null to false, 75 to false, 100 to false, 100 to true)) {
                 val generator = if (loop) roundTrip else oneWay
                 val result = generator.generate(request.copy(routeShape = shape, roundTrip = loop, generationSeed = 24001))
                 assertEquals(result["message"].text(), "success", result["status"].text())
@@ -74,7 +74,8 @@ class LiveJourneySmokeTest {
                     assertNotNull(result["returnOtp"])
                 } else {
                     assertEquals(target, point(result.field("destination").field("point")))
-                    assertEquals(if (shape == null) 1 else 2, routeLines(result).size)
+                    if (shape == null) assertEquals(1, routeLines(result).size)
+                    if (shape == 100) assertEquals(3, routeLines(result).size)
                 }
                 println("live route shape=$shape roundTrip=$loop seconds=${result["elapsedSeconds"].number()} outboundLegs=${routeLines(result).size}")
             }

@@ -276,7 +276,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                 if (fallback.field("status").text() == "success" && total != null) {
                     best = fallback
                     val adjustment = if (shapeBias == 0.0) 0.0 else {
-                        shapeAdjustment(shapeBias, listOf(routeLines(fallback, check)), check)
+                        shapeAdjustment(shapeBias, listOf(routeLines(fallback, check)), check, total / availableSeconds)
                     }
                     bestScore = total / availableSeconds + adjustment
                 }
@@ -359,7 +359,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     }
                     val adjustment = if (shapeBias == 0.0) 0.0 else {
                         shapedCandidates++
-                        shapeAdjustment(shapeBias, listOf(itineraryLines(itinerary, check)), check)
+                        shapeAdjustment(shapeBias, listOf(itineraryLines(itinerary, check)), check, total / availableSeconds)
                     }
                     val score = total / availableSeconds + adjustment
                     val useAsDetourBase = canDetour && detourBase == null && detourTrials < PUZZLED_DETOUR_LIMIT
@@ -375,24 +375,20 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                 if (detourBase != null && attempts <= maxAttempts - 2) {
                     val side = if (detourTrials++ % 2 == 0) firstDetourSide else -firstDetourSide
                     val detourBudget = (budget / 6).coerceIn(1, 2_200)
-                    val detour = withTimeoutOrNull(detourBudget) {
-                        try {
-                            puzzledDetour(input, detourBase, availableSeconds.toLong(), side, zones, outwardPath) { section, time ->
-                                routeToDestination(section, routes, zones, { query ->
-                                    if (attempts >= maxAttempts) emptyPlanningResponse()
-                                    else {
-                                        attempts++
-                                        route(query)
-                                    }
-                                }, time, detourBudget)
+                    val detour = puzzledDetour(input, detourBase, availableSeconds.toLong(), side, zones, outwardPath,
+                        detourBudget) { section, time ->
+                        routeToDestination(section, routes, zones, { query ->
+                            if (attempts >= maxAttempts) emptyPlanningResponse()
+                            else {
+                                attempts++
+                                route(query)
                             }
-                        } catch (_: ProviderError) {
-                            null
-                        }
+                        }, time, detourBudget)
                     }
                     if (detour != null) {
                         val total = detour["elapsedSeconds"].number()!!
-                        val score = total / availableSeconds + shapeAdjustment(shapeBias, listOf(routeLines(detour, check)), check)
+                        val ratio = total / availableSeconds
+                        val score = ratio + shapeAdjustment(shapeBias, listOf(routeLines(detour, check)), check, ratio)
                         if (score > bestScore) {
                             bestScore = score
                             best = detour
