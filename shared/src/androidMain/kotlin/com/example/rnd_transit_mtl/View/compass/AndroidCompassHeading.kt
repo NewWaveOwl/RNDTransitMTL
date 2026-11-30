@@ -43,10 +43,11 @@ internal fun androidCompassHeadings(
         override fun onSensorChanged(event: SensorEvent) {
             val fix = currentFix()
             val displayRotation = view.display?.rotation
+            // Some devices (e.g. Samsung) report -1 or omit the heading error when they don't estimate it.
+            // Treat that as unknown and keep the sample; only reject a reported error above the limit.
             val headingError = event.values.getOrNull(4)
-            if (headingError == null || headingError !in 0f..MaxHeadingErrorRadians ||
-                fix == null || displayRotation == null
-            ) {
+            val headingTooUncertain = headingError != null && headingError > MaxHeadingErrorRadians
+            if (headingTooUncertain || fix == null || displayRotation == null) {
                 trySend(null)
                 return
             }
