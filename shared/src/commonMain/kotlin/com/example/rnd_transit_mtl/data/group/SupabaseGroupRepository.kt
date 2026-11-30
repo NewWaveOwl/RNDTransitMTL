@@ -234,6 +234,7 @@ internal class SupabaseGroupRepository(
             "GROUP_NOT_MEMBER" in serverText -> GroupFailure.NotMember()
             "GROUP_TRIP_INVALID" in serverText -> GroupFailure.TripUnavailable()
             "GROUP_CODE_GENERATION_FAILED" in serverText -> GroupFailure.CodeGenerationFailed()
+            "GROUP_TRIP_IN_PROGRESS" in serverText -> GroupFailure.TripInProgress()
             else -> GroupFailure.Unexpected()
         }
     }
