@@ -67,6 +67,8 @@ sealed class GroupFailure(message: String) : Exception(message) {
 
     /** The user isn't on the group's current trip (or has finished it), so their position isn't shared. */
     class NotSharing : GroupFailure("Your location is shared only while you're on the group trip.")
+    /** The group already has a trip in progress; a new one can be shared once everyone has finished it. */
+    class TripInProgress : GroupFailure("Wait until everyone has finished the current group trip.")
 
     /** The server could not find a free code. Trying again normally works. */
     class CodeGenerationFailed : GroupFailure("Couldn't create a group code. Please try again.")

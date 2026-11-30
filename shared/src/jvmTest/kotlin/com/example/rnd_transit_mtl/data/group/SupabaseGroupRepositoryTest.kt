@@ -71,6 +71,7 @@ class SupabaseGroupRepositoryTest {
             "GROUP_TRIP_INVALID" to GroupFailure.TripUnavailable::class,
             "GROUP_CODE_GENERATION_FAILED" to GroupFailure.CodeGenerationFailed::class,
             "GROUP_NOT_SHARING" to GroupFailure.NotSharing::class,
+            "GROUP_TRIP_IN_PROGRESS" to GroupFailure.TripInProgress::class,
             "permission denied for table groups" to GroupFailure.Unexpected::class,
         )
         expected.forEach { (text, failure) ->

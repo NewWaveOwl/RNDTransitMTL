@@ -223,6 +223,7 @@ internal fun TransitOpeningScreen(
         group = togetherState?.group,
         userId = signedInUser,
         pastTrips = currentState.completedTrips + currentState.cancelledTrips,
+        finishedTripId = togetherState?.finishedTripId,
     )
     val groupNotice = when (groupGate) {
         PlannerGroupGate.Open -> null

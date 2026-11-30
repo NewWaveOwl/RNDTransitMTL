@@ -62,6 +62,8 @@ internal enum class TogetherTripAction {
  * @property connection Whether live updates are arriving.
  * @property openTrip A group trip that just started; the screen opens it, then calls
  * [TogetherViewModel.onTripOpened].
+ * @property finishedTripId The group trip whose finish the server recorded for this user. It counts
+ * as finished even when the ended trip was saved solo (a share that landed after the trip ended).
  */
 internal data class TogetherUiState(
     val loading: Boolean = true,
@@ -73,6 +75,7 @@ internal data class TogetherUiState(
     val message: String? = null,
     val connection: GroupConnection = GroupConnection.Live,
     val openTrip: Trip? = null,
+    val finishedTripId: GroupTripId? = null,
 ) {
     /** True when [codeInput] is a complete, valid code. */
     val codeValid: Boolean get() = GroupJoinCode.parseOrNull(codeInput) != null
@@ -96,11 +99,12 @@ internal fun togetherTripAction(
     val group = state.group ?: return TogetherTripAction.None
     val sharedId = group.currentTripId
     if (sharedId != null && activeTrip?.groupTripId == sharedId) return TogetherTripAction.OnGroupTrip
-    if (sharedId != null && pastTrips.any { it.groupTripId == sharedId }) {
+    if (sharedId != null && (state.finishedTripId == sharedId || pastTrips.any { it.groupTripId == sharedId })) {
         return TogetherTripAction.WaitForOthersToFinish
     }
     return if (group.isHost(userId)) {
-        val shareable = activeTrip != null && activeTrip.groupTripId == null &&
+        // One group trip at a time: the server refuses a new share while the group has one.
+        val shareable = sharedId == null && activeTrip != null && activeTrip.groupTripId == null &&
             activeTrip.journey?.kind != TripJourneyKind.Return
         if (shareable) TogetherTripAction.ShareActiveTrip else TogetherTripAction.None
     } else when {
@@ -142,11 +146,18 @@ internal sealed interface PlannerGroupGate {
  * @param userId The signed-in user, or null for a guest.
  * @param pastTrips The user's completed and cancelled trips, so a group trip they already
  * took isn't offered again.
+ * @param finishedTripId The group trip whose finish the server recorded for this user
+ * ([TogetherUiState.finishedTripId]); it counts even when the ended trip was saved solo.
  */
-internal fun plannerGroupGate(group: Group?, userId: UserId?, pastTrips: List<Trip>): PlannerGroupGate {
+internal fun plannerGroupGate(
+    group: Group?,
+    userId: UserId?,
+    pastTrips: List<Trip>,
+    finishedTripId: GroupTripId? = null,
+): PlannerGroupGate {
     if (group == null || userId == null) return PlannerGroupGate.Open
     val sharedId = group.currentTripId
-    if (sharedId != null && pastTrips.any { it.groupTripId == sharedId }) {
+    if (sharedId != null && (finishedTripId == sharedId || pastTrips.any { it.groupTripId == sharedId })) {
         return PlannerGroupGate.WaitForOthersToFinish
     }
     if (group.isHost(userId)) return PlannerGroupGate.Open
@@ -299,6 +310,7 @@ internal class TogetherViewModel(
                 attempt {
                     repository.finishGroupTrip(sharedId)
                     reportedFinish = sharedId
+                    mutableState.update { it.copy(finishedTripId = sharedId) }
                 }
             } finally {
                 finishing = false

@@ -130,7 +130,7 @@ fun CurrentTripScreen(
     val returnUnavailableMessage = when {
         completedTrip?.groupTripId != null ->
             "Group trips have no return trip. The group ends when everyone has finished."
-        plannerGroupGate(togetherState?.group, signedInUser, emptyList()) != PlannerGroupGate.Open ->
+        plannerGroupGate(togetherState?.group, signedInUser, emptyList(), togetherState?.finishedTripId) != PlannerGroupGate.Open ->
             "Only the group's host can start trips, so there's no return trip while you're in a group."
         else -> null
     }
