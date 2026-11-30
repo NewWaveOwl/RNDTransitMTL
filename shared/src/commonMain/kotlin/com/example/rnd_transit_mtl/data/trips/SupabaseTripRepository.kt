@@ -9,6 +9,7 @@ import com.example.rnd_transit_mtl.model.review.TripReview
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import com.example.rnd_transit_mtl.model.ids.TripId
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 internal class SupabaseTripRepository(
     private val ownerId: UserId,
@@ -34,7 +36,8 @@ internal class SupabaseTripRepository(
 ) : TripRepository {
     private val finalStatuses = listOf("completed", "cancelled")
     private val historyColumns = Columns.raw(
-        "*,review:reviews(overall,quality,interesting,fun,comment,image_url)"
+        "*,review:reviews(overall,quality,interesting,fun,comment,image_url)," +
+            "group_trip:group_trips(${SHARED_ROUTE_FIELDS.joinToString(",")})"
     )
     private val writeJson = Json { encodeDefaults = true }
     // The shared database can add columns (such as group_trip_id) before this
@@ -69,8 +72,10 @@ internal class SupabaseTripRepository(
         val fields = writeJson.encodeToJsonElement(ownedTrip.toDto()).jsonObject
 
         // The DTO includes an embedded review for reads. Reviews are a separate table.
-        val payload = JsonObject((fields - "review").filterNot { (name, value) ->
-            name == "journey" && value == JsonNull
+        // A group trip's route lives once in group_trips; this row only points to it.
+        val excluded = if (ownedTrip.groupTripId == null) setOf("review") else SHARED_ROUTE_FIELDS + "review"
+        val payload = JsonObject((fields - excluded).filterNot { (name, value) ->
+            name in OPTIONAL_NULL_COLUMNS && value == JsonNull
         })
         client.from("trips").upsert(payload) {
             onConflict = "id"
@@ -84,7 +89,8 @@ internal class SupabaseTripRepository(
         // must not prevent acknowledging that insert; only record identity is stable.
         check(stored.id == ownedTrip.id &&
                 stored.ownerId == ownedTrip.ownerId &&
-                stored.createdAt == ownedTrip.createdAt) {
+                stored.createdAt == ownedTrip.createdAt &&
+                stored.groupTripId == ownedTrip.groupTripId) {
             "The trip ID is already associated with a different record."
         }
         return stored
@@ -95,15 +101,19 @@ internal class SupabaseTripRepository(
         // at the same cursor to preserve chronological order across both statuses.
         val completed = async { historyRows("completed", "completed_at", after) }
         val cancelled = async { historyRows("cancelled", "cancelled_at", after) }
-        val rows = (completed.await() + cancelled.await()).sortedWith(
-            compareByDescending<TripDto> { Instant.parse(it.historyCursor().endedAt) }
-                .thenByDescending { Instant.parse(it.createdAt) }
-                .thenBy { it.id }
+        val rows = (completed.await() + cancelled.await()).map { row ->
+            row to row.historyCursor()
+        }.sortedWith(
+            compareByDescending<Pair<JsonObject, TripHistoryCursor>> { Instant.parse(it.second.endedAt) }
+                .thenByDescending { Instant.parse(it.second.createdAt) }
+                .thenBy { it.second.id }
         )
         val page = rows.take(HISTORY_PAGE_SIZE)
         TripHistoryPage(
-            trips = page.map { it.requireTrip() },
-            next = if (rows.size > HISTORY_PAGE_SIZE) page.last().historyCursor() else null,
+            trips = page.mapNotNull { (row, _) -> row.decodeTrip()?.requireTrip() },
+            // Hidden group routes can drop rows from the visible page. Advance by
+            // the queried rows so there is still a way to reach older trips.
+            next = if (rows.size > HISTORY_PAGE_SIZE) page.last().second else null,
         )
     }
 
@@ -111,14 +121,18 @@ internal class SupabaseTripRepository(
         client.postgrest.rpc("profile_trip_totals", JsonObject(mapOf("p_owner" to JsonPrimitive(ownerId.value))))
             .decodeSingle<ProfileTripTotals>()
 
-    private fun TripDto.historyCursor() =
-        TripHistoryCursor(checkNotNull(completedAt ?: cancelledAt), createdAt, id)
+    private fun JsonObject.historyCursor() = TripHistoryCursor(
+        endedAt = get("completed_at")?.jsonPrimitive?.contentOrNull
+            ?: getValue("cancelled_at").jsonPrimitive.content,
+        createdAt = getValue("created_at").jsonPrimitive.content,
+        id = getValue("id").jsonPrimitive.content,
+    )
 
     private suspend fun historyRows(
         status: String,
         endColumn: String,
         after: TripHistoryCursor?,
-    ): List<TripDto> =
+    ): List<JsonObject> =
         client.from("trips").select(historyColumns) {
             order(endColumn, Order.DESCENDING)
             order("created_at", Order.DESCENDING)
@@ -142,7 +156,7 @@ internal class SupabaseTripRepository(
                     }
                 }
             }
-        }.data.decodeTrips()
+        }.data.decodeRows()
 
     override suspend fun getTrip(id: TripId): Trip? =
         client.from("trips").select(historyColumns) {
@@ -195,20 +209,54 @@ internal class SupabaseTripRepository(
         }
     }
 
-    private fun String.decodeTrips(): List<TripDto> =
-        Json.parseToJsonElement(this).jsonArray.map { element ->
-            val row = element.jsonObject
-            // The reverse relationship can be represented as an array by PostgREST.
-            val embeddedReview = row["review"]
-            val normalized = if (embeddedReview is JsonArray) {
-                check(embeddedReview.size <= 1) { "Multiple reviews for one trip." }
-                JsonObject(row + ("review" to (embeddedReview.singleOrNull() ?: JsonNull)))
-            } else {
-                row
-            }
-            readJson.decodeFromJsonElement<TripDto>(normalized)
+    private fun String.decodeRows(): List<JsonObject> =
+        Json.parseToJsonElement(this).jsonArray.map { it.jsonObject }
+
+    private fun String.decodeTrips(): List<TripDto> = decodeRows().mapNotNull { it.decodeTrip() }
+
+    private fun JsonObject.decodeTrip(): TripDto? {
+        // The reverse relationship can be represented as an array by PostgREST.
+        val embeddedReview = get("review")
+        val withReview = if (embeddedReview is JsonArray) {
+            check(embeddedReview.size <= 1) { "Multiple reviews for one trip." }
+            JsonObject(this + ("review" to (embeddedReview.singleOrNull() ?: JsonNull)))
+        } else {
+            this
         }
+        return withSharedRoute(withReview)?.let { readJson.decodeFromJsonElement<TripDto>(it) }
+    }
+
+    /**
+     * Copies a group trip's shared route onto the member's own row.
+     *
+     * @param row One trips row, possibly with an embedded group_trip object.
+     * @return The row ready for TripDto, or null for a group row whose shared route
+     * this account can no longer read; such a row is left out of History rather than
+     * failing the whole list.
+     */
+    private fun withSharedRoute(row: JsonObject): JsonObject? {
+        val ownFields = JsonObject(row - "group_trip")
+        if (row["group_trip_id"].let { it == null || it == JsonNull }) return ownFields
+        val sharedRoute = row["group_trip"] as? JsonObject ?: return null
+        return JsonObject(ownFields + sharedRoute.filterKeys { it in SHARED_ROUTE_FIELDS })
+    }
 
     private fun TripDto.requireTrip(): Trip =
         checkNotNull(toDomainOrNull()) { "Invalid stored trip: $id" }
+
+    internal companion object {
+        /**
+         * Route columns a group trip stores once in group_trips. A member's trips row for a
+         * group trip leaves them out; reads copy them back from the embedded group trip.
+         */
+        val SHARED_ROUTE_FIELDS: Set<String> = setOf(
+            "origin", "destination", "legs", "planned_minutes", "transports", "routes",
+            "attraction_intensity", "zone_ids", "zones_by_transport", "routed_duration_seconds",
+            "waiting_time_seconds", "walking_preference", "orientation_buffer_seconds",
+            "requested_transport_ids", "journey",
+        )
+
+        /** Newer columns left out of a save when empty, so older schemas still accept solo rows. */
+        private val OPTIONAL_NULL_COLUMNS = setOf("journey", "group_trip_id")
+    }
 }

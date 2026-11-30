@@ -1,5 +1,11 @@
 package com.example.rnd_transit_mtl.data.trips
 
+import com.example.rnd_transit_mtl.data.remote.dto.TripDto
+import com.example.rnd_transit_mtl.model.ids.GroupTripId
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.authentication.SignupRejected
 import com.example.rnd_transit_mtl.data.authentication.SupabaseAuthRepository
@@ -32,6 +38,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -49,6 +56,7 @@ class SupabaseTripRepositoryTest {
     private val walk = TransportId("walk")
     private val origin = Place("Origin", GeoPoint(45.5, -73.6))
     private val destination = Place("Destination", GeoPoint(45.6, -73.5))
+    private val sharedRoute = GroupTripId("shared-route")
     private val pending = Trip(
         id = TripId("pending-trip"), ownerId = owner, status = TripStatus.Completed,
         title = "Original title", description = "Original description", imageUrl = "",
@@ -121,6 +129,7 @@ class SupabaseTripRepositoryTest {
         val completed = List(HISTORY_PAGE_SIZE) { index ->
             pending.copy(id = TripId("completed-${index.toString().padStart(2, '0')}"))
         }
+        val hidden = completed[HISTORY_PAGE_SIZE - 2]
         val cancelled = pending.copy(
             id = TripId("cancelled"), status = TripStatus.Cancelled,
             completedAt = null, cancelledAt = 2000L,
@@ -139,7 +148,14 @@ class SupabaseTripRepositoryTest {
                 query["status"] == "eq.completed" -> completed
                 else -> listOf(cancelled)
             }
-            val body = Json.encodeToString(rows.map { it.toDto() }).toByteArray()
+            val body = Json.encodeToString(rows.map { trip ->
+                val row = Json.encodeToJsonElement(trip.toDto()).jsonObject
+                if (trip == hidden) {
+                    JsonObject(row + ("group_trip_id" to JsonPrimitive("00000000-0000-4000-8000-000000000001")))
+                } else {
+                    row
+                }
+            }).toByteArray()
             exchange.responseHeaders.add("Content-Type", "application/json")
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -151,9 +167,9 @@ class SupabaseTripRepositoryTest {
         try {
             val repository = SupabaseTripRepository(owner, client)
             val first = repository.listHistoryPage()
-            assertEquals(listOf(cancelled) + completed.dropLast(1), first.trips)
+            assertEquals(listOf(cancelled) + completed.dropLast(2), first.trips)
             val cursor = assertNotNull(first.next)
-            assertEquals(completed[HISTORY_PAGE_SIZE - 2].id.value, cursor.id)
+            assertEquals(hidden.id.value, cursor.id)
             assertEquals(TripHistoryPage(completed.takeLast(1)), repository.listHistoryPage(cursor))
 
             assertEquals(4, queries.size)
@@ -598,4 +614,98 @@ class SupabaseTripRepositoryTest {
             server.stop(0)
         }
     }
+
+    @Test
+    fun groupSaveSendsNoRouteAndReadsTheSharedRouteBack() = runTest {
+        val groupTrip = pending.copy(groupTripId = sharedRoute)
+        val posted = mutableListOf<JsonObject>()
+        withServer(rows = { listOf(rowJson(groupTrip)) }, onPost = { posted += it }) { repository ->
+            assertEquals(groupTrip, repository.saveFinalTrip(groupTrip))
+        }
+
+        val payload = posted.single()
+        assertEquals(JsonPrimitive("shared-route"), payload["group_trip_id"])
+        assertEquals(emptySet(), payload.keys intersect SupabaseTripRepository.SHARED_ROUTE_FIELDS)
+        assertTrue(payload.keys.containsAll(listOf("id", "owner_id", "status", "title", "description", "completed_at")))
+    }
+
+    @Test
+    fun soloSaveStillSendsItsRouteAndNoGroupLink() = runTest {
+        val posted = mutableListOf<JsonObject>()
+        withServer(rows = { listOf(rowJson(pending)) }, onPost = { posted += it }) { repository ->
+            repository.saveFinalTrip(pending)
+        }
+
+        val payload = posted.single()
+        assertTrue(payload.keys.containsAll(listOf("origin", "destination", "legs", "transports")))
+        assertFalse("group_trip_id" in payload.keys)
+        assertFalse("journey" in payload.keys)
+    }
+
+    @Test
+    fun historySkipsGroupRowsWhoseSharedRouteIsNotReadable() = runTest {
+        val unreadable = rowJson(pending.copy(id = TripId("hidden-group-trip"), groupTripId = sharedRoute))
+            .let { JsonObject(it + ("group_trip" to JsonNull)) }
+        withServer(rows = { listOf(rowJson(pending), unreadable) }) { repository ->
+            assertEquals(TripHistoryPage(listOf(pending)), repository.listHistoryPage())
+        }
+    }
+
+    @Test
+    fun retryRejectsADifferentGroupTripLink() = runTest {
+        val mine = pending.copy(groupTripId = sharedRoute)
+        withServer(rows = { listOf(rowJson(mine.copy(groupTripId = GroupTripId("other-route")))) }) { repository ->
+            assertFailsWith<IllegalStateException> { repository.saveFinalTrip(mine) }
+        }
+    }
+
+    /**
+     * The row PostgREST returns: a group trip's route arrives in the embedded group_trip
+     * object, not on the member's own row.
+     */
+    private fun rowJson(trip: Trip): JsonObject {
+        val fields = Json.encodeToJsonElement(TripDto.serializer(), trip.toDto()).jsonObject
+        if (trip.groupTripId == null) return fields
+        val shared = SupabaseTripRepository.SHARED_ROUTE_FIELDS
+        return JsonObject(fields.filterKeys { it !in shared } +
+            ("group_trip" to JsonObject(fields.filterKeys { it in shared })))
+    }
+
+    private suspend fun withServer(
+        rows: () -> List<JsonObject>,
+        onPost: (JsonObject) -> Unit = {},
+        block: suspend (SupabaseTripRepository) -> Unit,
+    ) {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/rest/v1/trips") { exchange ->
+            val request = exchange.requestBody.use { it.readBytes() }.decodeToString()
+            if (exchange.requestMethod == "POST") {
+                val body = Json.parseToJsonElement(request)
+                onPost(if (body is JsonArray) body.single().jsonObject else body.jsonObject)
+                exchange.sendResponseHeaders(201, -1)
+            } else {
+                val status = exchange.requestURI.query.orEmpty().split("&")
+                    .firstOrNull { it.startsWith("status=eq.") }?.removePrefix("status=eq.")
+                val selected = rows().filter { status == null || it["status"]?.jsonPrimitive?.content == status }
+                val body = JsonArray(selected).toString().toByteArray()
+                exchange.responseHeaders.add("Content-Type", "application/json")
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+            exchange.close()
+        }
+        server.start()
+        val client = createSupabaseClient("http://127.0.0.1:${server.address.port}", "test-key") {
+            install(Postgrest)
+        }
+        try {
+            block(SupabaseTripRepository(owner, client))
+        } finally {
+            client.close()
+            server.stop(0)
+        }
+    }
+
+    // Model an insert that already succeeded: duplicate POSTs do nothing and GET
+    // returns the current remote row, which may have changed since the first insert.
 }

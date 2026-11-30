@@ -31,6 +31,8 @@ internal class AndroidPlannerMapSession(private val context: Context) : PlannerL
     var autoCenterPending = true
     var recenter by mutableIntStateOf(0)
     override var fix by mutableStateOf<LocationUpdate.Fix?>(null)
+    /** True while a group trip shares the user's position: collection then continues in the background (#90). */
+    var keepTrackingInBackground by mutableStateOf(false)
     override val jumpFilter = LocationJumpFilter()
     override val accuracyMonitor = LocationAccuracyMonitor(
         dismissedAtMillis = preferences.getLong("accuracy_prompt_dismissed_at", -1L).takeIf { it >= 0L },
@@ -199,8 +201,9 @@ internal fun rememberAndroidPlannerMapSession(): AndroidPlannerMapSession {
     DisposableEffect(session) {
         onDispose { session.denyPendingRequests() }
     }
-    LaunchedEffect(session.permitted, session.accuracyMonitor.state.permission, started) {
-        if (session.permitted && started) {
+    val collecting = started || session.keepTrackingInBackground
+    LaunchedEffect(session.permitted, session.accuracyMonitor.state.permission, collecting) {
+        if (session.permitted && collecting) {
             session.setCollectionActive(true)
             try {
                 source.updates.collect { update ->

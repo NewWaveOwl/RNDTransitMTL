@@ -13,8 +13,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.model.trip.*
 import com.example.rnd_transit_mtl.model.ids.TripId
+import com.example.rnd_transit_mtl.model.group.GroupSectionState
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripBadge
 import com.example.rnd_transit_mtl.ui.theme.*
 
+/**
+ * Browser History: a compact list under 800 dp, a table above.
+ *
+ * @param groupSectionFor Group badge state for a trip ("Party of N"); solo trips get [GroupSectionState.Solo].
+ */
 @Composable
 internal fun WebHistoryContent(
     trips: List<Trip>,
@@ -27,10 +34,11 @@ internal fun WebHistoryContent(
     enabled: Boolean,
     error: String?,
     loading: Boolean,
-    loadFailed: Boolean,
-    loadingMore: Boolean,
-    loadMoreFailed: Boolean,
-    onLoadMore: (() -> Unit)?,
+    loadFailed: Boolean = false,
+    loadingMore: Boolean = false,
+    loadMoreFailed: Boolean = false,
+    onLoadMore: (() -> Unit)? = null,
+    groupSectionFor: (Trip) -> GroupSectionState = { GroupSectionState.Solo },
 ) {
     BoxWithConstraints(Modifier.fillMaxSize().background(TransitWhite)) {
         val compact = maxWidth < 800.dp
@@ -69,7 +77,7 @@ internal fun WebHistoryContent(
                 val budget = "${trip.plannedMinutes} min"
                 Column(Modifier.fillMaxWidth().padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (compact) {
-                        HistoryDestination(trip, enabled, onDetails)
+                        HistoryDestination(trip, enabled, onDetails, groupSectionFor(trip))
                         Text(timestamp, color = TransitComplementary)
                         Text("Time budget · $budget", fontWeight = FontWeight.Bold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -77,7 +85,7 @@ internal fun WebHistoryContent(
                         }
                     } else {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Column(Modifier.weight(2f)) { HistoryDestination(trip, enabled, onDetails) }
+                            Column(Modifier.weight(2f)) { HistoryDestination(trip, enabled, onDetails, groupSectionFor(trip)) }
                             Text(timestamp, Modifier.weight(1f), fontSize = 14.sp)
                             Text(budget, Modifier.weight(1f), fontWeight = FontWeight.Bold)
                             Column(Modifier.weight(1f)) { HistoryActions(trip, enabled, onReview, onRemove) }
@@ -94,12 +102,13 @@ internal fun WebHistoryContent(
 }
 
 @Composable
-private fun HistoryDestination(trip: Trip, enabled: Boolean, onDetails: ((TripId) -> Unit)?) {
+private fun HistoryDestination(trip: Trip, enabled: Boolean, onDetails: ((TripId) -> Unit)?, group: GroupSectionState) {
     TextButton(onClick = { onDetails?.invoke(trip.id) }, enabled = enabled && onDetails != null,
         contentPadding = PaddingValues(0.dp)) {
         Text(trip.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TransitComplementary)
     }
     Text(tripTransportSummary(trip) + " · " + ((trip.distanceKm * 10).toInt() / 10.0) + " km", color = TransitComplementary)
+    GroupTripBadge(state = group, contentColor = TransitComplementary)
     trip.review?.comment?.takeIf { it.isNotBlank() }?.let { Text(it, color = TransitMain) }
 }
 

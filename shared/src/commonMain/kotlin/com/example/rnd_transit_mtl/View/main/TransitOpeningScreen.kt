@@ -23,6 +23,12 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.example.rnd_transit_mtl.View.current_trip.ActiveMapContent
 import com.example.rnd_transit_mtl.View.current_trip.TripLocationState
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
+import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
+import com.example.rnd_transit_mtl.ViewModels.together.PlannerGroupGate
+import com.example.rnd_transit_mtl.ViewModels.together.plannerGroupGate
+import com.example.rnd_transit_mtl.data.authentication.AccountSession
+import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
 import com.example.rnd_transit_mtl.View.compass.CompassScreen
 import com.example.rnd_transit_mtl.View.compass.LocalSetCompassControlsVisible
 import com.example.rnd_transit_mtl.View.main.components.TripSearchSweepMillis
@@ -41,6 +47,7 @@ import com.example.rnd_transit_mtl.data.location.PlannerLocation
 import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.ids.TripId
+import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.model.trip.Place
@@ -52,6 +59,7 @@ import com.example.rnd_transit_mtl.navigation.AuthScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
 import com.example.rnd_transit_mtl.navigation.SettingsScreenKey
+import com.example.rnd_transit_mtl.navigation.TogetherScreenKey
 import com.example.rnd_transit_mtl.state.NullableTripIdSaver
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
@@ -70,6 +78,9 @@ import kotlin.time.Clock
 // Timing settings — milliseconds before surfacing an automatic-origin timeout notice.
 private const val AUTOMATIC_ORIGIN_TIMEOUT_MILLIS = 15_000L
 private const val RECENT_DESTINATIONS_HISTORY_LIMIT = 10
+private const val GROUP_WAITING_LABEL = "Waiting"
+private const val GROUP_JOIN_LABEL = "Join trip"
+private const val GROUP_HOST_ONLY_MESSAGE = "Only the group's host can start a trip."
 
 /**
  * Saves planner selections and coordinates trip generation, proposals, origin picking, and active-trip resume.
@@ -99,6 +110,8 @@ internal fun TransitOpeningScreen(
     val browserActions = com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions.current
     var compassGeneration by remember { mutableStateOf(false) }
     val tripsStore = LocalTripsStore.current
+    val navigator = LocalNavigator.current
+    val navigation = LocalTripNavigation.current
     val simulationEnabled = LocalDebugModeState.current?.simulationEnabled == true
     val liveMap = LocalTransitMap.current != null
     val location = LocalPlannerLocation.current
@@ -203,9 +216,31 @@ internal fun TransitOpeningScreen(
         currentState.completedTrips.firstOrNull { it.id == id }
     }
 
+    // Only the host plans a group's trips; members wait for the trip the host shares.
+    val togetherState = LocalTogetherViewModel.current?.state?.collectAsStateWithLifecycle()?.value
+    val signedInUser = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
+    val groupGate = plannerGroupGate(
+        group = togetherState?.group,
+        userId = signedInUser,
+        pastTrips = currentState.completedTrips + currentState.cancelledTrips,
+        finishedTripId = togetherState?.finishedTripId,
+    )
+    val groupNotice = when (groupGate) {
+        PlannerGroupGate.Open -> null
+        is PlannerGroupGate.WaitForHost ->
+            "You're in ${groupGate.hostName}'s group. Waiting for ${groupGate.hostName} to start the trip."
+        is PlannerGroupGate.JoinSharedTrip ->
+            "${groupGate.hostName} started a group trip. Tap Join trip to go with them."
+        PlannerGroupGate.WaitForOthersToFinish ->
+            "You finished the group trip. Waiting for everyone else to finish."
+    }
+
     val actionLabel = when {
         activeState != null -> "Resume trip"
         pendingReviewId != null -> "100%"
+        groupGate is PlannerGroupGate.WaitForHost || groupGate == PlannerGroupGate.WaitForOthersToFinish ->
+            GROUP_WAITING_LABEL
+        groupGate is PlannerGroupGate.JoinSharedTrip -> GROUP_JOIN_LABEL
         else -> "GO"
     }
     val activeSummary = activeState?.let {
@@ -285,6 +320,13 @@ internal fun TransitOpeningScreen(
     }
 
     fun startProposal(trip: Trip, openCompass: Boolean) {
+        if (groupGate != PlannerGroupGate.Open) {
+            // Only the group's host starts trips, from the planner or from Compass. This also stops a
+            // preview made before joining a group.
+            closeProposalFlow()
+            validationMessage = GROUP_HOST_ONLY_MESSAGE
+            return
+        }
         val result = proposalGuard.start(tripsStore, trip)
         proposalJson = null
         if (result != TripActionResult.Applied) {
@@ -362,6 +404,14 @@ internal fun TransitOpeningScreen(
                 validationMessage = "Completed Trip navigation is unavailable."
             }
             return
+        }
+        when (groupGate) {
+            PlannerGroupGate.Open -> Unit
+            is PlannerGroupGate.WaitForHost, PlannerGroupGate.WaitForOthersToFinish -> return
+            is PlannerGroupGate.JoinSharedTrip -> {
+                if (navigator.current == MainScreenKey) navigator.open(TogetherScreenKey)
+                return
+            }
         }
 
         val token = proposalGuard.begin()
@@ -512,8 +562,6 @@ internal fun TransitOpeningScreen(
         onOpenCurrentTrip != null
     }
 
-    val navigator = LocalNavigator.current
-    val navigation = LocalTripNavigation.current
     val copyRequest = navigation.plannerCopyRequest
     var copiedTripToGenerate by remember { mutableStateOf<Trip?>(null) }
     LaunchedEffect(copyRequest, generationBounds, isDestinationActive) {
@@ -916,12 +964,17 @@ internal fun TransitOpeningScreen(
                 (
                     activeState != null ||
                         pendingReviewId != null ||
-                        (if (liveMap) planner.originPlace != null else generationBounds != null &&
-                            (planner.origin != null || routeFromSampleMap && planner.originPlace != null))
+                        groupGate is PlannerGroupGate.JoinSharedTrip ||
+                        (
+                            groupGate == PlannerGroupGate.Open &&
+                                (if (liveMap) planner.originPlace != null else generationBounds != null &&
+                                    (planner.origin != null || routeFromSampleMap && planner.originPlace != null))
+                        )
                 ),
             inputsEnabled = canChangeInputs(),
             activeTripSummary = if (pendingOpenTripId != null) pendingSummary else activeSummary,
             pendingReviewSummary = if (pendingOpenTripId != null) null else completedSummary,
+            groupNotice = groupNotice.takeIf { activeState == null && pendingReviewId == null },
             onPrimaryAction = { performPrimaryAction() },
             onOpenDetailedSettings = {
                 if (canChangeInputs() && navigator.current == MainScreenKey) {
