@@ -15,7 +15,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** The periodic reread behind review findings 2 and 3 (#90). */
+/** The periodic reread behind the group and location watchers (PR #122 review; #90 findings 2–3). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PeriodicRefreshTest {
     @Test

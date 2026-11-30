@@ -66,7 +66,8 @@ fun HistoryContent(
     groupSectionFor: (Trip) -> GroupSectionState = { GroupSectionState.Solo },
 ) {
     if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
-        WebHistoryContent(trips,filter,totalCount,onFilterChange,onOpenDetails,onReview,onRemove,actionsEnabled,errorMessage,isLoading)
+        WebHistoryContent(trips,filter,totalCount,onFilterChange,onOpenDetails,onReview,onRemove,actionsEnabled,errorMessage,isLoading,
+            groupSectionFor = groupSectionFor)
         return
     }
     Box(

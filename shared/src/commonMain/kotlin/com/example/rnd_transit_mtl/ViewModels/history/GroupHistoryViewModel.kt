@@ -16,9 +16,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Who travelled on each group trip in History and saved trip details. Reads the
- * participants of every not-yet-loaded group trip in one request and keeps them for the
- * life of the screen. This is display data only; trips stay in TripsStore.
+ * Who travelled on each group trip in History and saved trip details. Reads the participants
+ * of every shown group trip in one request. A group trip can still gain participants after the
+ * user finished it (PR #123 review), so each load refetches them; what's already shown stays on
+ * screen while it reloads. This is display data only; trips stay in TripsStore.
  *
  * @param repository Server access for groups.
  */
@@ -30,16 +31,17 @@ internal class GroupHistoryViewModel(
     /** Section state per group trip that was asked for. */
     val sections: StateFlow<Map<GroupTripId, GroupSectionState>> = mutableSections.asStateFlow()
 
+    /** Group trips whose participants are being read right now. */
+    private val inFlight = mutableSetOf<GroupTripId>()
+
     /**
-     * Loads the group trips among [trips] that aren't loaded or loading yet. Solo trips
-     * make no request.
+     * Loads (or reloads) the participants of the group trips among [trips], in one request.
+     * Solo trips make no request, and a trip already being read isn't requested twice.
      *
      * @param trips Trips about to be shown.
      */
     fun load(trips: List<Trip>) {
-        val known = mutableSections.value
-        val ids = trips.mapNotNull { it.groupTripId }.filter { it !in known }.toSet()
-        fetch(ids)
+        fetch(trips.mapNotNull { it.groupTripId }.toSet())
     }
 
     /** Loads again every group trip that couldn't be read. */
@@ -50,9 +52,14 @@ internal class GroupHistoryViewModel(
         fetch(ids)
     }
 
-    private fun fetch(ids: Set<GroupTripId>) {
+    private fun fetch(requested: Set<GroupTripId>) {
+        val ids = requested - inFlight
         if (ids.isEmpty()) return
-        mutableSections.update { sections -> sections + ids.associateWith { GroupSectionState.Loading } }
+        inFlight += ids
+        // Only trips with nothing to show yet say Loading; the others keep their last list.
+        mutableSections.update { sections ->
+            sections + ids.filter { sections[it] !is GroupSectionState.Ready }.associateWith { GroupSectionState.Loading }
+        }
         viewModelScope.launch {
             val loaded = try {
                 val participants = repository.participants(ids)
@@ -62,6 +69,7 @@ internal class GroupHistoryViewModel(
             } catch (_: Exception) {
                 ids.associateWith { GroupSectionState.Unavailable(GroupUnavailableReason.Offline) }
             }
+            inFlight -= ids
             mutableSections.update { it + loaded }
         }
     }

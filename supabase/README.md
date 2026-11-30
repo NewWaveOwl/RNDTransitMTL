@@ -89,3 +89,12 @@ receive aggregate counts and see their device-local awards. The denominator
 includes every registered, non-deleted account, including travellers with zero
 completed trips. A zero denominator produces a null percentage. Run
 `tests/profile_achievements.sql` on an empty disposable database after all migrations.
+
+### Group follow-ups (PR #122 review)
+
+`20261130010000_group_rows_keep_the_route.sql`: a member's History row for a group trip gets a copy of
+the shared route when it's saved (a trigger), and older rows are backfilled, so released clients that
+need a route on every row keep reading History. New clients still send no route and read the shared
+one. `20261130010100_serialize_group_membership.sql`: `create_group` and `join_group` take a lock per
+account, so two sessions of one account can't end up in two groups. `tests/groups_concurrency.sh`
+checks that with two overlapping sessions (set `PSQL` to the psql command for a disposable database).

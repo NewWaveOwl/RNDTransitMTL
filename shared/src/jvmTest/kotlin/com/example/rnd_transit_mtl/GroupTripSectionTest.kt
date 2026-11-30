@@ -9,6 +9,8 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.example.rnd_transit_mtl.View.history.TripHistoryFilter
+import com.example.rnd_transit_mtl.View.history.WebHistoryContent
 import com.example.rnd_transit_mtl.View.history.components.TripHistoryCard
 import com.example.rnd_transit_mtl.View.history.previews.reviewedHistoryPreviewTrip
 import com.example.rnd_transit_mtl.model.group.GroupParticipant
@@ -146,6 +148,24 @@ class GroupTripSectionTest {
         val soloTexts = Screen { card(GroupSectionState.Solo) }.use { screen -> screen.render(); screen.texts() }
         val groupTexts = Screen { card(ready) }.use { screen -> screen.render(); screen.texts() }
         assertEquals(groupTexts - "Party of 3", soloTexts)
+    }
+
+    @Test
+    fun webHistoryShowsThePartySizeInBothLayouts() {
+        val solo = reviewedHistoryPreviewTrip.copy(id = com.example.rnd_transit_mtl.model.ids.TripId("solo-trip"))
+        @Composable
+        fun webHistory() = WebHistoryContent(
+            trips = listOf(groupTrip, solo), filter = TripHistoryFilter.ALL, totalCount = 2, onFilter = {},
+            onDetails = {}, onReview = {}, onRemove = {}, enabled = true, error = null, loading = false,
+            groupSectionFor = { trip -> if (trip.groupTripId != null) ready else GroupSectionState.Solo },
+        )
+        // Under 800 dp the browser shows the compact list, above it the table.
+        for (width in listOf(412, 1100)) {
+            Screen(width = width) { webHistory() }.use { screen ->
+                screen.render("web-history-group-$width.png")
+                assertEquals(1, screen.texts().count { it == "Party of 3" }, "Only the group trip has a badge at $width px")
+            }
+        }
     }
 
     @Test

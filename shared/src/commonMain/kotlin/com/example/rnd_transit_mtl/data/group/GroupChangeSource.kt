@@ -42,19 +42,16 @@ internal fun interface GroupChangeSource {
 }
 
 /**
- * Reread the group (members, shared trip) at least this often. Realtime makes it faster when its
- * connection holds, but it can drop for seconds at a time (seen in the desk check), so the app
- * must not depend on it (review finding 3, desk check).
+ * Reread the group (members, shared trip) at least this often. Realtime makes it faster while its
+ * connection holds, but a missed event or a dropped socket must not leave the roster, the Join trip
+ * action or the planner gate stale (PR #122 review).
  */
 internal const val GROUP_REFRESH_MILLIS = 5_000L
 
-/** Reread members' positions at least this often, as fast as they are sent (review finding 2, desk check). */
-internal const val LOCATION_REFRESH_MILLIS = 2_000L
-
 /**
- * Adds a [GroupChange.Changed] every [intervalMillis] to this source's signals. Realtime can't
- * filter DELETE events, so a member who leaves or stops sharing may produce no signal on a
- * filtered channel; the periodic reread makes that show within the interval anyway.
+ * Adds a [GroupChange.Changed] every [intervalMillis] to this source's signals. Realtime can drop,
+ * miss events, and can't filter DELETE events, so a member leaving may produce no signal on a
+ * filtered channel; the periodic reread makes every change show within the interval anyway.
  *
  * @param intervalMillis Time between extra rereads, in milliseconds.
  */
@@ -72,6 +69,9 @@ internal fun GroupChangeSource.withPeriodicRefresh(intervalMillis: Long): GroupC
         }
     }
 }
+
+/** Reread members' positions at least this often, as fast as they are sent (review finding 2, desk check). */
+internal const val LOCATION_REFRESH_MILLIS = 2_000L
 
 /**
  * [GroupChangeSource] backed by Supabase Realtime postgres changes. By default it follows a

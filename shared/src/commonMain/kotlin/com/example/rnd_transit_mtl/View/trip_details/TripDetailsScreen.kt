@@ -111,8 +111,9 @@ fun TripDetailsScreen(
     val groupRepository = LocalGroupRepository.current
     val groupHistory = groupRepository?.let { viewModel { GroupHistoryViewModel(it) } }
     val groupSections = groupHistory?.sections?.collectAsStateWithLifecycle()?.value
-    LaunchedEffect(groupHistory, trip?.groupTripId) {
-        trip?.let { groupHistory?.load(listOf(it)) }
+    // Reloaded on every visit, as in History: more members may have started the trip since.
+    LaunchedEffect(groupHistory, trip?.groupTripId, isDestinationActive) {
+        if (isDestinationActive) trip?.let { groupHistory?.load(listOf(it)) }
     }
 
     if (trip != null) {

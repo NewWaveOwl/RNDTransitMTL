@@ -243,14 +243,20 @@ internal class TogetherViewModel(
         val group = mutableState.value.group ?: return
         runAction {
             val sharedId = repository.shareTrip(group.id, trip)
+            // The server already counts the host as a participant, even if the local trip ended while
+            // the request was on its way (PR #122 review). Remember it either way, so that ending is
+            // reported and the group doesn't wait for a host who has finished.
+            onSharedTrip = sharedId
             val linked = tripsStore.attachGroupTrip(trip.id, sharedId)
-            if (linked == TripActionResult.Applied) onSharedTrip = sharedId
             if (linked != TripActionResult.Applied) {
-                mutableState.update { it.copy(message = "Shared, but this trip ended before it could be linked.") }
+                mutableState.update {
+                    it.copy(message = "Shared, but your trip ended before it could be linked. It's saved as a solo trip.")
+                }
             }
             mutableState.update { state ->
                 state.copy(group = state.group?.copy(currentTripId = sharedId))
             }
+            onTripsChanged()
         }
     }
 
