@@ -47,6 +47,9 @@ create trigger trips_copy_group_route
     before insert on public.trips
     for each row execute function private.copy_group_route();
 
+-- The old rule said group rows have no route, so it goes before the backfill; the new one, after it.
+alter table public.trips drop constraint trips_route_owner;
+
 -- Group rows saved before this migration get their copy now.
 update public.trips as trip
 set origin = shared.origin,
@@ -68,7 +71,6 @@ where trip.group_trip_id = shared.id;
 
 -- Every History row has a route again, as released clients expect.
 alter table public.trips
-    drop constraint trips_route_owner,
     add constraint trips_route_present check (
         origin is not null and destination is not null and legs is not null
         and planned_minutes is not null and transports is not null
