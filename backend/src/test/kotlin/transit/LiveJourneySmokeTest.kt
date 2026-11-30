@@ -81,4 +81,28 @@ class LiveJourneySmokeTest {
             }
         }
     }
+
+    @Test fun maxPuzzledPrefersLocalStreetsOnTheLiveGraph() = runBlocking {
+        val endpoint = System.getenv("RND_LIVE_OTP_URL")
+        assumeTrue("Set RND_LIVE_OTP_URL to run the live graph check", !endpoint.isNullOrBlank())
+        val origin = Point(45.5019, -73.5673)
+        val input = parseRequest(obj("origin" to obj("label" to "Montréal smoke start", "point" to origin.toJson()),
+            "plannedMinutes" to 30, "modes" to listOf("walk"), "walkingPreference" to "Walk", "routeShape" to 100))
+        val candidates = listOf(destination(origin, 1000.0, PI / 4), destination(origin, 1000.0, 7 * PI / 4))
+        val roads = MainRoads.bundled()
+        val zones = zones()
+        Upstream().use { upstream ->
+            suspend fun generate(map: MainRoads?) = Generator(emptyList(), zones,
+                { upstream.json(endpoint!!, it) }, sample = { candidates }, maxAttempts = 2, mainRoads = map).generate(input)
+            val baseline = generate(null)
+            val quieter = generate(roads)
+            assertEquals("success", baseline["status"].text())
+            assertEquals("success", quieter["status"].text())
+            assertTrue(quieter["elapsedSeconds"].number()!! <= 1800)
+            val before = roads.share(listOf(routeItinerary(baseline)))
+            val after = roads.share(listOf(routeItinerary(quieter)))
+            assertTrue("Expected less travel along main roads. Before $before, after $after", after < before)
+            println("live max Puzzled main-road share before=$before after=$after")
+        }
+    }
 }

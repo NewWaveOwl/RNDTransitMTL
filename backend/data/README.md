@@ -33,3 +33,18 @@ python backend/scripts/build-wild-areas.py tool/otp/Montreal.osm.pbf backend/src
 
 Outdoor polygon data © OpenStreetMap contributors, licensed under the
 [Open Database License](https://www.openstreetmap.org/copyright).
+
+## Main-road preference
+
+The bundled Montréal main-road index uses the same OpenStreetMap extract as Wild Mode.
+It includes tagged motorway, trunk, primary, secondary and tertiary centerlines and their links.
+At 100% Puzzled, the backend lowers the rank of valid routes that run along those streets.
+Walking or cycling across them remains available.
+
+```powershell
+python -m pip install osmium
+python backend/scripts/build-main-roads.py tool/otp/Montreal.osm.pbf backend/src/main/resources/montreal-main-roads.bin.gz
+```
+
+Road data © OpenStreetMap contributors, licensed under the
+[Open Database License](https://www.openstreetmap.org/copyright).

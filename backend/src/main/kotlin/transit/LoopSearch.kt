@@ -13,6 +13,7 @@ internal class LoopSearch(
     private val route: suspend (JsonObject) -> JsonObject, private val departure: Instant,
     private val timeoutMillis: Long, private val requestId: String, private val diagnostic: (String) -> Unit,
     private val originLink: OriginLink? = null,
+    private val roadPreference: MainRoads? = null,
 ) {
     private val timer = TimeSource.Monotonic.markNow()
     val seed = input.generationSeed ?: Random.nextInt()
@@ -111,7 +112,7 @@ internal class LoopSearch(
         val check = { context.ensureActive() }
         previous.forEach { outwardPath.record(routeLines(it, check), check) }
         return try {
-            val detour = puzzledDetour(input, last, remaining, side, zones, outwardPath, detourBudget) { section, time ->
+            val detour = puzzledDetour(input, last, remaining, side, zones, outwardPath, detourBudget, roadPreference) { section, time ->
                 routeToDestination(section, routes, zones, route, time, legTimeout())
             } ?: return null
             val detourElapsed = elapsedBeforeLast + detour["elapsedSeconds"].number()!!.toLong()
@@ -129,12 +130,13 @@ internal class LoopSearch(
         val overlap = returnOverlap(outward, inbound)
         // Prefer useful journey length and less retracing, while keeping every valid fallback.
         val bias = input.routeShapeBias
+        val context = currentCoroutineContext()
+        val check = { context.ensureActive() }
         val shape = if (bias == 0.0) 0.0 else {
-            val context = currentCoroutineContext()
-            val check = { context.ensureActive() }
             shapeAdjustment(bias, (outward + inbound).map { routeLines(it, check) }, check, ratio)
         }
-        val score = ratio * 0.65 + (1 - overlap) * 0.35 + shape
+        val roadPenalty = roadPreference?.penalty(outward.map(::routeItinerary), check) ?: 0.0
+        val score = ratio * 0.65 + (1 - overlap) * 0.35 + shape - roadPenalty
         if (score > bestScore) { best = result; bestScore = score }
     }
 }

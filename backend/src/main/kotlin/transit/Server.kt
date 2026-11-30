@@ -209,7 +209,8 @@ fun main() {
             require(response["errors"].items().isEmpty() && response.field("data").field("routes") is JsonArray) { "Invalid OTP route catalogue." }
             zones to response.field("data").field("routes").items()
         }
-        val generator=Generator(routes,zones,{ body -> upstream.json(endpoint,body) }, wildAreas = WildAreas.bundled())
+        val generator=Generator(routes,zones,{ body -> upstream.json(endpoint,body) },
+            wildAreas = WildAreas.bundled(), mainRoads = MainRoads.bundled())
         val api=if (!authenticated) Api(generator) else Api(generator, authorize = { token ->
             if(token?.startsWith("Bearer ")!=true) null else {
                 val response=withTimeout(5000) { upstream.request(URI(supabase).resolve("/auth/v1/user").toString(),headers=mapOf("Authorization" to token,"apikey" to key)) }

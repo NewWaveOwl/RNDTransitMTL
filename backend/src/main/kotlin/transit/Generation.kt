@@ -239,13 +239,15 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
     private val maxAttempts: Int=128,
     private val diagnostic: (String)->Unit = { println("RndTransitGeneration $it") },
     private val preparationDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val wildAreas: WildAreas? = null) {
+    private val wildAreas: WildAreas? = null,
+    private val mainRoads: MainRoads? = null) {
     suspend fun generate(input: Request, requestId: String = "internal"): JsonObject {
         val originLink = if (wildAreas != null && "walk" in input.modes && input.destination == null) OriginLink() else null
+        val roadPreference = mainRoads.takeIf { input.routeShape == 100 }
         if (input.roundTrip) {
             val result = generateRoundTrip(
                 input, routes, zones, route, now(), sample,
-                timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000, requestId, diagnostic, originLink,
+                timeoutMillis ?: searchBudgetSeconds(input.minutes) * 1000, requestId, diagnostic, originLink, roadPreference,
             )
             return wildFallback(input, result, originLink, wildAreas)
         }
@@ -270,15 +272,18 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
         val result = withTimeoutOrNull(budget) {
             val searchContext = currentCoroutineContext()
             val check = { searchContext.ensureActive() }
+            fun score(total: Double, itinerary: JsonElement): Double {
+                val ratio = total / availableSeconds
+                if (shapeBias == 0.0) return ratio
+                val winding = shapeAdjustment(shapeBias, listOf(itineraryLines(itinerary, check)), check, ratio)
+                return ratio + winding - (roadPreference?.penalty(listOf(itinerary), check) ?: 0.0)
+            }
             val allowed = withContext(preparationDispatcher) { allowedLines(input, routes) { searchContext.ensureActive() } }
             tryDirectFallback(input, start, budget, requestId) { query -> attempts++; route(query) }?.let { fallback ->
                 val total = fallback.field("elapsedSeconds")?.number()?.toLong()
                 if (fallback.field("status").text() == "success" && total != null) {
                     best = fallback
-                    val adjustment = if (shapeBias == 0.0) 0.0 else {
-                        shapeAdjustment(shapeBias, listOf(routeLines(fallback, check)), check, total / availableSeconds)
-                    }
-                    bestScore = total / availableSeconds + adjustment
+                    bestScore = score(total.toDouble(), routeItinerary(fallback))
                 }
             }
             var failures = 0
@@ -357,11 +362,8 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                         log("attempt=$attempts rejected=geometry-mode-line-zone-or-retrace")
                         continue
                     }
-                    val adjustment = if (shapeBias == 0.0) 0.0 else {
-                        shapedCandidates++
-                        shapeAdjustment(shapeBias, listOf(itineraryLines(itinerary, check)), check, total / availableSeconds)
-                    }
-                    val score = total / availableSeconds + adjustment
+                    if (shapeBias != 0.0) shapedCandidates++
+                    val score = score(total.toDouble(), itinerary)
                     val useAsDetourBase = canDetour && detourBase == null && detourTrials < PUZZLED_DETOUR_LIMIT
                     if (!useAsDetourBase && score <= bestScore) continue
                     val proposal = buildSuccessPayload(input, end, departure, total, travel, buffer, attempts, body, plan, edge)
@@ -376,7 +378,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     val side = if (detourTrials++ % 2 == 0) firstDetourSide else -firstDetourSide
                     val detourBudget = (budget / 6).coerceIn(1, 2_200)
                     val detour = puzzledDetour(input, detourBase, availableSeconds.toLong(), side, zones, outwardPath,
-                        detourBudget) { section, time ->
+                        detourBudget, roadPreference) { section, time ->
                         routeToDestination(section, routes, zones, { query ->
                             if (attempts >= maxAttempts) emptyPlanningResponse()
                             else {
@@ -387,8 +389,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     }
                     if (detour != null) {
                         val total = detour["elapsedSeconds"].number()!!
-                        val ratio = total / availableSeconds
-                        val score = ratio + shapeAdjustment(shapeBias, listOf(routeLines(detour, check)), check, ratio)
+                        val score = score(total, routeItinerary(detour))
                         if (score > bestScore) {
                             bestScore = score
                             best = detour

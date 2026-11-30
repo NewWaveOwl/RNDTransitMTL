@@ -52,6 +52,7 @@ internal suspend fun puzzledDetour(
     zones: FareZones,
     outwardPath: OutwardRoute,
     timeoutMillis: Long,
+    roadPreference: MainRoads?,
     plan: suspend (Request, Instant) -> JsonObject,
 ): JsonObject? {
     if (input.routeShapeBias <= 0.0) return null
@@ -113,7 +114,8 @@ internal suspend fun puzzledDetour(
             val lines = listOf(routeLines(combined, check))
             if (shapeAdjustment(input.routeShapeBias, lines, check) <= before) continue
             val ratio = total / budgetSeconds
-            val score = ratio + shapeAdjustment(input.routeShapeBias, lines, check, ratio)
+            val score = ratio + shapeAdjustment(input.routeShapeBias, lines, check, ratio) -
+                (roadPreference?.penalty(listOf(itinerary), check) ?: 0.0)
             // The more winding pattern takes precedence when the routed scores are effectively tied.
             if (score > bestScore + 0.005) {
                 best = JsonObject(direct + combined)

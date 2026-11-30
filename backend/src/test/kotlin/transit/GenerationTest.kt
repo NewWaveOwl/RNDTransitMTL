@@ -263,6 +263,33 @@ class GenerationTest {
         assertTrue(maximum["elapsedSeconds"].number()!! <= 1800)
     }
 
+    @Test fun mainRoadPreferenceOnlyChangesMaxPuzzledAndKeepsRoutesThatNeedMainRoads() = runBlocking {
+        val local = Point(start.latitude, start.longitude + 0.012)
+        val crossing = listOf(Point(start.latitude + 0.005, start.longitude - 0.001),
+            Point(start.latitude + 0.005, start.longitude + 0.001))
+        val roads = MainRoads(sequenceOf(start to end))
+        fun itinerary(body: JsonObject) =
+            body.field("data").field("planConnection").field("edges").items().single().field("node")!!
+        assertEquals(1.0, roads.share(listOf(itinerary(response()))), 0.001)
+        assertEquals(0.0, roads.share(listOf(itinerary(response(points = crossing)))), 0.001)
+        assertEquals(0.0, roads.share(listOf(itinerary(response(mode = "BUS")))), 0.001)
+
+        val request = parseRequest(input())
+        val generator = Generator(emptyList(), zones(), { query ->
+            val target = query.field("variables").field("destinationLon").number()
+            if (target == local.longitude) response(26.0, points = listOf(start, local))
+            else response(28.0)
+        }, { now }, { route -> if (route.excluded.isEmpty()) listOf(end, local) else listOf(end) },
+            maxAttempts = 2, mainRoads = roads)
+        for ((shape, expected) in listOf(null to end, 99 to end, 100 to local)) {
+            val result = generator.generate(request.copy(routeShape = shape))
+            assertEquals(expected, point(result.field("destination").field("point")))
+        }
+        val onlyMainRoad = generator.generate(request.copy(routeShape = 100, excluded = listOf(local)))
+        assertEquals("success", onlyMainRoad["status"].text())
+        assertEquals(end, point(onlyMainRoad.field("destination").field("point")))
+    }
+
     @Test fun unreachableRandomDestinationRetriesWithinWalkingRangeUsingTheSelectedMode() = runBlocking {
         val first = Point(45.58, -73.6)
         val excluded = Point(45.503, -73.6)
