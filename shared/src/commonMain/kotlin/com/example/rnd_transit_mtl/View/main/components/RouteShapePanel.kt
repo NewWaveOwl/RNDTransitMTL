@@ -31,7 +31,8 @@ import rnd_transit_mtl.shared.generated.resources.route_shape_straight
 @Composable
 internal fun RouteShapePanel(value: Int, onChange: (Int) -> Unit, enabled: Boolean, scale: Float) {
     Column(
-        Modifier.fillMaxWidth().background(TransitComplementary).padding(24.dp * scale),
+        Modifier.fillMaxWidth().background(TransitComplementary)
+            .padding(start = 24.dp * scale, top = 24.dp * scale, end = 24.dp * scale, bottom = 13.dp * scale),
         verticalArrangement = Arrangement.spacedBy(12.dp * scale),
     ) {
         Text("Route shape", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 20.sp * scale, lineHeight = 28.sp * scale, letterSpacing = 0.sp)
@@ -54,12 +55,14 @@ internal fun RouteShapePanel(value: Int, onChange: (Int) -> Unit, enabled: Boole
             },
         ) {
             Image(
-                painter = painterResource(
-                    if (value <= DEFAULT_ROUTE_SHAPE) Res.drawable.route_shape_straight
-                    else Res.drawable.route_shape_puzzled,
-                ),
+                painter = painterResource(Res.drawable.route_shape_straight),
                 contentDescription = null,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp * scale).size(40.dp * scale),
+            )
+            Image(
+                painter = painterResource(Res.drawable.route_shape_puzzled),
+                contentDescription = null,
+                modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp * scale).size(40.dp * scale),
             )
         }
 
