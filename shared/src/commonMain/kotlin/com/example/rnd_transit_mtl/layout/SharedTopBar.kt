@@ -35,7 +35,6 @@ private val HeaderHorizontalPadding = 12.dp
 private val HeaderActionSize = 48.dp
 private val HeaderIconSize = 32.dp
 private val HeaderLogoSize = 64.dp
-private val HeaderActionSpacing = 0.dp
 private val HeaderLeftPadding = 8.dp
 private val HeaderLeftGroupVerticalOffset = 1.dp
 private val HeaderGoWidth = 72.dp
@@ -48,10 +47,9 @@ private val HeaderBottomCornerRadius = 16.dp
 
 /** Connects the shared header to the application's navigation owner. */
 @Composable
-fun SharedTopBar() {
+fun SharedTopBar(currentKey: ScreenKey? = LocalNavigator.current.current as? ScreenKey) {
     val navigator = LocalNavigator.current
     val navigation = LocalTripNavigation.current
-    val currentKey = navigator.current as? ScreenKey
 
     SharedTopBarContent(
         currentKey = currentKey,
@@ -105,26 +103,32 @@ internal fun SharedTopBarContent(
                     .fillMaxWidth()
                     .height(HeaderHeight)
             ) {
-                Row(
+                Box(
                     modifier = Modifier
                         .align(Alignment.CenterStart)
                         .offset(y = HeaderLeftGroupVerticalOffset)
                         .padding(start = HeaderLeftPadding),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement =
-                        Arrangement.spacedBy(HeaderActionSpacing)
                 ) {
                     HeaderGoShortcut(onClick = { onOpenSection(MainScreenKey) })
+                }
 
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = HeaderHorizontalPadding),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     HeaderAction(
-                        painter = painterResource(
-                            Res.drawable.rnd_header_history
-                        ),
+                        painter = painterResource(Res.drawable.rnd_header_history),
                         label = "History",
                         isSelected = historySelected,
-                        onClick = {
-                            onOpenSection(HistoryScreenKey)
-                        }
+                        onClick = { onOpenSection(HistoryScreenKey) },
+                    )
+                    HeaderAction(
+                        painter = painterResource(Res.drawable.rnd_header_profile),
+                        label = "Profile",
+                        isSelected = currentKey == ProfileScreenKey,
+                        onClick = { onOpenSection(ProfileScreenKey) },
                     )
                 }
 
@@ -142,20 +146,6 @@ internal fun SharedTopBarContent(
                         modifier = Modifier.size(HeaderLogoSize)
                     )
                 }
-
-                HeaderAction(
-                        painter = painterResource(
-                            Res.drawable.rnd_header_profile
-                        ),
-                    label = "Profile",
-                    isSelected = currentKey == ProfileScreenKey,
-                    onClick = {
-                        onOpenSection(ProfileScreenKey)
-                    },
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = HeaderHorizontalPadding)
-                )
             }
         }
 
@@ -192,7 +182,6 @@ private fun HeaderGoShortcut(onClick: () -> Unit) {
  * @param label Accessible action name.
  * @param isSelected Whether its associated section is displayed.
  * @param onClick Requests the section change.
- * @param modifier Placement within the header.
  */
 @Composable
 private fun HeaderAction(
@@ -200,11 +189,10 @@ private fun HeaderAction(
     label: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier
+        modifier = Modifier
             .size(HeaderActionSize)
             .semantics { selected = isSelected }
     ) {

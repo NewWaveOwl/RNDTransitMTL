@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl.model.geo
 
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -44,6 +45,21 @@ data class GeoPoint(
         return 2 * EARTH_RADIUS_METERS * asin(sqrt(a.coerceIn(0.0, 1.0)))
     }
 
+    /**
+     * Initial great-circle bearing in degrees clockwise from true north.
+     *
+     * @param other Destination distinct from this position.
+     */
+    fun initialBearingDegreesTo(other: GeoPoint): Double {
+        val startLatitude = latitude.toRadians()
+        val endLatitude = other.latitude.toRadians()
+        val longitudeChange = (other.longitude - longitude).toRadians()
+        val east = sin(longitudeChange) * cos(endLatitude)
+        val north = cos(startLatitude) * sin(endLatitude) -
+            sin(startLatitude) * cos(endLatitude) * cos(longitudeChange)
+        return normalizeBearing(atan2(east, north) * 180 / PI)
+    }
+
     companion object {
         /** Mean Earth radius used by the haversine formula. */
         internal const val EARTH_RADIUS_METERS = 6_371_008.8
@@ -51,3 +67,6 @@ data class GeoPoint(
         private fun Double.toRadians(): Double = this * PI / 180
     }
 }
+
+/** Wraps [degrees] to the range from zero inclusive to 360 exclusive. */
+internal fun normalizeBearing(degrees: Double): Double = ((degrees % 360) + 360) % 360

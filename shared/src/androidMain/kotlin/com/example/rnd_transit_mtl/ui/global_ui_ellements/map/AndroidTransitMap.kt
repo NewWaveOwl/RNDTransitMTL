@@ -14,20 +14,28 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.UiComposable
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.View.compass.androidCompassHeadings
+import com.example.rnd_transit_mtl.ViewModels.compass.compassFreshnessTicks
+import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
 import com.example.rnd_transit_mtl.data.assets.SampleMapBounds
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.geo.MontrealBrowsingBounds
+import com.example.rnd_transit_mtl.model.geo.MontrealCenter
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
@@ -36,10 +44,12 @@ import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.tripLegColor
-import kotlin.math.cos
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.shareIn
 import org.jetbrains.compose.resources.imageResource
 import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
@@ -125,10 +135,16 @@ fun ProvideAndroidTransitMap(
         content()
     } else {
         val session = rememberAndroidPlannerMapSession()
+        val view = LocalView.current
+        val scope = rememberCoroutineScope()
+        val compassHeadings = remember(view, session, scope) {
+            androidCompassHeadings(view) { session.fix }
+                .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
+        }
         val latestMapReady by rememberUpdatedState(onMapReady)
         val tripFlowMap = remember(styleUrl, session) {
-            movableContentOf { data: TransitMapData, modifier: Modifier ->
-                AndroidTransitMap(data, styleUrl, session, modifier, onFirstFrame = { latestMapReady() })
+            movableContentOf { data: TransitMapData, modifier: Modifier, active: Boolean ->
+                AndroidTransitMap(data, styleUrl, session, modifier, active = active, onFirstFrame = { latestMapReady() })
             }
         }
         var sharedMapData by remember(tripFlowMap) {
@@ -140,9 +156,11 @@ fun ProvideAndroidTransitMap(
                 tripFlowMap(
                     if (active) data else data.copy(interactive = false, onPick = null, followPosition = false),
                     if (active) modifier else modifier.clearAndSetSemantics {},
+                    active,
                 )
             },
             LocalPlannerLocation provides session,
+            LocalCompassHeadings provides compassHeadings,
             LocalTransitMap provides { data, modifier ->
                 if (data.sharedTripFlow) {
                     val destination = LocalNavigator.current.current
@@ -219,6 +237,7 @@ private fun AndroidTransitMap(
     styleUrl: String,
     session: AndroidPlannerMapSession,
     modifier: Modifier,
+    active: Boolean = true,
     onFirstFrame: (() -> Unit)? = null,
 ) {
     val connectivity = LocalContext.current.getSystemService(ConnectivityManager::class.java)
@@ -232,7 +251,8 @@ private fun AndroidTransitMap(
         styleState = styleState.dismissStillOffline()
     }
     val trip = data.trip
-    val fix = session.fix.takeIf { data.browsing }
+    val simulatingWildDirection = data.directionLine.size == 2 && data.userPosition != null
+    val fix = session.fix.takeIf { data.browsing && !simulatingWildDirection }
     val confirmedPin = data.pin.takeIf { !data.pickerOpen && data.centerOnPin }
     val regionalBounds = remember {
         with(MontrealBrowsingBounds) { BoundingBox(west = west, south = south, east = east, north = north) }
@@ -265,7 +285,7 @@ private fun AndroidTransitMap(
             }
             val uncertaintyCenter = data.userPosition ?: browsingPosition ?: fix?.point
             val uncertaintyMeters = data.userUncertaintyMeters ?: session.uncertaintyMeters ?: fix?.accuracyMeters
-            if (uncertaintyCenter != null && uncertaintyMeters != null && uncertaintyMeters.isFinite() && uncertaintyMeters > 0) {
+            if (!simulatingWildDirection && uncertaintyCenter != null && uncertaintyMeters != null && uncertaintyMeters.isFinite() && uncertaintyMeters > 0) {
                 AccuracyArea(uncertaintyCenter, uncertaintyMeters)
             }
             if (trip != null) {
@@ -288,9 +308,16 @@ private fun AndroidTransitMap(
                 }
                 TripDot("trip-start", trip.origin.point, TransitMain, 7)
             }
+            if (data.directionLine.size == 2) WildDirectionLine(data.directionLine)
         }
 
         val styleLoadState = map.style.loadState
+        LaunchedEffect(map, styleLoadState, data.directionLine, data.cameraInsetsReady) {
+            if (styleLoadState == StyleLoadState.Ready && data.directionLine.size == 2 && data.cameraInsetsReady) {
+                session.autoCenterPending = false
+                map.fitWildDirection(data)
+            }
+        }
         if (onFirstFrame != null) {
             LaunchedEffect(map) {
                 snapshotFlow { map.style.loadState == StyleLoadState.Ready && map.viewport != null }.first { it }
@@ -340,11 +367,26 @@ private fun AndroidTransitMap(
                 interactions = buildMapInteractions(data, offline),
                 overlay = {
                     val selectedOrigin = data.pin.takeIf { data.pickerOpen || data.centerOnPin }
-                    if (browsingPosition != null && browsingPosition != selectedOrigin) {
-                        UserPointer(browsingPosition, session.movementHeading.degrees - map.cameraPosition.bearing.toFloat())
-                    }
-                    data.userPosition?.let {
-                        UserPointer(it, session.movementHeading.degrees - map.cameraPosition.bearing.toFloat())
+                    val liveBrowsingPosition = browsingPosition?.takeUnless { it == selectedOrigin }
+                    if (simulatingWildDirection) {
+                        val heading = data.directionLine[0].initialBearingDegreesTo(data.directionLine[1])
+                        UserPointer(data.userPosition, (heading - map.cameraPosition.bearing).toFloat())
+                    } else if (liveBrowsingPosition != null || data.userPosition != null) {
+                        val deviceHeading = if (active) {
+                            val headings = LocalCompassHeadings.current
+                            val freshHeadings = remember(headings) {
+                                combine(headings, compassFreshnessTicks()) { heading, _ ->
+                                    heading.freshDegrees(System.currentTimeMillis())
+                                }
+                            }
+                            freshHeadings.collectAsStateWithLifecycle(initialValue = null).value
+                        } else {
+                            null
+                        }
+                        val heading = deviceHeading?.toFloat() ?: session.movementHeading.degrees
+                        val rotation = heading - map.cameraPosition.bearing.toFloat()
+                        liveBrowsingPosition?.let { UserPointer(it, rotation) }
+                        data.userPosition?.let { UserPointer(it, rotation) }
                     }
                     selectedOrigin?.let { OriginMarker(it) }
                     if (trip != null && map.style.loadState == StyleLoadState.Ready) {
@@ -471,6 +513,7 @@ private fun AndroidBrowsingCameraEffects(
     val latestLocalFix by rememberUpdatedState(localFix)
     val hasLocalFix = localFix != null
     var centeredPin by remember { mutableStateOf(confirmedPin.takeIf { savedCamera != null }) }
+    var handledPlannerRecenter by remember { mutableIntStateOf(0) }
     var cameraReady by remember { mutableStateOf(false) }
 
     LaunchedEffect(map) {
@@ -519,15 +562,20 @@ private fun AndroidBrowsingCameraEffects(
         }
     }
 
-    LaunchedEffect(map, cameraReady, styleLoadState, hasLocalFix, session.recenter, data.pickerOpen, data.interactive, confirmedPin) {
+    LaunchedEffect(map, cameraReady, styleLoadState, hasLocalFix, session.recenter, data.recenterRequest, data.pickerOpen, data.interactive, confirmedPin, data.directionLine) {
+        if (data.directionLine.isNotEmpty()) return@LaunchedEffect
         if (data.pickerOpen) {
             centeredPin = null
             return@LaunchedEffect
         }
-        if (!cameraReady || styleLoadState != StyleLoadState.Ready || !data.interactive) return@LaunchedEffect
+        if (data.recenterRequest == 0) handledPlannerRecenter = 0
+        val plannerRecenter = data.recenterRequest != 0 && data.recenterRequest != handledPlannerRecenter
+        // A GO transition must not cancel centering on its confirmed request origin.
+        if (!cameraReady || styleLoadState != StyleLoadState.Ready || (!data.interactive && !plannerRecenter)) return@LaunchedEffect
         val request = session.recenter
         val recenterOnFix = hasLocalFix && request != 0
-        val targetPin = confirmedPin?.takeIf { it != centeredPin && !recenterOnFix }
+        // The planner confirms the origin and camera target together after a fresh measurement.
+        val targetPin = if (plannerRecenter) data.pin else confirmedPin?.takeIf { it != centeredPin && !recenterOnFix }
         val centeringOnFix = recenterOnFix || (hasLocalFix && session.autoCenterPending)
         if (targetPin == null && !centeringOnFix) return@LaunchedEffect
 
@@ -559,6 +607,7 @@ private fun AndroidBrowsingCameraEffects(
             if (automatic) CameraAnimation.Ease { duration = AUTO_CENTER_EASE_DURATION_MILLIS.milliseconds }
             else CameraAnimation.Ease.Standard,
         )
+        handledPlannerRecenter = data.recenterRequest
         if (session.recenter == request) session.recenter = 0
     }
 }
@@ -589,53 +638,3 @@ private fun buildMapInteractions(data: TransitMapData, offline: Boolean): MapInt
     } else {
         MapInteractions.None
     }
-
-/** Computes the bounding box enclosing all coordinates across [legs], or null if empty. */
-private fun computeRouteBounds(legs: List<com.example.rnd_transit_mtl.model.trip.RouteLeg>): BoundingBox? {
-    val points = legs.flatMap { it.geometry }
-    if (points.isEmpty()) return null
-    return BoundingBox(
-        west = points.minOf { it.longitude },
-        south = points.minOf { it.latitude },
-        east = points.maxOf { it.longitude },
-        north = points.maxOf { it.latitude },
-    )
-}
-
-/** Computes the travelled portion of route polylines up to [progress]. */
-private fun computeTravelledSegments(
-    path: List<Pair<GeoPoint, GeoPoint>>,
-    distances: List<Double>,
-    routeMarker: GeoPoint?,
-    progress: Float?,
-): List<List<GeoPoint>> {
-    val bounded = progress?.coerceIn(0f, 1f) ?: 0f
-    var remaining = distances.sum() * bounded
-    return path.zip(distances).mapNotNull { (segment, distance) ->
-        if (remaining <= 0 || distance <= 0) return@mapNotNull null
-        remaining -= distance
-        listOf(segment.first, if (remaining >= 0) segment.second else routeMarker ?: segment.second)
-    }
-}
-
-/** Computes screen-space pointer rotation for simulated playback along the route geometry. */
-private fun simulatedPointerRotation(
-    path: List<Pair<GeoPoint, GeoPoint>>,
-    distances: List<Double>,
-    marker: GeoPoint,
-    progress: Float,
-    cameraBearing: Double,
-): Float {
-    val ahead = positionAlongRoute(path, distances, (progress + 0.001f).coerceAtMost(1f))
-    val to = ahead ?: marker
-    val from = if (to == marker) {
-        positionAlongRoute(path, distances, (progress - 0.001f).coerceAtLeast(0f)) ?: marker
-    } else {
-        marker
-    }
-    val direction = Offset(
-        ((to.longitude - from.longitude) * cos(Math.toRadians(marker.latitude))).toFloat(),
-        (from.latitude - to.latitude).toFloat(),
-    )
-    return tripPointerRotation(Offset.Zero, direction) - cameraBearing.toFloat()
-}

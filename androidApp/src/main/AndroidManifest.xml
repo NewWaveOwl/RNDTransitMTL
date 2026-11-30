@@ -17,6 +17,9 @@
         <meta-data
             android:name="com.example.rnd_transit_mtl.GENERATION_ENDPOINT"
             android:value="${generationEndpoint}" />
+        <meta-data
+            android:name="com.example.rnd_transit_mtl.GENERATION_REQUIRES_AUTH"
+            android:value="${generationRequiresAuth}" />
 
         <activity
             android:exported="true"

@@ -5,6 +5,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -69,7 +70,8 @@ class CancelAndSaveFlowTest {
         private fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
         private fun texts(node: SemanticsNode): List<String> =
             node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
-                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+                listOfNotNull(node.config.getOrNull(SemanticsActions.OnClick)?.label)
 
         fun has(label: String) = nodes().any { label in texts(it) }
         fun hasTextContaining(part: String) = nodes().any { node -> texts(node).any { part in it } }
@@ -113,7 +115,7 @@ class CancelAndSaveFlowTest {
     fun cancelledTripKeptByTheUserAppearsInHistoryAndDetails() = runBlocking(Dispatchers.Main) {
         Host().use { host ->
             host.continueAsGuest()
-            host.click("GO")
+            host.click("Generate trip")
             host.click("Start Trip")
             host.click("Cancel")
             host.snapshot("Cancel-flow-popup.png")
@@ -146,7 +148,7 @@ class CancelAndSaveFlowTest {
     fun cancelledTripTheUserDiscardsIsNotInHistory() = runBlocking(Dispatchers.Main) {
         Host().use { host ->
             host.continueAsGuest()
-            host.click("GO")
+            host.click("Generate trip")
             host.click("Start Trip")
             host.click("Cancel")
             host.click("Cancel without saving")

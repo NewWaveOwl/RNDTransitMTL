@@ -65,6 +65,10 @@ fun HistoryContent(
     isLoading: Boolean = false,
     groupSectionFor: (Trip) -> GroupSectionState = { GroupSectionState.Solo },
 ) {
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebHistoryContent(trips,filter,totalCount,onFilterChange,onOpenDetails,onReview,onRemove,actionsEnabled,errorMessage,isLoading)
+        return
+    }
     Box(
         modifier = modifier
             .fillMaxSize()

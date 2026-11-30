@@ -9,7 +9,11 @@ class SessionTripsStores private constructor(
     constructor() : this(mutableMapOf())
 
     fun forIdentity(identity: String): TripsStore =
-        stores.getOrPut(identity) { TripsStore() }
+        stores.getOrPut(identity) { TripsStore() }.also { store ->
+            if (identity == "guest" && store.state.value.guestAchievements == null) {
+                store.restoreGuestHistory(store.completedTrips + store.cancelledTrips)
+            }
+        }
 
     fun clearAccountStores(except: String? = null) {
         stores.keys.removeAll { it.startsWith("account:") && it != except }

@@ -129,6 +129,8 @@ private const val PlannerMaximumScale = 1.5f
  * @param onTapLiveOrigin Stages a geographic map point for confirmation.
  * @param roundTrip Whether round-trip planning is currently selected.
  * @param onRoundTripChange Requests toggling between one-way and round-trip modes.
+ * @param onRecenter Resolves and confirms a fresh live origin before moving the camera.
+ * @param liveRecenterRequest Incremented when the live origin should be centered, even at the same point.
  */
 @Composable
 internal fun MainPlannerContent(
@@ -168,7 +170,42 @@ internal fun MainPlannerContent(
     roundTrip: Boolean = false,
     onRoundTripChange: (Boolean) -> Unit = {},
     groupNotice: String? = null,
+    onRecenter: (() -> Unit)? = null,
+    liveRecenterRequest: Int = 0,
 ) {
+    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+        WebPlannerContent(minutes,onMinutesChange,transportTypes,selectedTransportIds,onToggleTransport,inputsEnabled,
+            actionEnabled,origin,onTapOrigin,onEditOrigin,validationMessage,controlsVisible,onControlsHidden,onMapViewportReady,
+            onPrimaryAction,modifier,pendingReviewSummary,
+            liveOrigin = liveOrigin, originIsManual = originIsManual, onTapLiveOrigin = onTapLiveOrigin,
+              originStatus = originStatus,
+            roundTrip = roundTrip, onRoundTripChange = onRoundTripChange,
+            selectedZones = selectedZonesByTransport, onToggleZone = onToggleZone,
+            preferences = {
+                var expandedMode by remember { mutableStateOf<TransportId?>(null) }
+                LazyColumn(Modifier.fillMaxWidth()) {
+                    PlannerPreferenceBands(
+                        scale = 0.85f,
+                        transportTypes = transportTypes,
+                        selectedTransportIds = selectedTransportIds,
+                        selectedZonesByTransport = selectedZonesByTransport,
+                        onToggleTransport = onToggleTransport,
+                        onToggleZone = onToggleZone,
+                        walkingPreference = walkingPreference,
+                        selectedAttractionIds = selectedAttractionIds,
+                        onWalkingPreferenceChange = onWalkingPreferenceChange,
+                        onToggleAttraction = onToggleAttraction,
+                        enabled = inputsEnabled,
+                        onOpenDetailedSettings = onOpenDetailedSettings,
+                        expandedTransportId = expandedMode,
+                        onExpandedTransportChange = { mode -> expandedMode = mode.takeUnless { it == expandedMode } },
+                        bikeSpeedKmh = bikeSpeedKmh,
+                        onBikeSpeedChange = onBikeSpeedChange,
+                    )
+                }
+            })
+        return
+    }
     val liveLocation = LocalPlannerLocation.current
     // Expansion is presentation state, separate from transport and zone selections.
     var expandedTransportId by rememberSaveable(stateSaver = NullableTransportIdSaver) { mutableStateOf<TransportId?>(null) }
@@ -249,6 +286,7 @@ internal fun MainPlannerContent(
                 attributionHandledByScreen = true,
                 cameraInsetsReady = !showMapControls || originFieldHeight > 0,
                 browsing = true,
+                recenterRequest = liveRecenterRequest,
                 pin = liveOrigin?.point,
                 centerOnPin = originIsManual,
                 onPick = if (enabled) onTapLiveOrigin else null,
@@ -282,7 +320,11 @@ internal fun MainPlannerContent(
                 val recenterTop = (goTop - (48f + recenterGap) * unitPx).coerceAtLeast(0f)
                 FigmaRecenterButton(
                     enabled = enabled && (origin != null || liveLocation != null),
-                    onClick = { if (liveLocation != null) liveLocation.request() else recenterRequest += 1 },
+                    onClick = {
+                        if (onRecenter != null) onRecenter()
+                        else if (liveLocation != null) liveLocation.request()
+                        else recenterRequest += 1
+                    },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(end = 16.dp * scale)

@@ -61,6 +61,11 @@ internal class SettingsViewModel(
         mutableState.update { it.copy(mode = mode, saveStatus = it.saveStatus.afterEdit()) }
     }
 
+    fun onAvailableMinutesChange(minutes: Int) {
+        if (minutes !in 5..360) return
+        mutableState.update { it.copy(availableTime = DateTimeUnit.MINUTE * minutes, saveStatus = it.saveStatus.afterEdit()) }
+    }
+
     fun onUsernameChange(username: String) {
         mutableState.update { it.copy(username = username, saveStatus = it.saveStatus.afterEdit()) }
     }

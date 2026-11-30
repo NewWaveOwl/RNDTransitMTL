@@ -25,7 +25,8 @@ Open this repository folder in Android Studio, let Gradle sync, and install any 
 
 ## Build and launch Android in Android Studio
 
-In the repository root's **`gradle.properties`**, add your current server URL:
+Android debug and release builds default to the project's public routing tunnel.
+To use another server, set its address in the repository root's **`local.properties`**:
 
 ```properties
 # Local backend endpoint; replace YOUR-HOST with the launcher's Public HTTPS host
@@ -37,8 +38,10 @@ The endpoint is embedded at build time; an installed APK does not pick up later
 property edits. Leave personal/temporary endpoint edits uncommitted. Use the current
 launcher address rather than another developer's old `trycloudflare.com` URL.
 
-Without this setting, Android debug builds default to `http://10.0.2.2:18088` on
-the emulator's host PC. That default does not connect to a server on a second PC.
+For a custom debug endpoint served by a local backend without Supabase, set
+`generationRequiresAuth=false` in `local.properties` or pass
+`-PgenerationRequiresAuth=false`. Configured endpoints require a Supabase token
+by default. Release builds always require a token.
 
 Select the `androidApp` run configuration and an emulator or connected device, then click **Run**. This builds and installs the debug version from source.
 
@@ -60,8 +63,8 @@ to start OTP, the bridge and Ktor. Then, with an emulator running:
 .\backend\scripts\Install-GeneratedTripAndroid.ps1 -Emulator
 ```
 
-Use `-Phone` for an authorized USB phone. The helper embeds a local endpoint and
-uses `adb reverse`; it is separate from connecting to a server on another PC.
+Use `-Phone` for an authorized USB phone. The helper configures token-free
+generation against the local endpoint through `adb reverse`.
 
 ## Build and launch a release
 

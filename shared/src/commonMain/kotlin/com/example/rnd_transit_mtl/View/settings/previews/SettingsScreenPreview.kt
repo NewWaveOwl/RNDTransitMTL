@@ -24,7 +24,9 @@ fun SettingsScreenPreview() {
             onUsernameChange = {},
             onNewPasswordChange = {},
             onOpenTripPreferences = {},
-            onSave = {}
+            onSave = {},
+            shakeToOpenCompass = true,
+            onShakeToOpenCompassChange = {},
         )
     }
 }
@@ -36,6 +38,10 @@ fun GuestSettingsScreenPreview() {
         MainScreenKey,
         SettingsScreenKey
     ) {
-        GuestSettingsContent(onSignIn = {})
+        GuestSettingsContent(
+            onSignIn = {},
+            shakeToOpenCompass = false,
+            onShakeToOpenCompassChange = {},
+        )
     }
 }

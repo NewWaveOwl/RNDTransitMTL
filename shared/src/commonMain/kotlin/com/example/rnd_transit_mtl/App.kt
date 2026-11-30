@@ -1,5 +1,18 @@
 package com.example.rnd_transit_mtl
 
+import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
+import com.example.rnd_transit_mtl.data.trips.AchievementRepository
+import com.example.rnd_transit_mtl.data.trips.LocalProfileAchievementCache
+import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.ProfileAchievementCache
+import com.example.rnd_transit_mtl.data.trips.SupabaseAchievementRepository
+import com.example.rnd_transit_mtl.data.trips.WildModeAchievement
+import com.example.rnd_transit_mtl.View.landing.WebLandingPage
+import com.example.rnd_transit_mtl.View.landing.WebEntryHeader
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -40,6 +53,7 @@ import com.example.rnd_transit_mtl.data.generation.LocalBackendTripGenerator
 import com.example.rnd_transit_mtl.data.generation.rememberBackendTripGenerator
 import com.example.rnd_transit_mtl.data.trips.CloudTrips
 import com.example.rnd_transit_mtl.data.trips.FinalTripOutbox
+import com.example.rnd_transit_mtl.data.trips.GuestTripTransfers
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
 import com.example.rnd_transit_mtl.data.trips.TripRepository
@@ -48,9 +62,14 @@ import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
 import com.example.rnd_transit_mtl.data.group.SupabaseGroupRepository
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
 import com.example.rnd_transit_mtl.layout.MainLayout
+import com.example.rnd_transit_mtl.layout.aboveNavigationBar
 import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
+import com.example.rnd_transit_mtl.View.compass.TripShakeEffect
+import com.example.rnd_transit_mtl.View.compass.ShakeDetector
+import com.example.rnd_transit_mtl.View.compass.CompassShakePreference
+import com.example.rnd_transit_mtl.navigation.CompassScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
@@ -68,6 +87,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalSharedTransit
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.DebugModeDialog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import com.example.rnd_transit_mtl.data.accounts.AccountRepository
 import com.example.rnd_transit_mtl.data.accounts.LocalAccountRepository
 import com.example.rnd_transit_mtl.state.refresh.rememberInactivityRefresh
@@ -88,13 +108,16 @@ private data class TransportData(
  */
 @Composable
 fun App(
-    generationEndpoint: String? = null
+    generationEndpoint: String? = null,
+    generationRequiresAuth: Boolean = true,
 ) {
     App(
         authRepository = remember { SupabaseAuthRepository() },
         generationEndpoint = generationEndpoint,
         tripRepository = { SupabaseTripRepository(it) },
         groupRepository = { SupabaseGroupRepository(it) },
+        generationRequiresAuth = generationRequiresAuth,
+        achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
     )
 }
 
@@ -104,9 +127,12 @@ internal fun App(
     generationEndpoint: String? = null,
     tripRepository: ((UserId) -> TripRepository)? = null,
     groupRepository: ((UserId) -> GroupRepository)? = null,
+    generationRequiresAuth: Boolean = true,
+    achievementRepository: AchievementRepository? = null,
 ) {
-    val backendGenerator = rememberBackendTripGenerator(generationEndpoint)
+    val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
+    val compassShake = remember { CompassShakePreference() }
 
     var transportData by remember {
         mutableStateOf<TransportData?>(null)
@@ -144,6 +170,33 @@ internal fun App(
         saver = SessionTripsStores.Saver
     ) {
         SessionTripsStores()
+    }
+
+    val guestTransfers = remember(tripRepository != null) {
+        tripRepository?.let { GuestTripTransfers() }
+    }
+    val guestStore = remember(guestTransfers, sessionStores) {
+        sessionStores.forIdentity("guest").also { guestTransfers?.restoreGuest(it) }
+    }
+    LaunchedEffect(guestTransfers, guestStore) {
+        if (guestTransfers != null) {
+            snapshotFlow {
+                val snapshot = guestStore.state.value
+                Triple(snapshot.completedTrips, snapshot.cancelledTrips, snapshot.guestAchievements)
+            }.collect {
+                guestTransfers.saveGuest(guestStore)
+            }
+        }
+    }
+    val signupAuth = remember(authRepository, guestTransfers, guestStore) {
+        object : AuthRepository by authRepository {
+            override suspend fun signUp(email: String, password: String): Boolean {
+                if (guestTransfers == null) return authRepository.signUp(email, password)
+                return guestTransfers.signUp(email, guestStore) { token ->
+                    authRepository.signUp(email, password, token)
+                }
+            }
+        }
     }
 
     var lastSignedIdentity by rememberSaveable {
@@ -201,20 +254,36 @@ internal fun App(
                 Navigator(backStack)
             }
             val tripsStore = remember(sessionStores, identity) {
-                sessionStores.forIdentity(identity)
+                if (identity == "guest") guestStore else sessionStores.forIdentity(identity)
             }
 
             val owner = (accountSession.value as? AccountSession.SignedIn)
                 ?.userId
+            val achievementCache = remember(identity, achievementRepository) {
+                achievementRepository?.let { ProfileAchievementCache(identity, it) }
+            }
+            val wildAchievement = remember(identity) { WildModeAchievement(identity) }
+            val wildAwardPending = wildAchievement.needsSync
+            LaunchedEffect(owner, achievementRepository, wildAwardPending, achievementCache) {
+                if (owner == null || achievementRepository == null || !wildAwardPending) return@LaunchedEffect
+                var retryDelay = 2_000L
+                while (!tryCloudAction { achievementRepository.recordWildModeCompletion(owner) }) {
+                    delay(retryDelay)
+                    retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
+                }
+                achievementCache?.invalidate()
+                wildAchievement.acknowledgeSync()
+            }
 
-            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox) {
+            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox, achievementCache) {
                 if (owner == null || tripRepository == null) {
                     null
                 } else {
                     outbox?.bind(owner, tripsStore)
                     CloudTrips(
                         tripRepository(UserId(owner)),
-                        tripsStore
+                        tripsStore,
+                        onAchievementProgressChanged = { achievementCache?.invalidate() },
                     )
                 }
             }
@@ -248,6 +317,30 @@ internal fun App(
                     listOf(trips.activeTrip?.trip?.id, trips.activeTrip?.trip?.groupTripId) +
                         trips.completedTrips.map { it.id } + trips.cancelledTrips.map { it.id }
                 }.collect { viewModel.onTripsChanged() }
+            }
+            var transferStatus by remember(owner) { mutableStateOf<String?>(null) }
+            var transferRetry by remember(owner) { mutableStateOf(0) }
+            val signedIn = accountSession.value as? AccountSession.SignedIn
+            LaunchedEffect(signedIn, cloudTrips, transferRetry) {
+                if (signedIn == null || guestTransfers == null || cloudTrips == null) return@LaunchedEffect
+                var retryDelay = 2_000L
+                while (true) {
+                    val transferred = tryCloudAction {
+                        val pending = guestTransfers.forAccount(signedIn, guestStore)
+                        if (pending.isNotEmpty()) transferStatus = "Transferring your guest trips and reviews…"
+                        for (transfer in pending) {
+                            cloudTrips.importGuestTrips(transfer)
+                            guestTransfers.acknowledge(transfer)
+                        }
+                    }
+                    if (transferred) {
+                        transferStatus = null
+                        break
+                    }
+                    transferStatus = "Your guest saves are on this device. Transfer will retry automatically."
+                    delay(retryDelay)
+                    retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
+                }
             }
 
             val inactivityRefresh = rememberInactivityRefresh(identity) {
@@ -292,9 +385,11 @@ internal fun App(
                 LocalNavigator provides navigator,
                 LocalTripsStore provides tripsStore,
                 LocalCloudTrips provides cloudTrips,
+                LocalProfileAchievementCache provides achievementCache,
+                LocalWildModeAchievement provides wildAchievement,
                 LocalTripNavigation provides tripNavigation,
                 LocalNicknameSession provides appNicknameSession,
-                LocalAuthRepository provides authRepository,
+                LocalAuthRepository provides signupAuth,
                 LocalAccountSession provides accountSession.value,
                 LocalAccountRepository provides accountRepository,
                 LocalTogetherViewModel provides togetherViewModel,
@@ -310,40 +405,30 @@ internal fun App(
                     showAccountScreen ||
                     navigationOwner != identity
                 ) {
-                    val mapHost = LocalSharedTransitMapHost.current
-
-                    Box(Modifier.fillMaxSize()) {
-                        mapHost?.invoke(
-                            Modifier.matchParentSize(),
-                            false
-                        )
-
-                        when {
-                            accountSession.value == AccountSession.Restoring -> {
-                                androidx.compose.material3.CircularProgressIndicator()
-                            }
-
-                            showAccountScreen -> {
-                                val authViewModel = viewModel {
-                                    AuthViewModel(authRepository)
-                                }
-
-                                MainLayout(showTopBar = false) {
-                                    AuthScreen(
-                                        authViewModel,
-                                        onContinueAsGuest = {
-                                            continueAsGuest = true
-                                            appNicknameSession.signIn("Guest")
-                                        }
-                                    )
+                    AppSessionGate(
+                        isRestoring = accountSession.value == AccountSession.Restoring,
+                        showAccountScreen = showAccountScreen,
+                        authRepository = signupAuth,
+                        onContinueAsGuest = {
+                            continueAsGuest = true
+                            appNicknameSession.signIn("Guest")
+                        },
+                    )
+                } else {
+                    val activeTripId = tripsStore.activeTrip?.id
+                    if (activeTripId != null) {
+                        key(activeTripId) {
+                            val detector = remember { ShakeDetector() }
+                            if (compassShake.enabled && navigator.current != CompassScreenKey) {
+                                TripShakeEffect(detector) {
+                                    if (compassShake.enabled && tripsStore.activeTrip?.id == activeTripId) {
+                                        navigator.open(CompassScreenKey)
+                                    }
                                 }
                             }
-
-                            else -> Unit
                         }
                     }
-                } else {
-                    MainLayout {
+                    MainLayout(contentHandlesBarPadding = true) {
                         Box(Modifier.fillMaxSize()) {
                             val pending =
                                 tripsStore.state.value.pendingFinalTripIds
@@ -372,12 +457,24 @@ internal fun App(
                                 transportTypes = transportData?.types,
                                 transportRoutes = transportData?.routes,
                                 loadingError = loadingError,
+                                shakeToOpenCompass = compassShake.enabled,
+                                onShakeToOpenCompassChange = compassShake::updateEnabled,
                             )
 
                             // Save status must not reserve a strip below the shared header.
-                            if (cloudTrips != null && pending.isNotEmpty() && saveFailed) {
+                            val guestStatus = transferStatus
+                            if (guestStatus != null) {
                                 Snackbar(
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
+                                    action = {
+                                        TextButton(onClick = { transferRetry++ }) { Text("Retry") }
+                                    }
+                                ) {
+                                    Text(guestStatus)
+                                }
+                            } else if (cloudTrips != null && pending.isNotEmpty() && saveFailed) {
+                                Snackbar(
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
                                         TextButton(onClick = { retry++ }) { Text("Retry") }
                                     }
@@ -392,6 +489,43 @@ internal fun App(
                 }
                 DebugModeDialog(debugMode)
             }
+        }
+    }
+}
+
+/** Hosts the parked shared map alongside the session-restoring indicator or authentication screen. */
+@Composable
+private fun AppSessionGate(
+    isRestoring: Boolean,
+    showAccountScreen: Boolean,
+    authRepository: AuthRepository,
+    onContinueAsGuest: () -> Unit,
+) {
+    val mapHost = LocalSharedTransitMapHost.current
+    Box(Modifier.fillMaxSize()) {
+        mapHost?.invoke(Modifier.matchParentSize(), false)
+        when {
+            isRestoring -> CircularProgressIndicator()
+            showAccountScreen -> {
+                val authViewModel = viewModel { AuthViewModel(authRepository) }
+                if (LocalBrowserLayout.current) {
+                    var showLogin by rememberSaveable { mutableStateOf(false) }
+                    if (showLogin) {
+                        val authState by authViewModel.state.collectAsStateWithLifecycle()
+                        Column(Modifier.fillMaxSize()) {
+                            WebEntryHeader("Back", onAction = { showLogin = false }, enabled = !authState.submitting)
+                            Box(Modifier.fillMaxWidth().weight(1f)) {
+                                AuthScreen(authViewModel, onContinueAsGuest = onContinueAsGuest)
+                            }
+                        }
+                    } else {
+                        WebLandingPage(onSignIn = { showLogin = true }, onContinueAsGuest = onContinueAsGuest)
+                    }
+                } else MainLayout(showTopBar = false) {
+                    AuthScreen(authViewModel, onContinueAsGuest = onContinueAsGuest)
+                }
+            }
+            else -> Unit
         }
     }
 }

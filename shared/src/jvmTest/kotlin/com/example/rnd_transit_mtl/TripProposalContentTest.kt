@@ -117,7 +117,9 @@ class TripProposalContentTest {
             assertFalse(reviewedHistoryPreviewTrip.description in texts)
             assertFalse("Trip destination" in texts)
             assertEquals(1, texts.count { it == "Starting point" })
-            assertEquals(1, texts.count { it == proposal.selectedTransports.joinToString(" + ") { mode -> mode.label } })
+            assertEquals(1, texts.count { it == "Walking" })
+            assertEquals(1, texts.count { it == "30 min" })
+            assertFalse("Bus" in texts)
             val editor = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.first {
                 it.config.getOrNull(SemanticsActions.SetText) != null
             }

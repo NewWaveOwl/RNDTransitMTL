@@ -34,6 +34,24 @@ internal class SupabaseTripRepository(
             "group_trip:group_trips(${SHARED_ROUTE_FIELDS.joinToString(",")})"
     )
     private val writeJson = Json { encodeDefaults = true }
+    // The shared database can add columns (such as group_trip_id) before this
+    // client uses them. History and save read-back both select the full row.
+    private val readJson = Json { ignoreUnknownKeys = true }
+
+    override suspend fun importGuestTrips(transfer: GuestTripTransfer) {
+        require(transfer.owner == ownerId.value)
+        require(transfer.trips.all { it.ownerId == null })
+        client.postgrest.rpc(
+            "import_guest_trips",
+            JsonObject(
+                mapOf(
+                    "p_owner" to JsonPrimitive(ownerId.value),
+                    "p_transfer" to JsonPrimitive(transfer.token),
+                    "p_trips" to writeJson.encodeToJsonElement(transfer.trips.map { it.toDto() }),
+                )
+            ),
+        )
+    }
 
     override suspend fun saveFinalTrip(trip: Trip): Trip {
         require(trip.status == TripStatus.Completed ||
@@ -144,7 +162,7 @@ internal class SupabaseTripRepository(
             } else {
                 row
             }
-            withSharedRoute(withReview)?.let { Json.decodeFromJsonElement<TripDto>(it) }
+            withSharedRoute(withReview)?.let { readJson.decodeFromJsonElement<TripDto>(it) }
         }
 
     /**

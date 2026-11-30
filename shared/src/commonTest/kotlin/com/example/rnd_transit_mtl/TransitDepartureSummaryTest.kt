@@ -63,10 +63,10 @@ class TransitDepartureSummaryTest {
         assertEquals("Bus 1 in 20 min (16:45)", transitDepartureSummary(leg(name = "1"), null, now))
     }
 
-    @Test fun missingNamesAndTimesHaveReadableFallbacks() {
+    @Test fun unavailableDeparturesOnlyShowTheTransitLine() {
         assertEquals("Bus Orange in 20 min (16:45)", transitDepartureSummary(leg(name = ""), "Orange", now))
-        assertEquals("Bus - time unavailable", transitDepartureSummary(leg(null, null), null, now))
-        assertEquals("Bus 411 - time unavailable", transitDepartureSummary(leg(timing.copy(
+        assertEquals("Bus", transitDepartureSummary(leg(null, null), null, now))
+        assertEquals("Bus 411", transitDepartureSummary(leg(timing.copy(
             scheduledDeparture = "invalid")), null, now))
     }
 }
