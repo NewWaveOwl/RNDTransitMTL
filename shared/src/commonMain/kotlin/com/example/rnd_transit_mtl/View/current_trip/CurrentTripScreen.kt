@@ -21,6 +21,7 @@ import com.example.rnd_transit_mtl.ViewModels.current_trip.CurrentTripLocationVi
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnPhase
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnTransportCatalogue
 import com.example.rnd_transit_mtl.ViewModels.current_trip.ReturnTripViewModel
+import com.example.rnd_transit_mtl.ViewModels.current_trip.liveGroupSection
 import com.example.rnd_transit_mtl.ViewModels.together.LocalTogetherViewModel
 import com.example.rnd_transit_mtl.ViewModels.together.PlannerGroupGate
 import com.example.rnd_transit_mtl.ViewModels.together.plannerGroupGate
@@ -100,7 +101,8 @@ fun CurrentTripScreen(
     }
     val returnState by returnModel.state.collectAsStateWithLifecycle()
     // Only the group's host starts trips, and a group trip ends with the group.
-    val togetherState = LocalTogetherViewModel.current?.state?.collectAsStateWithLifecycle()?.value
+    val togetherViewModel = LocalTogetherViewModel.current
+    val togetherState = togetherViewModel?.state?.collectAsStateWithLifecycle()?.value
     val signedInUser = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
     val returnUnavailableMessage = when {
         completedTrip?.groupTripId != null ->
@@ -348,6 +350,8 @@ fun CurrentTripScreen(
             onRequestLocation = { location?.request() },
             locationState = mapTripLocationState(simulationEnabled, locationState),
             staleMessage = resolveTripStaleMessage(simulationEnabled, locationState),
+            groupSection = liveGroupSection(storedTrip, togetherState, signedInUser),
+            onRetryGroup = togetherViewModel?.let { it::reload },
             modifier = modifier,
         )
     }
