@@ -94,7 +94,11 @@ class TogetherViewModelTest {
             return groupToReturn
         }
         override suspend fun leaveGroup(id: GroupId) { left++ }
-        override suspend fun shareTrip(id: GroupId, trip: Trip): GroupTripId = GroupTripId("shared-route")
+        var shareGate: CompletableDeferred<Unit>? = null
+        override suspend fun shareTrip(id: GroupId, trip: Trip): GroupTripId {
+            shareGate?.await()
+            return GroupTripId("shared-route")
+        }
         override suspend fun startGroupTrip(id: GroupTripId): Trip = checkNotNull(memberTrip)
         override suspend fun finishGroupTrip(id: GroupTripId) { finished += id }
         override suspend fun participants(ids: Set<GroupTripId>) = emptyMap<GroupTripId, List<GroupParticipant>>()
@@ -224,6 +228,25 @@ class TogetherViewModelTest {
 
             assertEquals(shared, store.snapshot().activeTrip?.trip?.groupTripId)
             assertEquals(shared, viewModel.state.value.group?.currentTripId)
+        }
+    }
+
+    @Test
+    fun aTripThatEndsWhileTheShareIsOnItsWayIsStillReportedAsFinished() {
+        val gate = CompletableDeferred<Unit>()
+        val repository = FakeGroupRepository(existing = group).apply { shareGate = gate }
+        val store = TripsStore(nowEpochMillis = { 2_000L }).apply { start(trip) }
+        withViewModel(repository, store) { viewModel ->
+            viewModel.shareActiveTrip(assertNotNull(store.snapshot().activeTrip).trip)
+            advanceUntilIdle()
+            // The host's trip completes before the share response arrives.
+            store.updateElapsed(trip.id, TRIP_SIMULATION_DURATION_MILLIS)
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf(shared), repository.finished, "The group must not wait for a host who finished")
+            assertEquals(shared, viewModel.state.value.group?.currentTripId)
+            assertNull(store.snapshot().completedTrips.single().groupTripId, "The ended trip stays a solo record")
         }
     }
 
