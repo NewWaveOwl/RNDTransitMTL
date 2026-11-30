@@ -32,6 +32,8 @@ import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.simulation.ActiveTripSimulation
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
+import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
+import com.example.rnd_transit_mtl.data.trips.suggestTripName
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
@@ -84,9 +86,14 @@ fun CurrentTripScreen(
     val completedTrip = currentState.completedTrips.firstOrNull { it.id == trip.id }
 
     val backend = LocalBackendTripGenerator.current
+    val cloudTrips = LocalCloudTrips.current
     val returnModel = viewModel(key = "trip-return:${trip.id.value}") {
         ReturnTripViewModel(tripsStore, trip.id, generate = { input, existingIds ->
-            backend?.generate(input, ReturnTransportCatalogue, existingIds)
+            backend?.generate(
+                input.copy(title = suggestTripName(tripsStore, cloudTrips)),
+                ReturnTransportCatalogue,
+                existingIds,
+            )
                 ?: TripGenerationResult.RoutingUnavailable(
                     "The return planner is not configured. Your completed trip is saved.",
                 )

@@ -31,6 +31,7 @@ internal data class WildExploration(
     val tripId: TripId? = null,
     val plannedMinutes: Int? = null,
     val walkingPreference: String? = null,
+    val title: String = "Wild Mode",
 ) {
     @OptIn(ExperimentalUuidApi::class)
     fun withTripId(): WildExploration = if (tripId == null) copy(tripId = TripId(Uuid.random().toString())) else this
@@ -47,7 +48,7 @@ internal data class WildExploration(
         return Trip(
             id = requireNotNull(tripId),
             status = TripStatus.Generated,
-            title = "Wild Mode",
+            title = title,
             description = "Wild Mode walk to a mystery point. Distance is measured along a straight line.",
             imageUrl = "",
             origin = origin,

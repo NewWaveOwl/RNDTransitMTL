@@ -40,7 +40,9 @@ import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.awaitFreshFix
 import com.example.rnd_transit_mtl.data.location.LOCATION_FIX_MAX_AGE_MILLIS
 import com.example.rnd_transit_mtl.data.location.PlannerLocation
+import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
+import com.example.rnd_transit_mtl.data.trips.suggestTripName
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
@@ -102,6 +104,7 @@ internal fun TransitOpeningScreen(
     val browserActions = com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions.current
     var compassGeneration by remember { mutableStateOf(false) }
     val tripsStore = LocalTripsStore.current
+    val cloudTrips = LocalCloudTrips.current
     val simulationEnabled = LocalDebugModeState.current?.simulationEnabled == true
     val liveMap = LocalTransitMap.current != null
     val location = LocalPlannerLocation.current
@@ -319,6 +322,7 @@ internal fun TransitOpeningScreen(
                 val destination = offer.destinations.random()
                 // Show one normal search sweep even when choosing an eligible point locally.
                 delay(TripSearchSweepMillis)
+                val title = suggestTripName(tripsStore, cloudTrips, proposal?.title)
                 if (latestDestinationActive && tripsStore.activeTrip == null &&
                     tripsStore.pendingReviewTripId == null && proposalGuard.complete(token, null)
                 ) {
@@ -328,6 +332,7 @@ internal fun TransitOpeningScreen(
                         startedAtMillis = Clock.System.now().toEpochMilliseconds(),
                         plannedMinutes = offer.minutes,
                         walkingPreference = offer.walkingPreference,
+                        title = title,
                     )
                     failureName = null
                     failureMessage = ""
@@ -401,7 +406,7 @@ internal fun TransitOpeningScreen(
                         generationBounds = generationBounds ?: if (onReturnToMap != null) TripGenerationBounds() else null,
                         location = location,
                         transportTypes = transportTypes,
-                        completedTripsCount = tripsStore.completedTrips.size,
+                        suggestTitle = { suggestTripName(tripsStore, cloudTrips, proposal?.title) },
                         sampleOutcome = sampleOutcome,
                         onDefaultOriginResolved = {
                             plannerViewModel.setDefaultOrigin(it)

@@ -1,9 +1,11 @@
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.trip
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,12 +13,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
@@ -32,6 +43,10 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.painterResource
+import rnd_transit_mtl.shared.generated.resources.Res
+import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_down
+import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
 
 // Layout settings — dp limits for the saved-trip details map badge and bottom sheet.
 private val V3DetailsMaximumPanelHeight = 330.dp
@@ -51,7 +66,9 @@ private val V3DetailsPanelSpacing = 12.dp
  * @param modifier Configuration applied to the root layout.
  * @param enabled Whether map and action controls accept interaction.
  * @param errorMessage Optional error message shown above the action buttons.
- * @param onReview Opens the saved trip's review editor; null omits the action when navigation is unavailable.
+ * @param onReview Opens the saved trip's review editor when available.
+ * @param onTripSettings Opens metadata settings for this saved trip.
+ * @param onDeleteReview Requests deletion of this trip's review.
  */
 @Composable
 fun TripDetailsV3(
@@ -63,6 +80,8 @@ fun TripDetailsV3(
     enabled: Boolean = true,
     errorMessage: String? = null,
     onReview: (() -> Unit)? = null,
+    onTripSettings: (() -> Unit)? = null,
+    onDeleteReview: (() -> Unit)? = null,
 ) {
     val liveMap = LocalTransitMap.current != null
     Column(modifier.fillMaxSize().background(TransitWhite)) {
@@ -78,6 +97,8 @@ fun TripDetailsV3(
             enabled = enabled,
             errorMessage = errorMessage,
             onReview = onReview,
+            onTripSettings = onTripSettings,
+            onDeleteReview = onDeleteReview,
             onRepeat = onRepeat,
             onEditCopy = onEditCopy,
         )
@@ -170,53 +191,77 @@ private fun TripDetailsSummaryPanel(
     onReview: (() -> Unit)?,
     onRepeat: () -> Unit,
     onEditCopy: () -> Unit,
+    onTripSettings: (() -> Unit)?,
+    onDeleteReview: (() -> Unit)?,
 ) {
+    var expanded by rememberSaveable(trip.id.value) { mutableStateOf(true) }
     Column(
         Modifier
             .fillMaxWidth()
             .heightIn(max = V3DetailsMaximumPanelHeight)
             .background(TransitComplementary)
-            .verticalScroll(rememberScrollState())
             .padding(V3SectionPadding),
         verticalArrangement = Arrangement.spacedBy(V3DetailsPanelSpacing),
     ) {
-        Text(
-            "${trip.title} · #${trip.id.value.takeLast(3)}",
-            color = TransitWhite,
-            fontSize = 25.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        val cancelled = trip.status == TripStatus.Cancelled
-        Text(
-            "${if (cancelled) "Cancelled" else "Completed"} · $completedLabel",
-            color = TransitSelected,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            "${trip.plannedMinutes} min · ${v3DistanceText(trip)} · ${v3TransportText(trip)}",
-            color = TransitWhite,
-            fontSize = 18.sp,
-        )
-
-        val review = trip.review
-        if (!cancelled) {
-            TripReviewSummary(review = review, linksEnabled = enabled)
-        }
-
-        V3Error(errorMessage)
-        if (onReview != null) {
-            V3Button(
-                label = if (review == null) "Review trip" else "Edit review",
-                onClick = onReview,
-                enabled = enabled,
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .clickable(
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClickLabel = if (expanded) "Collapse trip information" else "Expand trip information",
+                    onClick = { expanded = !expanded },
+                ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    trip.title,
+                    color = TransitWhite,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "${trip.plannedMinutes} min · ${v3DistanceText(trip)}",
+                    color = TransitWhite,
+                    fontSize = 18.sp,
+                )
+            }
+            Icon(
+                painterResource(if (expanded) Res.drawable.ic_arrow_drop_up else Res.drawable.ic_arrow_drop_down),
+                contentDescription = null,
+                tint = TransitWhite,
             )
         }
-        V3Button("Repeat as a new trip", onRepeat, enabled)
-        V3Button("Edit a copy of these settings", onEditCopy, enabled, true)
-        Text(
-            "Repeat and edit a copy create new trips.",
-            color = TransitWhite,
-            fontSize = 12.sp,
-        )
+
+        if (expanded) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(V3DetailsPanelSpacing),
+            ) {
+                val cancelled = trip.status == TripStatus.Cancelled
+                Text(
+                    "${if (cancelled) "Cancelled" else "Completed"} · $completedLabel",
+                    color = TransitSelected,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(v3TransportText(trip), color = TransitWhite, fontSize = 18.sp)
+                if (onTripSettings != null) V3Button("Trip settings", onTripSettings, enabled, true)
+                val review = trip.review
+                if (!cancelled) TripReviewSummary(review = review, linksEnabled = enabled)
+
+                V3Error(errorMessage)
+                if (onReview != null) {
+                    V3Button(if (review == null) "Review trip" else "Edit review", onReview, enabled)
+                }
+                if (onDeleteReview != null) V3Button("Delete review", onDeleteReview, enabled, true)
+                V3Button("Repeat as a new trip", onRepeat, enabled)
+                V3Button("Edit a copy of these settings", onEditCopy, enabled, true)
+                Text("Repeat and edit a copy create new trips.", color = TransitWhite, fontSize = 12.sp)
+            }
+        }
     }
 }

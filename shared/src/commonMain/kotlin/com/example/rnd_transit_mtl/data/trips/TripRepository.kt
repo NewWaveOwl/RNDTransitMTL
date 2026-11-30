@@ -12,6 +12,7 @@ internal interface TripRepository {
 
     /** Returns the signed-in owner's completed and cancelled trips. */
     suspend fun listHistory(): List<Trip>
+    suspend fun listHistoryTitles(): List<String> = listHistory().map(Trip::title)
 
     /** Returns null if this trip is absent from the owner's History. */
     suspend fun getTrip(id: TripId): Trip?
