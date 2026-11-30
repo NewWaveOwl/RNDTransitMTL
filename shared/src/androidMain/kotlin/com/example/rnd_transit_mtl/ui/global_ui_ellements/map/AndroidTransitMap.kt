@@ -162,6 +162,10 @@ fun ProvideAndroidTransitMap(
                 },
             )
         }
+        // Location permission granted mid-trip: start the background service a missing permission blocked.
+        LaunchedEffect(backgroundTracking, session.permitted) {
+            if (session.permitted) backgroundTracking.onLocationPermissionChanged()
+        }
         val tripFlowMap = remember(styleUrl, session) {
             movableContentOf { data: TransitMapData, modifier: Modifier, active: Boolean ->
                 AndroidTransitMap(data, styleUrl, session, modifier, active = active, onFirstFrame = { latestMapReady() })

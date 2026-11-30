@@ -48,16 +48,18 @@ class GroupTripLocationService : Service() {
          * Starts the service, if the app has location permission.
          *
          * @param context Any context of the app.
+         * @return True if the service was started; false if location permission is missing or Android
+         * refused, so the caller retries later.
          */
-        fun start(context: Context) {
+        fun start(context: Context): Boolean {
             val permitted = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                 .any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
-            if (!permitted) return
+            if (!permitted) return false
             val intent = Intent(context, GroupTripLocationService::class.java)
-            runCatching {
+            return runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
                 else context.startService(intent)
-            }
+            }.isSuccess
         }
 
         /**
@@ -100,7 +102,8 @@ class GroupTripLocationService : Service() {
 
 /**
  * Android [BackgroundTracking]: runs [GroupTripLocationService] and keeps the location session
- * collecting while the app is in the background.
+ * collecting while the app is in the background. A start blocked by missing location permission is
+ * retried through [onLocationPermissionChanged].
  *
  * @param context Application context.
  * @param setSessionTracking Tells the location session to keep collecting after the app stops.
@@ -109,24 +112,24 @@ class GroupTripLocationService : Service() {
  */
 internal class AndroidBackgroundTracking(
     private val context: Context,
-    private val setSessionTracking: (Boolean) -> Unit,
+    setSessionTracking: (Boolean) -> Unit,
     private val askNotificationPermission: () -> Unit,
 ) : BackgroundTracking {
-    private var active = false
-
-    override fun keepTracking(active: Boolean) {
-        if (active == this.active) return
-        this.active = active
-        setSessionTracking(active)
-        if (active) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+    private val controller = BackgroundTrackingController(
+        startService = { GroupTripLocationService.start(context) },
+        stopService = { GroupTripLocationService.stop(context) },
+        onActiveChanged = { active ->
+            setSessionTracking(active)
+            if (active && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
                 askNotificationPermission()
             }
-            GroupTripLocationService.start(context)
-        } else {
-            GroupTripLocationService.stop(context)
-        }
-    }
+        },
+    )
+
+    override fun keepTracking(active: Boolean) = controller.keepTracking(active)
+
+    /** Call when location permission may have changed: a start it blocked is retried. */
+    fun onLocationPermissionChanged() = controller.retry()
 }
