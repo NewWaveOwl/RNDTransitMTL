@@ -45,6 +45,7 @@ internal fun GroupSharingNotice(
     val (text, action) = when (status) {
         SharingStatus.Off -> return
         SharingStatus.Sharing -> "Sharing your location with the group" to ("Stop sharing" to onStop)
+        SharingStatus.Stopping -> "Stopping location sharing…" to ("Share again" to onResume)
         SharingStatus.Stopped -> "Location sharing is off" to ("Share again" to onResume)
         SharingStatus.Unavailable -> "Can't share your location right now" to ("Stop sharing" to onStop)
     }

@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl
 
+import com.example.rnd_transit_mtl.ViewModels.together.DELETE_RETRY_MILLIS
 import com.example.rnd_transit_mtl.ViewModels.together.GroupLocationsUiState
 import com.example.rnd_transit_mtl.ViewModels.together.GroupLocationsViewModel
 import com.example.rnd_transit_mtl.ViewModels.together.needsBackgroundTracking
@@ -66,6 +67,7 @@ class GroupLocationsViewModelTest {
     private class FakeLocations : GroupRepository {
         val shares = mutableListOf<Share>()
         var stops = 0
+        var stopFailuresLeft = 0
         var shareFailure: GroupFailure? = null
         var shareGate: CompletableDeferred<Unit>? = null
         val live = MutableSharedFlow<LocationSync>(replay = 4)
@@ -76,7 +78,13 @@ class GroupLocationsViewModelTest {
             shareGate?.await()
             shares += Share(id, point, accuracyMeters, simulated)
         }
-        override suspend fun stopSharingLocation(id: GroupId) { stops++ }
+        override suspend fun stopSharingLocation(id: GroupId) {
+            stops++
+            if (stopFailuresLeft > 0) {
+                stopFailuresLeft--
+                throw GroupFailure.Network()
+            }
+        }
         override fun observeLocations(id: GroupId): Flow<LocationSync> { followed += id; return live }
 
         override suspend fun currentGroup(): Group? = null
@@ -179,6 +187,37 @@ class GroupLocationsViewModelTest {
             assertEquals(1, repository.shares.size)
             assertEquals(2, repository.stops)
             assertEquals(SharingStatus.Stopped, viewModel.state.value.sharing)
+        }
+
+    @Test
+    fun aStopThatFailsOfflineStaysPendingAndIsRetriedUntilAcknowledged() =
+        withViewModel(storeWith(groupTrip)) { viewModel, repository, setClock ->
+            viewModel.onGroupChanged(group)
+            repository.stopFailuresLeft = 2
+            viewModel.stopSharing()
+            advanceUntilIdle()
+            // Nothing is sent any more, but the screen doesn't claim the position is gone.
+            assertEquals(SharingStatus.Stopping, viewModel.state.value.sharing)
+            assertFalse(needsBackgroundTracking(viewModel.state.value, simulationEnabled = false))
+
+            setClock(100_000L + DELETE_RETRY_MILLIS - 1)
+            viewModel.onPosition(here, 5.0, simulated = false)
+            advanceUntilIdle()
+            assertEquals(1, repository.stops, "Retries wait between attempts")
+
+            setClock(100_000L + DELETE_RETRY_MILLIS)
+            viewModel.onPosition(here, 5.0, simulated = false)
+            advanceUntilIdle()
+            assertEquals(2, repository.stops)
+            assertEquals(SharingStatus.Stopping, viewModel.state.value.sharing)
+
+            // Back online: a location update triggers the next retry, which is acknowledged.
+            setClock(100_000L + 2 * DELETE_RETRY_MILLIS)
+            repository.live.emit(LocationSync.Live(emptyList()))
+            advanceUntilIdle()
+            assertEquals(3, repository.stops)
+            assertEquals(SharingStatus.Stopped, viewModel.state.value.sharing)
+            assertTrue(repository.shares.isEmpty(), "Nothing was sent after Stop")
         }
 
     @Test

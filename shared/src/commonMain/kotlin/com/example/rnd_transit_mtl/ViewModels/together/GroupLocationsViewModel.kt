@@ -30,7 +30,13 @@ enum class SharingStatus {
     /** On the group trip and sharing. */
     Sharing,
 
-    /** On the group trip, but the user chose Stop sharing. */
+    /**
+     * The user chose Stop sharing: nothing more is sent, but the server hasn't confirmed deleting the
+     * last position yet. The delete is retried until it's acknowledged (PR #124 review).
+     */
+    Stopping,
+
+    /** On the group trip, the user chose Stop sharing, and the server deleted their position. */
     Stopped,
 
     /** On the group trip, but the last send failed; the next reading retries. */
@@ -75,6 +81,10 @@ internal class GroupLocationsViewModel(
     private var lastSent: SentLocation? = null
     private var sending = false
     private var following: Job? = null
+    /** The group whose position delete hasn't been acknowledged yet, after Stop sharing. */
+    private var pendingDelete: GroupId? = null
+    private var deleting = false
+    private var lastDeleteAttempt = Long.MIN_VALUE
 
     /**
      * @param group The user's open group, or null once there is none.
@@ -96,6 +106,7 @@ internal class GroupLocationsViewModel(
      * @param simulated True when the position comes from trip simulation.
      */
     fun onPosition(point: GeoPoint, accuracyMeters: Double?, simulated: Boolean) {
+        retryPendingDelete()
         val groupId = group?.id ?: return
         if (onTrip == null || stoppedFor == onTrip || sending) return
         val time = now()
@@ -118,6 +129,7 @@ internal class GroupLocationsViewModel(
             if (stoppedFor == trip) {
                 // The user stopped while this send was on its way, and it may have landed after
                 // the stop's delete: delete again so the position doesn't come back.
+                pendingDelete = groupId
                 deleteSharedLocation(groupId)
             } else if (onTrip != null) {
                 mutableState.update { it.copy(sharing = status) }
@@ -130,17 +142,38 @@ internal class GroupLocationsViewModel(
         val trip = onTrip ?: return
         val groupId = group?.id ?: return
         stoppedFor = trip
-        mutableState.update { it.copy(sharing = SharingStatus.Stopped) }
+        pendingDelete = groupId
+        mutableState.update { it.copy(sharing = SharingStatus.Stopping) }
         viewModelScope.launch { deleteSharedLocation(groupId) }
     }
 
-    /** Best effort: if it fails, the old position simply turns stale for the others. */
+    /**
+     * Retries a delete that wasn't acknowledged, at most every [DELETE_RETRY_MILLIS]. Called on every
+     * position tick and every location update, so it also runs once the connection is back.
+     */
+    private fun retryPendingDelete() {
+        val groupId = pendingDelete ?: return
+        if (deleting || now() - lastDeleteAttempt < DELETE_RETRY_MILLIS) return
+        viewModelScope.launch { deleteSharedLocation(groupId) }
+    }
+
+    /** Deletes the user's shared position; only an acknowledged delete clears the pending state. */
     private suspend fun deleteSharedLocation(groupId: GroupId) {
+        if (deleting) return
+        deleting = true
+        lastDeleteAttempt = now()
         try {
             repository.stopSharingLocation(groupId)
+            if (pendingDelete == groupId) pendingDelete = null
+            mutableState.update {
+                if (it.sharing == SharingStatus.Stopping) it.copy(sharing = SharingStatus.Stopped) else it
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
+            // Kept pending: the next position tick or location update retries it.
+        } finally {
+            deleting = false
         }
     }
 
@@ -148,6 +181,7 @@ internal class GroupLocationsViewModel(
     fun resumeSharing() {
         if (onTrip == null) return
         stoppedFor = null
+        pendingDelete = null
         lastSent = null
         mutableState.update { it.copy(sharing = SharingStatus.Sharing) }
     }
@@ -173,13 +207,19 @@ internal class GroupLocationsViewModel(
         following = viewModelScope.launch {
             repository.observeLocations(current.id).collect { sync ->
                 when (sync) {
-                    is LocationSync.Live -> mutableState.update { it.copy(locations = sync.locations, reconnecting = false) }
+                    is LocationSync.Live -> {
+                        mutableState.update { it.copy(locations = sync.locations, reconnecting = false) }
+                        retryPendingDelete()
+                    }
                     LocationSync.Reconnecting -> mutableState.update { it.copy(reconnecting = true) }
                 }
             }
         }
     }
 }
+
+/** Retry an unacknowledged Stop sharing delete at most this often, in milliseconds. */
+internal const val DELETE_RETRY_MILLIS: Long = 3_000L
 
 /**
  * Whether the user's real position must keep going to the group with the app in the
