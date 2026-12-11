@@ -108,6 +108,7 @@ internal fun TransitOpeningScreen(
     sampleOutcome: Trip33Sample = Trip33Sample.Normal,
     plannerSession: MainPlannerSession = rememberMainPlannerSession(),
     onReturnToMap: (() -> Unit)? = null,
+    consumeRandomTripRequest: (() -> Unit)? = null,
 ) {
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current
     val webPlatform = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
@@ -388,9 +389,8 @@ internal fun TransitOpeningScreen(
         }
     }
 
-    fun performPrimaryAction() {
-        // A browser submit can commit a focused input in the same event, before recomposition.
-        val planner = plannerViewModel.uiState.value
+    // A browser submit can commit a focused input in the same event, before recomposition.
+    fun performPrimaryAction(planner: MainPlannerState = plannerViewModel.uiState.value) {
         val boundedMinutes = Trip.coercePlannedMinutes(planner.minutes)
         if (!latestDestinationActive || processingAction || recenterPending || generationJob?.isActive == true || pendingOpenTripId != null) {
             return
@@ -524,6 +524,16 @@ internal fun TransitOpeningScreen(
                 }
             }
         }
+    }
+
+    LaunchedEffect(consumeRandomTripRequest != null, isDestinationActive) {
+        if (!isDestinationActive || consumeRandomTripRequest == null) return@LaunchedEffect
+        consumeRandomTripRequest()
+        val randomizedPlanner = plannerViewModel.uiState.value.copy(
+            minutes = (4..12).random() * 5,
+            walkingPreference = MainPlannerViewModel.walkingPreferences.random(),
+        )
+        performPrimaryAction(randomizedPlanner)
     }
 
     var handledMapRequest by rememberSaveable { mutableStateOf(0) }

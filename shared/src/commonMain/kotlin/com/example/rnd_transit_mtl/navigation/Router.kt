@@ -22,7 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -39,6 +41,8 @@ import com.example.rnd_transit_mtl.View.about.AboutScreen
 import com.example.rnd_transit_mtl.View.authentication.AuthScreen
 import com.example.rnd_transit_mtl.View.compass.ActiveCompassScreen
 import com.example.rnd_transit_mtl.View.compass.CompassScreen
+import com.example.rnd_transit_mtl.View.compass.ShakeDetector
+import com.example.rnd_transit_mtl.View.compass.TripShakeEffect
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripScreen
 import com.example.rnd_transit_mtl.View.history.HistoryScreen
 import com.example.rnd_transit_mtl.View.main.MainScreen
@@ -76,6 +80,10 @@ private const val COMPASS_NAVIGATION_MILLIS = 480
 private const val PLANNER_MAP_CONTENT_KEY = "planner-map"
 private const val TRIP_MAP_CONTENT_KEY_PREFIX = "current-trip-map:"
 private val COMPASS_CONTENT_KEY = CompassScreenKey.toString()
+
+internal val LocalTripShakeEffect = compositionLocalOf<@Composable (ShakeDetector, () -> Unit) -> Unit> {
+    { detector, onShake -> TripShakeEffect(detector, onShake) }
+}
 
 val LocalNavigator = compositionLocalOf<Navigator> {
     error("Navigator must be provided by App.")
@@ -131,9 +139,28 @@ private fun DestinationDisplay(
     val sharedLiveMap = LocalTransitMap.current != null
     val hostedMap = LocalSharedTransitMapHost.current != null
     val mobileCompass = !LocalBrowserLayout.current
+    val onCompass = navigator.current == CompassScreenKey
     val plannerSession = rememberMainPlannerSession(
-        isExplorationVisible = navigator.current == MainScreenKey || navigator.current == CompassScreenKey,
+        isExplorationVisible = navigator.current == MainScreenKey || onCompass,
     )
+    val tripsStore = LocalTripsStore.current
+    val activeTripId = tripsStore.activeTrip?.id
+    val canStartRandomTrip = activeTripId == null && tripsStore.pendingReviewTripId == null &&
+        plannerSession.wildExploration == null
+    var randomTripRequested by remember(navigator) { mutableStateOf(false) }
+
+    LaunchedEffect(onCompass, canStartRandomTrip, shakeToOpenCompass) {
+        if (!onCompass || !canStartRandomTrip || !shakeToOpenCompass) randomTripRequested = false
+    }
+    val detector = remember(navigator, activeTripId) { ShakeDetector() }
+    if (shakeToOpenCompass && (!onCompass || canStartRandomTrip)) {
+        LocalTripShakeEffect.current(detector) onShake@{
+            if (!shakeToOpenCompass || tripsStore.activeTrip?.id != activeTripId) return@onShake
+            if (canStartRandomTrip && tripsStore.pendingReviewTripId == null) randomTripRequested = true
+            navigator.open(CompassScreenKey)
+        }
+    }
+
     val routeInsets = remember {
         NavEntryDecorator<NavKey> { entry ->
             val bars = LocalNavigationBarPadding.current
@@ -283,6 +310,9 @@ private fun DestinationDisplay(
                         transportRoutes = transportRoutes,
                         plannerSession = plannerSession,
                         isDestinationActive = navigator.current == CompassScreenKey,
+                        consumeRandomTripRequest = if (randomTripRequested && shakeToOpenCompass && canStartRandomTrip) {
+                            { randomTripRequested = false }
+                        } else null,
                         onReturnToMap = {
                             if (navigator.current == CompassScreenKey) {
                                 navigation.returnToPlanner(preserveReviewDraft = desktopLayout)
