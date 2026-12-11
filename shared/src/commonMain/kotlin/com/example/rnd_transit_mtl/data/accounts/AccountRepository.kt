@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 internal class AccountRepository(
     private val authenticatedUserId: UserId,
     private val client: SupabaseClient = SupabaseBackend.client,
+    private val onAccountDeleted: () -> Unit = {},
 ) : IAccountRepository {
 
     private val mutableAccount = MutableStateFlow<AccountDto?>(null)
@@ -26,6 +27,7 @@ internal class AccountRepository(
                 eq("user_id", authenticatedUserId.value)
             }
         }
+        onAccountDeleted()
     }
 
     override suspend fun updateAccount(account: AccountDto): Boolean {

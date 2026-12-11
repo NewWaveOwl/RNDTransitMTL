@@ -9,6 +9,7 @@ import com.example.rnd_transit_mtl.model.review.TripReview
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
 import com.example.rnd_transit_mtl.model.ids.TripId
@@ -20,11 +21,15 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 internal class SupabaseTripRepository(
     private val ownerId: UserId,
@@ -92,15 +97,67 @@ internal class SupabaseTripRepository(
         return stored
     }
 
-    override suspend fun listHistory(): List<Trip> =
+    override suspend fun listHistoryPage(after: TripHistoryCursor?): TripHistoryPage = coroutineScope {
+        // Each final status has its own end-time column. Merge their bounded results
+        // at the same cursor to preserve chronological order across both statuses.
+        val completed = async { historyRows("completed", "completed_at", after) }
+        val cancelled = async { historyRows("cancelled", "cancelled_at", after) }
+        val rows = (completed.await() + cancelled.await()).map { row ->
+            row to row.historyCursor()
+        }.sortedWith(
+            compareByDescending<Pair<JsonObject, TripHistoryCursor>> { Instant.parse(it.second.endedAt) }
+                .thenByDescending { Instant.parse(it.second.createdAt) }
+                .thenBy { it.second.id }
+        )
+        val page = rows.take(HISTORY_PAGE_SIZE)
+        TripHistoryPage(
+            trips = page.mapNotNull { (row, _) -> row.decodeTrip()?.requireTrip() },
+            // Hidden group routes can drop rows from the visible page. Advance by
+            // the queried rows so there is still a way to reach older trips.
+            next = if (rows.size > HISTORY_PAGE_SIZE) page.last().second else null,
+        )
+    }
+
+    override suspend fun profileTripTotals(): ProfileTripTotals =
+        client.postgrest.rpc("profile_trip_totals", JsonObject(mapOf("p_owner" to JsonPrimitive(ownerId.value))))
+            .decodeSingle<ProfileTripTotals>()
+
+    private fun JsonObject.historyCursor() = TripHistoryCursor(
+        endedAt = get("completed_at")?.jsonPrimitive?.contentOrNull
+            ?: getValue("cancelled_at").jsonPrimitive.content,
+        createdAt = getValue("created_at").jsonPrimitive.content,
+        id = getValue("id").jsonPrimitive.content,
+    )
+
+    private suspend fun historyRows(
+        status: String,
+        endColumn: String,
+        after: TripHistoryCursor?,
+    ): List<JsonObject> =
         client.from("trips").select(historyColumns) {
+            order(endColumn, Order.DESCENDING)
+            order("created_at", Order.DESCENDING)
+            order("id", Order.ASCENDING)
+            limit(HISTORY_PAGE_SIZE + 1L)
             filter {
                 eq("owner_id", ownerId.value)
-                isIn("status", finalStatuses)
+                eq("status", status)
+                if (after != null) {
+                    or {
+                        lt(endColumn, after.endedAt)
+                        and {
+                            eq(endColumn, after.endedAt)
+                            lt("created_at", after.createdAt)
+                        }
+                        and {
+                            eq(endColumn, after.endedAt)
+                            eq("created_at", after.createdAt)
+                            gt("id", after.id)
+                        }
+                    }
+                }
             }
-        }.data.decodeTrips()
-            .map { it.requireTrip() }
-            .sortedByDescending { it.completedAt ?: it.cancelledAt ?: it.createdAt }
+        }.data.decodeRows()
 
     override suspend fun listHistoryTitles(): List<String> = buildList {
         val pageSize = 500
@@ -173,19 +230,22 @@ internal class SupabaseTripRepository(
         }
     }
 
-    private fun String.decodeTrips(): List<TripDto> =
-        Json.parseToJsonElement(this).jsonArray.mapNotNull { element ->
-            val row = element.jsonObject
-            // The reverse relationship can be represented as an array by PostgREST.
-            val embeddedReview = row["review"]
-            val withReview = if (embeddedReview is JsonArray) {
-                check(embeddedReview.size <= 1) { "Multiple reviews for one trip." }
-                JsonObject(row + ("review" to (embeddedReview.singleOrNull() ?: JsonNull)))
-            } else {
-                row
-            }
-            withSharedRoute(withReview)?.let { readJson.decodeFromJsonElement<TripDto>(it) }
+    private fun String.decodeRows(): List<JsonObject> =
+        Json.parseToJsonElement(this).jsonArray.map { it.jsonObject }
+
+    private fun String.decodeTrips(): List<TripDto> = decodeRows().mapNotNull { it.decodeTrip() }
+
+    private fun JsonObject.decodeTrip(): TripDto? {
+        // The reverse relationship can be represented as an array by PostgREST.
+        val embeddedReview = get("review")
+        val withReview = if (embeddedReview is JsonArray) {
+            check(embeddedReview.size <= 1) { "Multiple reviews for one trip." }
+            JsonObject(this + ("review" to (embeddedReview.singleOrNull() ?: JsonNull)))
+        } else {
+            this
         }
+        return withSharedRoute(withReview)?.let { readJson.decodeFromJsonElement<TripDto>(it) }
+    }
 
     /**
      * Copies a group trip's shared route onto the member's own row.

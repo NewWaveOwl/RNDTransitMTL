@@ -24,7 +24,6 @@ import com.example.rnd_transit_mtl.ViewModels.history.groupSectionFor
 import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.tryCloudAction
-import com.example.rnd_transit_mtl.model.trip.Trip
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -51,20 +50,23 @@ fun HistoryScreen(
     val tripsStore = LocalTripsStore.current
     val cloud = LocalCloudTrips.current
     val scope = rememberCoroutineScope()
-    var cloudRecords by remember(cloud) { mutableStateOf(emptyList<Trip>()) }
+    val cloudPage = cloud?.historySnapshot
     var loadedRevision by remember(cloud) { mutableStateOf(-1) }
     var loading by remember(cloud) { mutableStateOf(cloud != null) }
-    var loadFailed by remember { mutableStateOf(false) }
-    var retry by remember { mutableStateOf(0) }
+    var loadFailed by remember(cloud) { mutableStateOf(false) }
+    var retry by remember(cloud) { mutableStateOf(0) }
+    var loadingMore by remember(cloud) { mutableStateOf(false) }
+    var loadMoreFailed by remember(cloud, cloudPage) { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
 
     LaunchedEffect(cloud, cloud?.revision, isDestinationActive, retry) {
         if (cloud != null && isDestinationActive) {
             loading = true
+            loadFailed = false
             try {
                 val requestedRevision = cloud.revision
                 loadFailed = !tryCloudAction {
-                    cloudRecords = cloud.history()
+                    cloud.history()
                     loadedRevision = requestedRevision
                 }
             } finally {
@@ -98,7 +100,7 @@ fun HistoryScreen(
         val localVisible = localRecords.filter {
             it.id in snapshot.pendingFinalTripIds || loadedRevision != cloud.revision
         }
-        (localVisible + cloudRecords).distinctBy { it.id }
+        (localVisible + cloudPage?.trips.orEmpty()).distinctBy { it.id }
     } else {
         localRecords
     }
@@ -179,10 +181,7 @@ fun HistoryScreen(
             removing = true
             scope.launch {
                 try {
-                    if (tryCloudAction {
-                        cloud.removeTrip(tripId)
-                        cloudRecords = cloudRecords.filterNot { it.id == tripId }
-                    }) {
+                    if (tryCloudAction { cloud.removeTrip(tripId) }) {
                         pendingRemovalId = null
                         errorMessage = null
                     } else {
@@ -251,6 +250,26 @@ fun HistoryScreen(
             actionsEnabled = isDestinationActive,
             errorMessage = errorMessage,
             isLoading = loading,
+            loadFailed = loadFailed,
+            isLoadingMore = loadingMore,
+            loadMoreFailed = loadMoreFailed,
+            onLoadMore = if (cloud != null && cloudPage?.next != null) {
+                {
+                    if (latestDestinationActive && !loading && !loadingMore) {
+                        loadingMore = true
+                        loadMoreFailed = false
+                        scope.launch {
+                            try {
+                                loadMoreFailed = !tryCloudAction { cloud.loadMoreHistory(cloudPage) }
+                            } finally {
+                                loadingMore = false
+                            }
+                        }
+                    }
+                }
+            } else {
+                null
+            },
             groupSectionFor = { trip -> groupSectionFor(trip, groupSections) },
         )
     }

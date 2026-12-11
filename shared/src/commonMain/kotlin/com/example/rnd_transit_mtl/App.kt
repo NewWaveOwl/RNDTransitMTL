@@ -59,6 +59,7 @@ import com.example.rnd_transit_mtl.data.trips.FinalTripOutbox
 import com.example.rnd_transit_mtl.data.trips.GuestTripTransfers
 import com.example.rnd_transit_mtl.data.trips.LocalCloudTrips
 import com.example.rnd_transit_mtl.data.trips.SupabaseTripRepository
+import com.example.rnd_transit_mtl.data.trips.TripHistoryCache
 import com.example.rnd_transit_mtl.data.trips.TripRepository
 import com.example.rnd_transit_mtl.data.group.GroupRepository
 import com.example.rnd_transit_mtl.data.group.LocalGroupRepository
@@ -214,9 +215,9 @@ internal fun App(
     }
 
     LaunchedEffect(accountSession.value) {
-        when (accountSession.value) {
+        when (val session = accountSession.value) {
             is AccountSession.SignedIn -> {
-
+                TripHistoryCache.clearInactive(session.userId)
                 sessionStores.clearAccountStores(except = signedIdentity)
                 continueAsGuest = false
 //                val owner  = (accountSession.value as AccountSession.SignedIn).userId
@@ -228,6 +229,7 @@ internal fun App(
             }
 
             AccountSession.Guest -> {
+                TripHistoryCache.clearInactive()
                 sessionStores.clearAccountStores()
                 lastSignedIdentity = null
             }
@@ -278,7 +280,12 @@ internal fun App(
                 wildAchievement.acknowledgeSync()
             }
 
-            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox, achievementCache) {
+            val historyCache = remember(owner, tripRepository) {
+                if (owner == null || tripRepository == null) null else TripHistoryCache(owner) {
+                    (accountSession.value as? AccountSession.SignedIn)?.userId == owner
+                }
+            }
+            val cloudTrips = remember(owner, tripsStore, tripRepository, outbox, achievementCache, historyCache) {
                 if (owner == null || tripRepository == null) {
                     null
                 } else {
@@ -286,13 +293,14 @@ internal fun App(
                     CloudTrips(
                         tripRepository(UserId(owner)),
                         tripsStore,
+                        historyCache = historyCache,
                         onAchievementProgressChanged = { achievementCache?.invalidate() },
                     )
                 }
             }
 
-            val accountRepository = remember(owner) {
-                owner?.let { AccountRepository(UserId(it)) }
+            val accountRepository = remember(owner, historyCache) {
+                owner?.let { AccountRepository(UserId(it), onAccountDeleted = { historyCache?.clear() }) }
             }
 
             // Groups need an account; guests get none.

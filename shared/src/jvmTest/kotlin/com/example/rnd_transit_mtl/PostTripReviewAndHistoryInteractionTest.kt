@@ -5,11 +5,12 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.*
-import com.example.rnd_transit_mtl.View.current_trip.TripCompletionContent
 import androidx.compose.ui.text.TextLayoutResult
+import com.example.rnd_transit_mtl.View.current_trip.TripCompletionContent
+import com.example.rnd_transit_mtl.View.history.HistoryContent
 import com.example.rnd_transit_mtl.View.history.TripHistoryFilter
-import com.example.rnd_transit_mtl.View.history.WebHistoryContent
 import com.example.rnd_transit_mtl.View.history.formatTripTimestampUtc
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.View.history.previews.reviewedHistoryPreviewTrip
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.*
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
@@ -27,7 +28,9 @@ class PostTripReviewAndHistoryInteractionTest {
         val trip = reviewedHistoryPreviewTrip.copy(review = null)
         val scene = ImageComposeScene(390, 844) {
             RNDTransitTheme {
-                WebHistoryContent(listOf(trip), TripHistoryFilter.ALL, 1, {}, {}, {}, {}, true, null, false)
+                CompositionLocalProvider(LocalBrowserLayout provides true) {
+                    HistoryContent(listOf(trip), TripHistoryFilter.ALL, 1, {}, {}, {}, {})
+                }
             }
         }
         try {
@@ -46,6 +49,65 @@ class PostTripReviewAndHistoryInteractionTest {
                 assertTrue(node.boundsInRoot.left >= 0 && node.boundsInRoot.right <= 390, label)
             }
         } finally { scene.close() }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun filteredHistoryKeepsPaginationAvailable() = assertFilteredHistoryPagination(browser = false)
+
+    @Test
+    fun filteredWebHistoryKeepsPaginationAvailable() = assertFilteredHistoryPagination(browser = true)
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    private fun assertFilteredHistoryPagination(browser: Boolean) = runBlocking(Dispatchers.Main) {
+        var loading by mutableStateOf(false)
+        var failed by mutableStateOf(false)
+        val scene = ImageComposeScene(412, 720) {
+            RNDTransitTheme {
+                CompositionLocalProvider(LocalBrowserLayout provides browser) {
+                    HistoryContent(
+                        trips = emptyList(),
+                        filter = TripHistoryFilter.CANCELLED,
+                        totalCount = 20,
+                        onFilterChange = {},
+                        onOpenDetails = null,
+                        onReview = null,
+                        onRemove = {},
+                        isLoadingMore = loading,
+                        loadMoreFailed = failed,
+                        onLoadMore = { loading = true },
+                    )
+                }
+            }
+        }
+        var time = 0L
+        fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+        suspend fun nodes(): List<SemanticsNode> {
+            repeat(8) {
+                yield()
+                time += 16_000_000
+                scene.render(time).close()
+            }
+            return scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+        }
+        fun SemanticsNode.hasLabel(label: String) =
+            config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+
+        try {
+            val initial = nodes()
+            assertTrue(initial.any { it.hasLabel("No matching trips loaded") })
+            assertTrue(initial.any { it.hasLabel("20 trips loaded") })
+            val button = initial.first { it.hasLabel("Load more trips") }
+            val point = button.boundsInRoot.center
+            scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
+            scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
+            assertTrue(nodes().any { it.hasLabel("Loading more trips…") })
+            loading = false
+            failed = true
+            assertTrue(nodes().any { it.hasLabel("Retry loading more trips") })
+        } finally {
+            scene.close()
+        }
     }
 
     @OptIn(ExperimentalComposeUiApi::class)

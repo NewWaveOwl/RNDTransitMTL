@@ -33,6 +33,13 @@ internal class ChunkedTripSettings(private val settings: Settings = Settings()) 
         removeSlot(key, 1)
     }
 
+    fun clearPrefix(prefix: String, keepKey: String?) {
+        settings.keys.filter { key ->
+            key.startsWith(prefix) &&
+                (keepKey == null || (key != keepKey && !key.startsWith("${keepKey}_")))
+        }.forEach(settings::remove)
+    }
+
     private fun removeSlot(key: String, slot: Int) {
         val prefix = slotPrefix(key, slot)
         settings.keys.filter { it.startsWith(prefix) }.forEach(settings::remove)
