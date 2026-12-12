@@ -371,7 +371,6 @@ private fun CompassPlannerActions(
             val canGenerate = onGenerate != null && transportLabels.isNotEmpty()
             Box(
                 Modifier
-                    .width(72.dp)
                     .heightIn(min = 48.dp)
                     .clip(shape)
                     .alpha(if (canGenerate) 1f else 0.6f)
@@ -381,10 +380,11 @@ private fun CompassPlannerActions(
                         onClickLabel = "Generate compass trip",
                         role = Role.Button,
                         onClick = { onGenerate?.invoke() },
-                    ),
+                    )
+                    .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("GO", color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("Generate compass trip", color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

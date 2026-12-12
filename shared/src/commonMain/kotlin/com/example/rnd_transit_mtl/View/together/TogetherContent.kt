@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -76,7 +77,6 @@ private val MessageCornerRadius = 16.dp
  * @property onRetry Looks for the user's group again.
  */
 internal data class TogetherCallbacks(
-    val onGo: () -> Unit = {},
     val onSignIn: () -> Unit = {},
     val onCreate: () -> Unit = {},
     val onToggleJoin: () -> Unit = {},
@@ -108,8 +108,8 @@ internal fun TogetherContent(
     callbacks: TogetherCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    V3Page(modifier) {
-        V3Heading(title = "Explore together", subtitle = null, onGo = callbacks.onGo, enabled = true)
+    V3Page(modifier, backgroundColor = Color.White) {
+        V3Heading(title = "explore together", subtitle = null)
 
         Column(
             Modifier.fillMaxWidth().background(TransitComplementary).padding(V3FeaturePadding),

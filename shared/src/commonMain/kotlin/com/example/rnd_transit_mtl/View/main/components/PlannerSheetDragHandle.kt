@@ -50,27 +50,6 @@ internal fun PlannerSheetDragHandle(
     enabled: Boolean,
     onMoveSheet: (PlannerSheetPosition) -> Unit,
 ) {
-    fun expandSheet() {
-        onMoveSheet(
-            when (currentTarget) {
-                PlannerSheetPosition.Collapsed -> PlannerSheetPosition.Main
-                PlannerSheetPosition.Main -> PlannerSheetPosition.Routes
-                PlannerSheetPosition.Routes -> PlannerSheetPosition.Preferences
-                PlannerSheetPosition.Preferences -> PlannerSheetPosition.Preferences
-            },
-        )
-    }
-
-    fun collapseSheet() {
-        onMoveSheet(
-            when (currentTarget) {
-                PlannerSheetPosition.Collapsed, PlannerSheetPosition.Main -> PlannerSheetPosition.Collapsed
-                PlannerSheetPosition.Routes -> PlannerSheetPosition.Main
-                PlannerSheetPosition.Preferences -> PlannerSheetPosition.Routes
-            },
-        )
-    }
-
     Box(
         Modifier
             .fillMaxWidth()
@@ -79,10 +58,8 @@ internal fun PlannerSheetDragHandle(
             .onPreviewKeyEvent { event ->
                 if (!enabled || event.type != KeyEventType.KeyDown) false
                 else when (event.key) {
-                    Key.DirectionUp -> { expandSheet(); true }
-                    Key.DirectionDown -> { collapseSheet(); true }
-                    Key.MoveHome -> { onMoveSheet(PlannerSheetPosition.Collapsed); true }
-                    Key.MoveEnd -> { onMoveSheet(PlannerSheetPosition.Preferences); true }
+                    Key.DirectionUp, Key.MoveEnd -> { onMoveSheet(PlannerSheetPosition.Preferences); true }
+                    Key.DirectionDown, Key.MoveHome -> { onMoveSheet(PlannerSheetPosition.Collapsed); true }
                     else -> false
                 }
             }
@@ -92,24 +69,20 @@ internal fun PlannerSheetDragHandle(
                 onClickLabel = "Expand or collapse preferences",
             ) {
                 onMoveSheet(
-                    when (currentTarget) {
-                        PlannerSheetPosition.Collapsed -> PlannerSheetPosition.Main
-                        PlannerSheetPosition.Main -> PlannerSheetPosition.Routes
-                        PlannerSheetPosition.Routes -> PlannerSheetPosition.Preferences
-                        PlannerSheetPosition.Preferences -> PlannerSheetPosition.Collapsed
-                    },
+                    if (currentTarget == PlannerSheetPosition.Preferences) PlannerSheetPosition.Collapsed
+                    else PlannerSheetPosition.Preferences,
                 )
             }
             .semantics {
                 contentDescription = "Trip preferences"
-                stateDescription = currentTarget.name
+                stateDescription = if (currentTarget == PlannerSheetPosition.Main) "Partially open" else currentTarget.name
                 customActions = listOf(
                     CustomAccessibilityAction("Expand preferences") {
-                        if (enabled) expandSheet()
+                        if (enabled) onMoveSheet(PlannerSheetPosition.Preferences)
                         enabled
                     },
                     CustomAccessibilityAction("Collapse preferences") {
-                        if (enabled) collapseSheet()
+                        if (enabled) onMoveSheet(PlannerSheetPosition.Collapsed)
                         enabled
                     },
                 )

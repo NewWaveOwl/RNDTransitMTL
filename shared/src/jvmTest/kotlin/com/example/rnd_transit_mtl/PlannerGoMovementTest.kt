@@ -19,10 +19,21 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.unit.dp
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavKey
 import com.example.rnd_transit_mtl.View.main.FigmaOriginMap
 import com.example.rnd_transit_mtl.View.main.MainPlannerContent
+import com.example.rnd_transit_mtl.layout.MainLayout
+import com.example.rnd_transit_mtl.layout.aboveNavigationBar
 import com.example.rnd_transit_mtl.model.ids.TransportId
 import com.example.rnd_transit_mtl.model.trip.TripPoint
+import com.example.rnd_transit_mtl.navigation.LocalNavigator
+import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
+import com.example.rnd_transit_mtl.navigation.MainScreenKey
+import com.example.rnd_transit_mtl.navigation.Navigator
+import com.example.rnd_transit_mtl.navigation.TripNavigation
+import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
+import com.example.rnd_transit_mtl.state.trip.TripsStore
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -33,6 +44,66 @@ import kotlin.test.*
 /** Verifies GO is a larger handle for the preferences sheet without taking over its controls. */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class)
 class PlannerGoMovementTest {
+    @Test
+    fun expandingPhonePreferencesPushesTheIslandOffscreen() = runBlocking(Dispatchers.Main) {
+        val navigator = Navigator(NavBackStack<NavKey>(MainScreenKey))
+        val store = TripsStore(nowEpochMillis = { 0L })
+        val navigation = TripNavigation(navigator, store)
+        var goActions = 0
+        val scene = ImageComposeScene(412, 800) {
+            RNDTransitTheme {
+                CompositionLocalProvider(
+                    LocalNavigator provides navigator,
+                    LocalTripNavigation provides navigation,
+                    LocalTripsStore provides store,
+                ) {
+                    MainLayout(contentHandlesBarPadding = true) {
+                        MainPlannerContent(30, {}, emptyList(), listOf(TransportId("walk")), emptyMap(),
+                            {}, { _, _ -> }, "Amble", 18, {}, emptyList(), {}, {}, "", "GO", true, true,
+                            null, null, { goActions++ }, {}, modifier = Modifier.aboveNavigationBar())
+                    }
+                }
+            }
+        }
+        var time = 0L
+        suspend fun render(frames: Int = 38) {
+            repeat(frames) { yield(); time += 16_000_000; scene.render(time).close() }
+        }
+        fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+        fun control(label: String) = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.firstOrNull {
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true
+        }
+        fun moveSheet(action: String) {
+            assertTrue(control("Trip preferences")!!.config[SemanticsActions.CustomActions].first { it.label == action }.action())
+        }
+        try {
+            render()
+            val initial = assertNotNull(control("Return to Main")).boundsInRoot
+            val handle = control("Trip preferences")!!.boundsInRoot.center
+            val goTop = control("GO")!!.boundsInRoot.top
+            val halfway = handle + Offset(0f, 42f - goTop)
+            scene.sendPointerEvent(PointerEventType.Press, handle, timeMillis = time / 1_000_000L)
+            scene.sendPointerEvent(PointerEventType.Move, halfway, timeMillis = time / 1_000_000L + 12)
+            render(2)
+            assertTrue(assertNotNull(control("Return to Main")).boundsInRoot.bottom < initial.bottom)
+            val upperStop = halfway + Offset(0f, -64f)
+            scene.sendPointerEvent(PointerEventType.Move, upperStop, timeMillis = time / 1_000_000L + 12)
+            scene.sendPointerEvent(PointerEventType.Release, upperStop, timeMillis = time / 1_000_000L + 24)
+            render()
+            assertNull(control("Return to Main"))
+            val go = control("GO")!!.boundsInRoot
+            assertTrue(go.top < initial.bottom)
+            scene.sendPointerEvent(PointerEventType.Press, go.center, timeMillis = time / 1_000_000L)
+            scene.sendPointerEvent(PointerEventType.Release, go.center, timeMillis = time / 1_000_000L + 1)
+            render()
+            assertEquals(1, goActions)
+
+            moveSheet("Collapse preferences")
+            render()
+            assertEquals(initial, control("Return to Main")!!.boundsInRoot)
+        } finally { scene.close() }
+    }
+
     @Test
     fun pullingGoMovesThePreferencesSheetAndPreservesItsControlsAfterResize() = runBlocking(Dispatchers.Main) {
         var width by mutableStateOf(412)
@@ -52,7 +123,7 @@ class PlannerGoMovementTest {
         }
         var time = 0L
         suspend fun render() {
-            repeat(30) { yield(); time += 16_000_000; scene.render(time).close() }
+            repeat(38) { yield(); time += 16_000_000; scene.render(time).close() }
         }
         fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
         fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
@@ -76,6 +147,16 @@ class PlannerGoMovementTest {
                 render()
             }
             scene.sendPointerEvent(PointerEventType.Release, from + amount, timeMillis = time / 1_000_000 + 1)
+            render()
+        }
+        suspend fun flick(from: Offset, dy: Float) {
+            val start = time / 1_000_000
+            scene.sendPointerEvent(PointerEventType.Press, from, timeMillis = start)
+            repeat(4) { step ->
+                val position = from + Offset(0f, dy * (step + 1) / 4f)
+                scene.sendPointerEvent(PointerEventType.Move, position, timeMillis = start + (step + 1) * 12L)
+            }
+            scene.sendPointerEvent(PointerEventType.Release, from + Offset(0f, dy), timeMillis = start + 49L)
             render()
         }
         try {
@@ -108,18 +189,25 @@ class PlannerGoMovementTest {
             assertEquals("Collapsed", control("Trip preferences").config[SemanticsProperties.StateDescription])
             assertTrue(scene.sendKeyEvent(KeyEvent(Key.DirectionUp, KeyEventType.KeyDown)))
             render()
-            assertEquals("Main", control("Trip preferences").config[SemanticsProperties.StateDescription])
+            assertEquals("Preferences", control("Trip preferences").config[SemanticsProperties.StateDescription])
             assertTrue(scene.sendKeyEvent(KeyEvent(Key.MoveEnd, KeyEventType.KeyDown)))
             render()
             assertEquals("Preferences", control("Trip preferences").config[SemanticsProperties.StateDescription])
+            val expandedSheetTop = control("Trip preferences").boundsInRoot.top
+            flick(text("Trip type").boundsInRoot.center, 95f)
+            val partialTop = control("Trip preferences").boundsInRoot.top
+            assertTrue(partialTop in (expandedSheetTop + 40f)..(expandedSheetTop + 100f))
+            assertEquals("Partially open", control("Trip preferences").config[SemanticsProperties.StateDescription])
+            flick(text("I have").boundsInRoot.center, -35f)
+            val slightlyHigher = control("Trip preferences").boundsInRoot.top
+            assertTrue(slightlyHigher in (partialTop - 36f)..(partialTop - 5f))
+            render()
+            assertEquals(slightlyHigher, control("Trip preferences").boundsInRoot.top, 1f)
+            flick(text("I have").boundsInRoot.center, -160f)
+            assertEquals("Preferences", control("Trip preferences").config[SemanticsProperties.StateDescription])
+            assertEquals(expandedSheetTop, control("Trip preferences").boundsInRoot.top, 1f)
             assertTrue(action("Collapse preferences"))
             render()
-            val expandedSheetTop = control("Trip preferences").boundsInRoot.top
-            drag(text("I have").boundsInRoot.center, Offset(0f, 250f))
-            assertTrue(control("Trip preferences").boundsInRoot.top > expandedSheetTop + 60f,
-                "Pulling GO down must close the same panel")
-
-            repeat(4) { assertTrue(action("Collapse preferences")); render() }
 
             for ((newWidth, newHeight) in listOf(720 to 300, 320 to 480, 320 to 160, 412 to 800)) {
                 width = newWidth

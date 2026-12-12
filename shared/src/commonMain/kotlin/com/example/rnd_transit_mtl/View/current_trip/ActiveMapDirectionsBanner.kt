@@ -67,10 +67,11 @@ internal fun ActiveMapDirectionsBanner(
     actionsEnabled: Boolean,
     onToggleExpanded: () -> Unit,
     modifier: Modifier = Modifier,
+    flushToTop: Boolean = false,
 ) {
     Row(
         modifier
-            .padding(top = DirectionsBannerTopPadding)
+            .padding(top = if (flushToTop) 0.dp else DirectionsBannerTopPadding)
             .fillMaxWidth()
             .background(TransitMain)
             .clickable(

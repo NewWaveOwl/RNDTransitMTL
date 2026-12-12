@@ -17,6 +17,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.authentication.AuthRepository
@@ -30,15 +31,19 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+internal class GuestAuthRepository : AuthRepository {
+    override val session = MutableStateFlow<AccountSession>(AccountSession.Guest)
+    override suspend fun signIn(email: String, password: String): Unit = error("Unexpected sign-in")
+    override suspend fun signUp(email: String, password: String): Boolean = error("Unexpected signup")
+    override suspend fun signOut(): Unit = error("Unexpected sign-out")
+    override suspend fun changePassword(password: String): Unit = error("Unexpected password change")
+}
+
 /** Runs the whole App off screen: start a trip, cancel it, keep it, and find it in History. */
 @OptIn(ExperimentalComposeUiApi::class)
 class CancelAndSaveFlowTest {
-    private class GuestAuthRepository : AuthRepository {
-        override val session = MutableStateFlow<AccountSession>(AccountSession.Guest)
-        override suspend fun signIn(email: String, password: String): Unit = error("Unexpected sign-in")
-        override suspend fun signUp(email: String, password: String): Boolean = error("Unexpected signup")
-        override suspend fun signOut(): Unit = error("Unexpected sign-out")
-        override suspend fun changePassword(password: String): Unit = error("Unexpected password change")
+    private class BackInput : NavigationEventInput() {
+        fun back() = dispatchOnBackCompleted()
     }
 
     private class Host : AutoCloseable {
@@ -49,9 +54,13 @@ class CancelAndSaveFlowTest {
             }
         }
         private val models = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
+        private val backInput = BackInput()
         private val scene = ImageComposeScene(412, 900) {
             val dispatcher = rememberNavigationEventDispatcherOwner(parent = null)
-            DisposableEffect(dispatcher) { onDispose { } }
+            DisposableEffect(dispatcher) {
+                dispatcher.navigationEventDispatcher.addInput(backInput)
+                onDispose { dispatcher.navigationEventDispatcher.removeInput(backInput) }
+            }
             CompositionLocalProvider(
                 LocalNavigationEventDispatcherOwner provides dispatcher,
                 LocalLifecycleOwner provides lifecycleOwner,
@@ -75,6 +84,8 @@ class CancelAndSaveFlowTest {
 
         fun has(label: String) = nodes().any { label in texts(it) }
         fun hasTextContaining(part: String) = nodes().any { node -> texts(node).any { part in it } }
+        fun bounds(label: String) = nodes().first { label in texts(it) }.boundsInRoot
+        fun back() = backInput.back()
 
         suspend fun click(label: String) {
             await(label)
@@ -117,6 +128,11 @@ class CancelAndSaveFlowTest {
             host.continueAsGuest()
             host.click("Generate trip")
             host.click("Start Trip")
+            host.await("Expand directions")
+            host.render(60)
+            val directions = host.bounds("Expand directions")
+            assertTrue(directions.top <= 1f)
+            assertTrue(host.bounds("Profile").top >= directions.bottom)
             host.click("Cancel")
             host.snapshot("Cancel-flow-popup.png")
             host.click("Cancel and save to History")
@@ -124,6 +140,13 @@ class CancelAndSaveFlowTest {
             host.click("History")
             host.await("Cancelled")
             assertTrue(host.has("1 saved trip"))
+            assertFalse(host.has("Actions") || host.has("Hide actions"))
+            host.click("Show trip actions")
+            host.await("Remove")
+            host.click("Hide trip actions")
+            host.await("Show trip actions")
+            host.render(60)
+            assertFalse(host.has("Remove"))
             // The card starts collapsed: two summary lines and a More button.
             assertTrue(host.hasTextContaining(" min · "))
             assertFalse(host.has("Cancelled before the end, so it cannot be reviewed."))
@@ -141,6 +164,8 @@ class CancelAndSaveFlowTest {
             host.snapshot("Cancel-flow-details.png")
             assertTrue(host.hasTextContaining("Cancelled · "))
             assertFalse(host.has("Review trip"))
+            host.back()
+            host.await("Generate trip")
         }
     }
 

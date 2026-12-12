@@ -42,21 +42,18 @@ class BrowserPlannerActions {
 val LocalBrowserPlannerActions = staticCompositionLocalOf { BrowserPlannerActions() }
 
 @Composable
-fun BrandedGo(label: String, enabled: Boolean = true, onClick: () -> Unit, modifier: Modifier = Modifier,
-    showLabel: Boolean = false) {
+internal fun BrandedGo(label: String, enabled: Boolean, onClick: () -> Unit) {
     val focus = LocalFocusManager.current
     Row(
-        modifier.alpha(if (enabled) 1f else 0.45f).semantics { contentDescription = label }
+        Modifier.alpha(if (enabled) 1f else 0.45f).semantics { contentDescription = label }
             .clickable(enabled = enabled, role = Role.Button) { focus.clearFocus(); onClick() },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(80.dp, 48.dp)
             .background(Brush.horizontalGradient(0.264423f to TransitMain, 1f to TransitSelected), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center) {
             Text("GO", color = TransitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        if (showLabel) Text(label, color = TransitWhite, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -182,8 +179,6 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                         val modeModifier = Modifier.width(modeWidth).height(46.dp)
                         val modeColors = ButtonDefaults.buttonColors(containerColor = Color(0xFF005F91))
                         val modePadding = PaddingValues(horizontal = if (compactHeader) 4.dp else 16.dp)
-                        BrandedGo("Open map", onClick = { if (overlayDrawer) expanded = false; map() },
-                            modifier = if (smallHeader) Modifier.width(56.dp) else Modifier)
                         Button(
                             modifier = modeModifier, colors = modeColors, contentPadding = modePadding,
                             onClick = {
@@ -253,13 +248,13 @@ internal fun WebEmptyTripContent(onOpenMap: () -> Unit) {
 @Composable
 internal fun WebSharedContent() {
     val navigation = LocalTripNavigation.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
         Column(
             Modifier.fillMaxWidth().background(TransitComplementary).padding(26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Image(painterResource(Res.drawable.web_vector_groups), null, Modifier.size(40.dp))
-            Text("Explore together", fontSize = 40.sp, lineHeight = 46.sp, color = TransitWhite, fontWeight = FontWeight.Bold)
+            Text("explore together", fontSize = 40.sp, lineHeight = 46.sp, color = TransitWhite, fontWeight = FontWeight.Bold)
             Text("Agree on time and transport before generating one shared trip.", color = TransitWhite)
             OutlinedButton(
                 onClick = { navigation.returnToPlanner(preserveReviewDraft = true) },

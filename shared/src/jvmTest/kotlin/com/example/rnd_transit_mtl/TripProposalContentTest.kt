@@ -300,7 +300,8 @@ class TripProposalContentTest {
                 .map { it.text }
             assertFalse(reviewedHistoryPreviewTrip.description in texts)
             assertFalse("Trip destination" in texts)
-            assertEquals(1, texts.count { it == "Starting point" })
+            assertFalse("Starting point" in texts)
+            assertFalse(texts.any { it.contains("#${proposal.id.value.takeLast(3)}") })
             assertEquals(1, texts.count { it == "Walking" })
             assertEquals(1, texts.count { it == "30 min" })
             assertFalse("Bus" in texts)

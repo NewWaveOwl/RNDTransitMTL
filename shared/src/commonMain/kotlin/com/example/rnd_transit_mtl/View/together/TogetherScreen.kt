@@ -25,7 +25,6 @@ import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 internal fun TogetherScreen(
     viewModel: TogetherViewModel?,
     currentUserId: UserId?,
-    onGo: () -> Unit,
     onSignIn: () -> Unit,
     onOpenTrip: (Trip) -> Unit,
 ) {
@@ -50,7 +49,6 @@ internal fun TogetherScreen(
         currentUserId = currentUserId,
         tripAction = tripAction,
         callbacks = TogetherCallbacks(
-            onGo = onGo,
             onSignIn = onSignIn,
             onCreate = { viewModel?.create() },
             onToggleJoin = { viewModel?.toggleJoinForm() },

@@ -187,26 +187,25 @@ class CompassGenerationFlowTest {
             model.setOrigin(origin)
             model.setMinutes(37)
             val mapHeight = mapHeights.single()
+            val leftMapColor = imageAtCurrentFrame().getRGB(1, 150)
             click("Compass")
-            var sawCompassCoverStationaryBar = false
+            var sawCompassSlideAboveMenu = false
             repeat(32) { frame ->
                 render()
                 if (frame in 7..23 && frame % 4 == 3) {
                     val image = imageAtCurrentFrame()
-                    // The bar stays at the same height on the left while Compass
-                    // covers it on the right.
-                    sawCompassCoverStationaryBar = sawCompassCoverStationaryBar || (
-                        image.getRGB(1, 838) == TransitWhite.toArgb() &&
-                            image.getRGB(1, 891) == TransitWhite.toArgb() &&
-                            image.getRGB(410, 838) == TransitComplementary.toArgb() &&
-                            image.getRGB(410, 891) == TransitComplementary.toArgb()
+                    assertEquals(TransitWhite.toArgb(), image.getRGB(1, 891))
+                    assertEquals(TransitWhite.toArgb(), image.getRGB(410, 891))
+                    sawCompassSlideAboveMenu = sawCompassSlideAboveMenu || (
+                        image.getRGB(1, 150) == leftMapColor &&
+                            image.getRGB(410, 150) == TransitComplementary.toArgb()
                         )
                 }
             }
             await("37 min · Walk · From your trip preferences")
-            assertTrue(sawCompassCoverStationaryBar, "The Compass should slide over the stationary bottom bar.")
-            assertEquals(TransitComplementary.toArgb(), imageAtCurrentFrame().getRGB(410, 891))
-            assertEquals(setOf(mapHeight), mapHeights, "Covering the bars must preserve the map viewport.")
+            assertTrue(sawCompassSlideAboveMenu)
+            assertEquals(TransitWhite.toArgb(), imageAtCurrentFrame().getRGB(410, 891))
+            assertEquals(setOf(mapHeight), mapHeights, "The slide must preserve the map viewport.")
             tap(Offset(206f, 400f))
             delay(350)
             render()
@@ -216,14 +215,16 @@ class CompassGenerationFlowTest {
             doubleTapDial()
             await("hidden controls") { find("Double-tap to show controls") != null && find("Open map") == null }
 
-            click("GO")
+            click("Generate compass trip")
             await("Looking around...")
             assertEquals(37, withTimeout(2_000) { requests.receive() }.plannedMinutes)
             click("Cancel search")
-            await("cancelled search") { find("GO") != null && find("Cancel search") == null }
+            await("cancelled search") { navigator.current == MainScreenKey && find("Cancel search") == null }
             assertNull(store.activeTrip)
 
-            click("GO")
+            click("Compass")
+            await("Generate compass trip")
+            click("Generate compass trip")
             await("Looking around...")
             val request = withTimeout(2_000) { requests.receive() }
             assertEquals(37, request.plannedMinutes)
@@ -238,7 +239,8 @@ class CompassGenerationFlowTest {
                 } == true
             })
 
-            doubleTapDial()
+            await("Double-tap to show controls")
+            click("Double-tap to show controls")
             await("Back to map")
             assertNull(find("Simulate trip"))
             debugMode.selectSimulation(true)
@@ -357,7 +359,9 @@ class CompassGenerationFlowTest {
             click("WILD MODE")
             await("37 min · Dash pace")
             click("Cancel search")
-            await("Choose a new start")
+            await("Generate trip")
+            click("Generate trip")
+            await("No walking route from this start")
             click("WILD MODE")
             await("End exploration")
             assertEquals(MainScreenKey, navigator.current)

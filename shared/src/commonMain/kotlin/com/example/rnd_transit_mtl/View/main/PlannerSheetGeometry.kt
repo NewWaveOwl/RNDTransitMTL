@@ -1,49 +1,65 @@
 package com.example.rnd_transit_mtl.View.main
 
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.unit.Velocity
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.saveable.Saver
 import com.example.rnd_transit_mtl.View.main.components.PlannerDragStripHeight
 
 // Layout settings — Figma reference coordinates (800 px reference height) and short-window cap.
 // Drag-strip height is defined in View/main/components/PlannerSheetDragHandle.kt.
 private const val PlannerReferenceViewportHeight = 800f
 private const val PlannerMainSheetTop = 400f
-private const val PlannerRoutesSheetTop = 256f
 private const val PlannerPreferencesSheetTop = 100f
 private const val PlannerShortWindowTopFraction = 0.3f
 private const val PlannerGoCollapsedGap = 10f
-private const val PlannerGoMainGap = 24f
-private const val PlannerGoRoutesGap = 7f
 private const val PlannerGoPreferencesGap = 12f
+private const val PlannerMinimumFlingDpPerSecond = 180f
+private const val PlannerMaximumFlingDpPerSecond = 1400f
+private const val PlannerFlingTravelSeconds = 0.105f
 
-// Animation settings — larger millisecond values make snapping and handle taps slower.
-internal const val PLANNER_SHEET_ANIMATION_DURATION_MILLIS = 300
+internal const val PLANNER_SHEET_ANIMATION_DURATION_MILLIS = 420
+internal const val PLANNER_SHEET_FLING_MILLIS = 330
 
-/** The three Figma layouts plus a bottom stop that exposes the full map. */
+internal fun plannerSheetFlingTarget(
+    expansion: Float,
+    rangePx: Float,
+    velocityPxPerSecond: Float,
+    density: Float,
+): Float {
+    if (rangePx <= 0f || kotlin.math.abs(velocityPxPerSecond) < PlannerMinimumFlingDpPerSecond * density) {
+        return expansion
+    }
+    val maxVelocity = PlannerMaximumFlingDpPerSecond * density
+    val travel = velocityPxPerSecond.coerceIn(-maxVelocity, maxVelocity) * PlannerFlingTravelSeconds
+    return (expansion - travel / rangePx).coerceIn(0f, 1f)
+}
+
+/** Main is the initial overview. Routes remains readable in saved planner state from older builds. */
 internal enum class PlannerSheetPosition { Main, Routes, Preferences, Collapsed }
 
+internal val PlannerSheetExpansionSaver = Saver<MutableFloatState, Any>(
+    save = { it.floatValue },
+    restore = { saved ->
+        mutableFloatStateOf(when (saved) {
+            is Float -> saved
+            PlannerSheetPosition.Preferences -> 1f
+            PlannerSheetPosition.Collapsed -> 0f
+            else -> Float.NaN
+        })
+    },
+)
+
 /**
- * Pixel positions of the four planner sheet stops and interpolated GO spacing.
+ * Pixel positions of the initial overview and the two gesture endpoints.
  *
  * @property collapsed Bottom stop offset in pixels leaving the drag handle visible.
- * @property main Default planner stop offset in pixels.
- * @property routes Intermediate transport/routes stop offset in pixels.
+ * @property main Initial planner overview offset in pixels.
  * @property preferences Top expanded stop offset in pixels.
  * @property scalePx Pixels per Figma reference unit, including density and responsive width scaling.
  */
 internal data class PlannerSheetGeometry(
     val collapsed: Float,
     val main: Float,
-    val routes: Float,
     val preferences: Float,
     val scalePx: Float,
 ) {
@@ -53,27 +69,23 @@ internal data class PlannerSheetGeometry(
      * @param offset Current sheet-handle offset in pixels.
      * @return Vertical gap in pixels between GO and the sheet handle.
      */
-    fun goGap(offset: Float): Float = if (offset >= main) {
-        val fraction = ((collapsed - offset) / (collapsed - main).coerceAtLeast(1f)).coerceIn(0f, 1f)
-        (PlannerGoCollapsedGap + (PlannerGoMainGap - PlannerGoCollapsedGap) * fraction) * scalePx
-    } else if (offset >= routes) {
-        val fraction = ((offset - routes) / (main - routes)).coerceIn(0f, 1f)
-        (PlannerGoRoutesGap + (PlannerGoMainGap - PlannerGoRoutesGap) * fraction) * scalePx
-    } else {
-        val fraction = ((offset - preferences) / (routes - preferences)).coerceIn(0f, 1f)
-        (PlannerGoPreferencesGap + (PlannerGoRoutesGap - PlannerGoPreferencesGap) * fraction) * scalePx
+    fun goGap(offset: Float): Float {
+        val fraction = ((offset - preferences) / (collapsed - preferences).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        return (PlannerGoPreferencesGap + (PlannerGoCollapsedGap - PlannerGoPreferencesGap) * fraction) * scalePx
     }
 }
 
 /**
- * Fits Figma handle positions below the existing header, preserving usable space on short windows.
+ * Fits the handle positions in the safe viewport, preserving usable space on short windows.
  *
- * @param heightPx Available viewport height in pixels below the shared header.
+ * @param heightPx Available viewport height in pixels.
  * @param scalePx Pixels per Figma reference unit, including density and responsive width scaling.
+ * @param topInsetPx Space above planner controls for system UI.
  * @return Calculated sheet stop anchors and scale factor.
  */
-internal fun plannerSheetGeometry(heightPx: Float, scalePx: Float): PlannerSheetGeometry {
-    val top = (PlannerPreferencesSheetTop * scalePx).coerceAtMost(heightPx * PlannerShortWindowTopFraction)
+internal fun plannerSheetGeometry(heightPx: Float, scalePx: Float, topInsetPx: Float = 0f): PlannerSheetGeometry {
+    val top = topInsetPx + (PlannerPreferencesSheetTop * scalePx)
+        .coerceAtMost((heightPx - topInsetPx) * PlannerShortWindowTopFraction)
     // Leave the handle visible at the bottom so the preferences can be reopened.
     val remaining = (heightPx - top).coerceAtLeast(1f)
     val main = top + remaining * (
@@ -83,61 +95,7 @@ internal fun plannerSheetGeometry(heightPx: Float, scalePx: Float): PlannerSheet
     return PlannerSheetGeometry(
         collapsed = (heightPx - PlannerDragStripHeight.value * scalePx).coerceAtLeast(main),
         main = main,
-        routes = top + remaining * (
-            (PlannerRoutesSheetTop - PlannerPreferencesSheetTop) /
-                (PlannerReferenceViewportHeight - PlannerPreferencesSheetTop)
-        ),
         preferences = top,
         scalePx = scalePx,
     )
-}
-
-/**
- * Coordinates vertical scrolling inside the preferences list with anchored sheet dragging.
- *
- * @param sheet Anchored draggable state owning the sheet's vertical offset and stops.
- * @param list Scroll state of the inner preferences [LazyListState].
- * @param enabled Whether user drag and fling gestures should move or settle the sheet.
- * @return [NestedScrollConnection] handing overflow scroll to the anchored sheet.
- */
-@Composable
-internal fun rememberPlannerSheetNestedScroll(
-    sheet: AnchoredDraggableState<PlannerSheetPosition>,
-    list: LazyListState,
-    enabled: Boolean,
-): NestedScrollConnection {
-    val currentEnabled by rememberUpdatedState(enabled)
-    return remember(sheet, list) {
-        object : NestedScrollConnection {
-            private var movedSheet = false
-
-            private fun consume(delta: Float): Offset {
-                val consumed = sheet.dispatchRawDelta(delta)
-                movedSheet = movedSheet || consumed != 0f
-                return Offset(0f, consumed)
-            }
-
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (!currentEnabled || source != NestedScrollSource.UserInput) return Offset.Zero
-                return if (available.y < 0f || !list.canScrollBackward) consume(available.y) else Offset.Zero
-            }
-
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
-                if (currentEnabled && source == NestedScrollSource.UserInput) consume(available.y) else Offset.Zero
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (!currentEnabled || !movedSheet) return Velocity.Zero
-                movedSheet = false
-                sheet.settle(tween(PLANNER_SHEET_ANIMATION_DURATION_MILLIS))
-                return available
-            }
-
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (!currentEnabled || !movedSheet) return Velocity.Zero
-                movedSheet = false
-                sheet.settle(tween(PLANNER_SHEET_ANIMATION_DURATION_MILLIS))
-                return available
-            }
-        }
-    }
 }

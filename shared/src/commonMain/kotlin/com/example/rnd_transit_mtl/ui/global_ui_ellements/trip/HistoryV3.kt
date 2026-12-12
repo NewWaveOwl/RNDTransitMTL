@@ -58,7 +58,6 @@ data class HistoryRowV3(
  * @param rows Ordered trip history rows supplied by the coordinator.
  * @param onOpenTrip Called with the selected trip ID to inspect saved details.
  * @param onPlanNew Called when the user chooses to plan a new adventure.
- * @param onGo Called when the user activates the header GO shortcut.
  * @param modifier Configuration applied to the list container.
  * @param enabled Whether interactive controls accept clicks.
  * @param errorMessage Optional error message rendered above the plan-new action.
@@ -71,7 +70,6 @@ fun HistoryV3(
     rows: List<HistoryRowV3>,
     onOpenTrip: (TripId) -> Unit,
     onPlanNew: () -> Unit,
-    onGo: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     errorMessage: String? = null,
@@ -86,8 +84,6 @@ fun HistoryV3(
             V3Heading(
                 title = "Your adventures",
                 subtitle = "Saved records · newest first",
-                onGo = onGo,
-                enabled = enabled,
             )
         }
 
@@ -156,7 +152,7 @@ private fun HistoryV3Row(
             verticalArrangement = Arrangement.spacedBy(HistoryRowTextSpacing),
         ) {
             Text(
-                "${row.title} · #${row.id.value.takeLast(3)}",
+                row.title,
                 color = TransitWhite,
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
@@ -167,13 +163,8 @@ private fun HistoryV3Row(
                 color = if (row.completed) TransitSelected else TransitWhite,
                 fontWeight = FontWeight.Bold,
             )
-            Row {
-                TextButton(onClick = { onOpenTrip(row.id) }, enabled = enabled) {
-                    Text("Details", color = TransitWhite)
-                }
-                TextButton(onClick = { actionsVisible = !actionsVisible }, enabled = enabled) {
-                    Text(if (actionsVisible) "Hide actions" else "Actions", color = TransitWhite)
-                }
+            TextButton(onClick = { onOpenTrip(row.id) }, enabled = enabled) {
+                Text("Details", color = TransitWhite)
             }
         }
 

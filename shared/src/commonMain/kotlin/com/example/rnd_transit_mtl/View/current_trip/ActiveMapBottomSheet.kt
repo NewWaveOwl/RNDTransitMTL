@@ -51,7 +51,6 @@ private val ActiveSheetActionSpacing = 12.dp
  * Continuously draggable bottom sheet displaying active trip progress, status notes, and controls.
  *
  * @param trip Stored active trip record.
- * @param reference Short trip reference suffix.
  * @param fraction Bounded completion progress from 0 to 1.
  * @param completed Whether progress has reached 100%.
  * @param mainOverview Whether rendered in Main's resume-overview mode.
@@ -77,7 +76,6 @@ private val ActiveSheetActionSpacing = 12.dp
 @Composable
 internal fun ActiveMapBottomSheet(
     trip: Trip,
-    reference: String,
     fraction: Float,
     completed: Boolean,
     mainOverview: Boolean,
@@ -158,7 +156,7 @@ internal fun ActiveMapBottomSheet(
                     )
                 }
                 Text(
-                    "${if (isReturn) "Return trip" else "Current trip"} · #$reference",
+                    "${if (isReturn) "Return trip" else "Current trip"} · ${trip.title}",
                     color = TransitWhite,
                     fontSize = 14.sp,
                 )

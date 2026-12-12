@@ -41,7 +41,7 @@ enum class FeedbackChoice {
 /**
  * Target-feedback form. Keep its live entry disabled until target-based persistence and navigation are connected.
  *
- * @param tripReference Short display suffix identifying the parent trip.
+ * @param tripTitle Name of the parent trip.
  * @param targetTitle Name of the route leg or attraction being rated.
  * @param targetDescription Supporting description of the rated target.
  * @param choice Current selected sentiment choice.
@@ -49,14 +49,13 @@ enum class FeedbackChoice {
  * @param onChoiceChange Called when the user selects Like, Dislike, or Clear.
  * @param onNoteChange Called when the user edits the note text.
  * @param onSave Called when the user saves feedback for this target.
- * @param onGo Called when the user activates the header GO shortcut.
  * @param modifier Configuration applied to the page container.
  * @param enabled Whether controls accept user interaction.
  * @param errorMessage Optional error text displayed above the save button.
  */
 @Composable
 fun FeedbackV3(
-    tripReference: String,
+    tripTitle: String,
     targetTitle: String,
     targetDescription: String,
     choice: FeedbackChoice,
@@ -64,7 +63,6 @@ fun FeedbackV3(
     onChoiceChange: (FeedbackChoice) -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit,
-    onGo: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     errorMessage: String? = null,
@@ -72,9 +70,7 @@ fun FeedbackV3(
     V3Page(modifier) {
         V3Heading(
             title = "Trip feedback",
-            subtitle = "Trip #$tripReference · Saved route is unchanged",
-            onGo = onGo,
-            enabled = enabled,
+            subtitle = "$tripTitle · Saved route is unchanged",
         )
 
         Column(

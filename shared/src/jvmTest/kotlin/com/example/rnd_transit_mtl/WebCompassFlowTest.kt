@@ -164,6 +164,7 @@ class WebCompassFlowTest {
                 config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true ||
                 config.getOrNull(SemanticsActions.OnClick)?.label == label
         fun has(label: String) = nodes().any { it.matches(label) }
+        fun count(label: String) = nodes().count { it.matches(label) }
         fun click(label: String) {
             val node = nodes().first { it.matches(label) }
             tap(node.boundsInRoot.center)
@@ -301,7 +302,7 @@ class WebCompassFlowTest {
             host.store.updateElapsed(trip.id, TRIP_SIMULATION_DURATION_MILLIS)
             val draft = ReviewDraft(comment = "Remember the quiet park")
             assertEquals(TripActionResult.Applied, host.store.updateReviewDraft(trip.id, draft))
-            host.click("Open map")
+            host.click("Map")
             host.await("Review trip")
             host.click("Compass")
             host.await("Continue review")
@@ -444,6 +445,23 @@ class WebCompassFlowTest {
         }
     }
 
+    @Test fun compactBrowserKeepsMapInMenuAndOnePlannerGo() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal, width = 480).use { host ->
+            host.render()
+            host.click("Shared")
+            host.render()
+            assertFalse(host.has("GO"))
+            assertFalse(host.has("Map"))
+
+            host.click("Menu")
+            host.render()
+            host.click("Map")
+            host.await("Generate trip")
+            assertEquals(MainScreenKey, host.navigator.current)
+            assertEquals(1, host.count("GO"))
+        }
+    }
+
     @Test fun compassFailureKeepsPlannerChoicesAndNoActiveTrip() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.NoRoute).use { host ->
             host.render(); host.planner.setMinutes(45); host.render()
@@ -455,10 +473,11 @@ class WebCompassFlowTest {
             assertNull(host.store.activeTrip)
             assertEquals(choices, host.planner.uiState.value)
             assertEquals(CompassScreenKey, host.navigator.current)
-            host.click("Open map")
+            assertFalse(host.has("GO"))
+            host.click("Map")
             host.render()
             assertEquals(MainScreenKey, host.navigator.current)
-            assertTrue(host.has("GO"))
+            assertEquals(1, host.count("GO"))
             assertEquals(choices,host.planner.uiState.value)
         }
     }
