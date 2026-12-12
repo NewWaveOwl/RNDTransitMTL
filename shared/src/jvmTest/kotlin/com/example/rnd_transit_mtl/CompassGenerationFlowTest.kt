@@ -207,14 +207,14 @@ class CompassGenerationFlowTest {
             assertTrue(sawCompassCoverStationaryBar, "The Compass should slide over the stationary bottom bar.")
             assertEquals(TransitComplementary.toArgb(), imageAtCurrentFrame().getRGB(410, 891))
             assertEquals(setOf(mapHeight), mapHeights, "Covering the bars must preserve the map viewport.")
-            tap(Offset(206f, 400f))
+            doubleTapDial()
             delay(350)
             render()
             assertNull(find("Open map"))
-            doubleTapDial()
-            await("revealed controls") { find("Double-tap to hide controls") != null && find("Open map") != null }
-            doubleTapDial()
-            await("hidden controls") { find("Double-tap to show controls") != null && find("Open map") == null }
+            click("Show controls")
+            await("revealed controls") { find("Hide controls") != null && find("Open map") != null }
+            click("Hide controls")
+            await("hidden controls") { find("Show controls") != null && find("Open map") == null }
 
             click("GO")
             await("Looking around...")
@@ -238,7 +238,7 @@ class CompassGenerationFlowTest {
                 } == true
             })
 
-            doubleTapDial()
+            click("Show controls")
             await("Back to map")
             assertNull(find("Simulate trip"))
             debugMode.selectSimulation(true)
@@ -373,7 +373,7 @@ class CompassGenerationFlowTest {
             assertEquals(CompassScreenKey, navigator.current)
             // Both views can remain composed until the Compass slide has covered Map.
             repeat(32) { render() }
-            click("Show compass controls")
+            click("Show controls")
             await("Back to map")
             assertNull(find("Simulate trip"))
 
