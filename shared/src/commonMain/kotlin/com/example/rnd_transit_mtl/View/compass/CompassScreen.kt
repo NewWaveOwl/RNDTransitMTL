@@ -370,7 +370,7 @@ private fun CompassPlannerActions(
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("Generate compass trip", color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("GO", color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

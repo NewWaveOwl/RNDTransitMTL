@@ -247,7 +247,7 @@ class CompassGenerationFlowTest {
             click("Hide controls")
             await("hidden controls") { find("Show controls") != null && find("Open map") == null }
 
-            click("Generate compass trip")
+            click("GO")
             await("Looking around...")
             assertEquals(37, withTimeout(2_000) { requests.receive() }.plannedMinutes)
             click("Cancel search")
@@ -255,8 +255,8 @@ class CompassGenerationFlowTest {
             assertNull(store.activeTrip)
 
             click("Compass")
-            await("Generate compass trip")
-            click("Generate compass trip")
+            await("Ready to explore?")
+            click("GO")
             await("Looking around...")
             val request = withTimeout(2_000) { requests.receive() }
             assertEquals(37, request.plannedMinutes)
