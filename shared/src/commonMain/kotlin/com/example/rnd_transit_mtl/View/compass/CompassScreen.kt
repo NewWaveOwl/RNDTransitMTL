@@ -114,8 +114,7 @@ internal fun CompassScreen(
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
     val setControlsVisible = LocalSetCompassControlsVisible.current
     val plannerCompass = plannedMinutes != null
-    val toggle by rememberUpdatedState { setControlsVisible?.invoke(!controlsVisible) }
-    val showControlsToggle = setControlsVisible != null && !searching && onEndWildMode == null
+    val showControlsToggle = setControlsVisible != null && !searching
     val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
     val browserPermissionHint = LocalBrowserLocationPermissionHint.current
@@ -248,7 +247,7 @@ internal fun CompassScreen(
             if (showControlsToggle) {
                 CompassAction(
                     label = if (controlsVisible) "Hide controls" else "Show controls",
-                    action = {toggle},
+                    action = { setControlsVisible(!controlsVisible) },
                     modifier = Modifier,
                 )
             }
