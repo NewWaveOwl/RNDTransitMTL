@@ -9,7 +9,11 @@ import com.russhwolf.settings.Settings
 internal const val FIRST_WILD_MODE_BADGE = "first_wild_mode"
 
 /** Keeps the unlock on this device while the account's cloud write is pending. */
-internal class WildModeAchievement(identity: String, private val settings: Settings = Settings()) {
+internal class WildModeAchievement(
+    identity: String,
+    private val settings: Settings = Settings(),
+    private val onUnlocked: () -> Unit = {},
+) {
     private enum class Status { Locked, Earned, Synced }
 
     private val key = "transit_${FIRST_WILD_MODE_BADGE}_$identity"
@@ -18,9 +22,14 @@ internal class WildModeAchievement(identity: String, private val settings: Setti
     })
     val earned: Boolean get() = status != Status.Locked
     val needsSync: Boolean get() = status == Status.Earned
+    var unlockedInSession = false
+        private set
 
     fun unlock() {
-        if (!earned) save(Status.Earned)
+        if (earned) return
+        save(Status.Earned)
+        unlockedInSession = true
+        onUnlocked()
     }
 
     fun acknowledgeSync() {

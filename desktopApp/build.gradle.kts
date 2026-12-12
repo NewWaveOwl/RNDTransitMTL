@@ -11,6 +11,7 @@ dependencies {
 
     implementation(compose.desktop.currentOs)
     implementation(libs.kotlinx.coroutinesSwing)
+    implementation("net.java.dev.jna:jna:5.19.1")
 
     implementation(libs.compose.uiToolingPreview)
 }
@@ -28,4 +29,8 @@ compose.desktop {
             macOS { iconFile.set(project.file("src/main/resources/app_icon.icns")) }
         }
     }
+}
+
+tasks.withType<JavaExec>().matching { it.name == "run" }.configureEach {
+    classpath(files("src/debug/resources"))
 }

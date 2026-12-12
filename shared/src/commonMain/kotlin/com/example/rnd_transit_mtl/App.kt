@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.AchievementRepository
+import com.example.rnd_transit_mtl.data.trips.FIRST_WILD_MODE_BADGE
 import com.example.rnd_transit_mtl.data.trips.LocalProfileAchievementCache
 import com.example.rnd_transit_mtl.data.trips.LocalWildModeAchievement
 import com.example.rnd_transit_mtl.data.trips.ProfileAchievementCache
@@ -9,6 +10,10 @@ import com.example.rnd_transit_mtl.data.trips.SupabaseAchievementRepository
 import com.example.rnd_transit_mtl.data.trips.WildModeAchievement
 import com.example.rnd_transit_mtl.View.landing.WebLandingPage
 import com.example.rnd_transit_mtl.View.landing.WebEntryHeader
+import com.example.rnd_transit_mtl.View.profile.AchievementUnlockOverlay
+import com.example.rnd_transit_mtl.View.profile.AchievementUnlockQueue
+import com.example.rnd_transit_mtl.View.profile.LocalAchievementPreviewQueue
+import com.example.rnd_transit_mtl.View.profile.requiredProfileBadges
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +38,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -114,6 +123,8 @@ private data class TransportData(
 fun App(
     generationEndpoint: String? = null,
     generationRequiresAuth: Boolean = true,
+    achievementPreviewsEnabled: Boolean = false,
+    reduceMotion: Boolean = false,
 ) {
     App(
         authRepository = remember { SupabaseAuthRepository() },
@@ -122,6 +133,8 @@ fun App(
         groupRepository = { SupabaseGroupRepository(it) },
         generationRequiresAuth = generationRequiresAuth,
         achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
+        achievementPreviewsEnabled = achievementPreviewsEnabled,
+        reduceMotion = reduceMotion,
     )
 }
 
@@ -133,6 +146,8 @@ internal fun App(
     groupRepository: ((UserId) -> GroupRepository)? = null,
     generationRequiresAuth: Boolean = true,
     achievementRepository: AchievementRepository? = null,
+    achievementPreviewsEnabled: Boolean = false,
+    reduceMotion: Boolean = false,
 ) {
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
@@ -264,19 +279,33 @@ internal fun App(
 
             val owner = (accountSession.value as? AccountSession.SignedIn)
                 ?.userId
-            val achievementCache = remember(identity, achievementRepository) {
-                achievementRepository?.let { ProfileAchievementCache(identity, it) }
+            val achievements = remember { AchievementUnlockQueue() }
+            DisposableEffect(tripsStore, achievements) {
+                tripsStore.onGuestAchievementsEarned = achievements::earned
+                onDispose { tripsStore.onGuestAchievementsEarned = null }
             }
-            val wildAchievement = remember(identity) { WildModeAchievement(identity) }
+            val achievementCache = remember(achievements, achievementRepository) {
+                achievementRepository?.let { ProfileAchievementCache(identity, it, onUnlocked = achievements::earned) }
+            }
+            val wildAchievement = remember(achievements) {
+                WildModeAchievement(identity, onUnlocked = {
+                    if (identity == "guest") achievements.earned(setOf(FIRST_WILD_MODE_BADGE))
+                })
+            }
             val wildAwardPending = wildAchievement.needsSync
             LaunchedEffect(owner, achievementRepository, wildAwardPending, achievementCache) {
                 if (owner == null || achievementRepository == null || !wildAwardPending) return@LaunchedEffect
+                val notify = if (wildAchievement.unlockedInSession) {
+                    { badge: String -> badge == FIRST_WILD_MODE_BADGE }
+                } else null
                 var retryDelay = 2_000L
-                while (!tryCloudAction { achievementRepository.recordWildModeCompletion(owner) }) {
+                while (!tryCloudAction {
+                    if (achievementCache == null) achievementRepository.recordWildModeCompletion(owner)
+                    else achievementCache.recordProgress(notify) { achievementRepository.recordWildModeCompletion(owner) }
+                }) {
                     delay(retryDelay)
                     retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
                 }
-                achievementCache?.invalidate()
                 wildAchievement.acknowledgeSync()
             }
 
@@ -294,7 +323,7 @@ internal fun App(
                         tripRepository(UserId(owner)),
                         tripsStore,
                         historyCache = historyCache,
-                        onAchievementProgressChanged = { achievementCache?.invalidate() },
+                        achievementCache = achievementCache,
                     )
                 }
             }
@@ -402,6 +431,7 @@ internal fun App(
                 LocalTripsStore provides tripsStore,
                 LocalCloudTrips provides cloudTrips,
                 LocalProfileAchievementCache provides achievementCache,
+                LocalAchievementPreviewQueue provides achievements.takeIf { achievementPreviewsEnabled },
                 LocalWildModeAchievement provides wildAchievement,
                 LocalTripNavigation provides tripNavigation,
                 LocalNicknameSession provides appNicknameSession,
@@ -432,6 +462,17 @@ internal fun App(
                         },
                     )
                 } else {
+                    val lifecycle = LocalLifecycleOwner.current.lifecycle
+                    val lifecycleState by lifecycle.currentStateAsState()
+                    val foreground = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+                    LaunchedEffect(achievementCache, achievementCache?.revision, foreground) {
+                        if (achievementCache == null || !foreground) return@LaunchedEffect
+                        var retryDelay = 2_000L
+                        while (!tryCloudAction { achievementCache.refreshIfNeeded(requiredProfileBadges) }) {
+                            delay(retryDelay)
+                            retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
+                        }
+                    }
                     val activeTripId = tripsStore.activeTrip?.id
                     if (activeTripId != null) {
                         key(activeTripId) {
@@ -501,6 +542,13 @@ internal fun App(
                             }
                         }
                     }
+                    AchievementUnlockOverlay(
+                        queue = achievements,
+                        stats = achievementCache?.rows.orEmpty(),
+                        foreground = foreground,
+                        reduceMotion = reduceMotion,
+                        modifier = Modifier.zIndex(3f),
+                    )
                 }
                 InactivityRefreshFeedback(inactivityRefresh)
                 }

@@ -42,7 +42,7 @@ private class PhoneBrowserBackInput : NavigationEventInput() {
 internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -> Unit)?
 
 @Composable
-fun BrowserApp(generationEndpoint: String) {
+fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean = false, reduceMotion: Boolean = false) {
     val location = remember { BrowserLocation() }
     val phoneBrowser = remember { rndIsPhoneBrowser() }
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
@@ -92,7 +92,11 @@ fun BrowserApp(generationEndpoint: String) {
         LocalBrowserLocationPermissionHint provides permissionHint,
         LocalTransitMap provides renderer,
     ) {
-        App(generationEndpoint = generationEndpoint)
+        App(
+            generationEndpoint = generationEndpoint,
+            achievementPreviewsEnabled = achievementPreviewsEnabled,
+            reduceMotion = reduceMotion,
+        )
     }
 }
 
