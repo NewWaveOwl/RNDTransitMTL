@@ -54,7 +54,13 @@ class CompactPhoneLayoutTest {
                 val reportLayout = label.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
                 assertTrue(reportLayout?.invoke(layouts) == true)
                 val layout = layouts.single()
-                assertTrue(!layout.hasVisualOverflow, "${layout.layoutInput.text} overflowed at ${layout.size}")
+                // Glyph measurements can be fractional even though the scene reports integer bounds.
+                assertTrue(!layout.multiParagraph.didExceedMaxLines)
+                assertTrue(
+                    layout.multiParagraph.width <= layout.size.width + 1f &&
+                        layout.multiParagraph.height <= layout.size.height + 1f,
+                    "${layout.layoutInput.text} does not fit ${layout.size}",
+                )
             }
         } finally {
             scene.close()
