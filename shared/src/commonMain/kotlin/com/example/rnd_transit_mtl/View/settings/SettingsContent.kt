@@ -289,6 +289,7 @@ private fun TransportModeChip(
             label,
             color = if (selected) TransitComplementary else TransitMain,
             fontSize = 15.sp,
+            lineHeight = 20.sp,
             fontWeight = FontWeight.Bold,
         )
     }

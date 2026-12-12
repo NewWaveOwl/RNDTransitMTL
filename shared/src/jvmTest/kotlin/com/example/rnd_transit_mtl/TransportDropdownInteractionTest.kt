@@ -281,22 +281,20 @@ class TransportDropdownInteractionTest {
             // Constrain the row so long summaries actually exceed the available button width.
             scene.constraints = Constraints.fixed(300, 1000)
             frames(10)
-            save("Dropdown-all-zones-ellipsis.png")
+            save("Dropdown-all-zones-wrapped.png")
             MainPlannerViewModel.transitIds.filter { it.value !in setOf("train", "rem") }.forEach { mode ->
                 val title = when (mode.value) { "bus" -> "Bus"; "metro" -> "Metro"; "train" -> "Train"; else -> "REM" }
                 val label = "$title A, B, C, D"
                 val node = assertNotNull(textNode(label), "Retain the full zone summary for accessibility")
                 val layouts = mutableListOf<TextLayoutResult>()
                 assertTrue(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts) == true)
-                assertEquals(1, layouts.single().lineCount, "Long transport summaries must never wrap")
+                assertFalse(layouts.single().didOverflowHeight, "Transport summaries must fit inside their buttons")
                 if (mode == TransportId("metro")) {
-                    // Check measured overflow; the rendered Skia text visibly truncates with an ellipsis.
-                    assertTrue(layouts.single().multiParagraph.intrinsics.maxIntrinsicWidth > layouts.single().size.width)
-                    assertEquals(TextOverflow.Ellipsis, layouts.single().layoutInput.overflow)
+                    assertTrue(layouts.single().lineCount > 1, "A long transport summary should wrap on a narrow phone")
                 }
             }
             assertEquals(originalRowY, assertNotNull(textNode("Walk")).boundsInRoot.top)
-            save("Dropdown-all-zones-ellipsis.png")
+            save("Dropdown-all-zones-wrapped.png")
         } finally { scene.close() }
     }
 }

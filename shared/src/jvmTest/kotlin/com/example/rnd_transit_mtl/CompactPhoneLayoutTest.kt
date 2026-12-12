@@ -53,7 +53,8 @@ class CompactPhoneLayoutTest {
                 val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
                 val reportLayout = label.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
                 assertTrue(reportLayout?.invoke(layouts) == true)
-                assertTrue(layouts.all { !it.hasVisualOverflow })
+                val layout = layouts.single()
+                assertTrue(!layout.hasVisualOverflow, "${layout.layoutInput.text} overflowed at ${layout.size}")
             }
         } finally {
             scene.close()
