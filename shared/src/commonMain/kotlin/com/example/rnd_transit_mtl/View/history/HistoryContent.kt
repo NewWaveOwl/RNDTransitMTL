@@ -44,9 +44,9 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.View.history.components.TripHistoryCard
 import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.model.trip.TripStatus
-
-private val HistoryHorizontalPadding = 16.dp
-private val HistoryListVerticalPadding = 12.dp
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 
 /**
  * Presents an already sorted/filtered list.
@@ -111,7 +111,7 @@ fun HistoryContent(
                 // Short histories still need enough scroll range to move the leading inset away.
                 val itemHeight = last.offset + last.size - first.offset
                 (with(density) { (layout.viewportSize.height - itemHeight).toDp() } -
-                    HistoryListVerticalPadding * 2).coerceAtLeast(0.dp)
+                    PhoneSectionSpacing * 2).coerceAtLeast(0.dp)
             }
         }
     }
@@ -126,10 +126,10 @@ fun HistoryContent(
                 .fillMaxSize(),
             state = listState,
             contentPadding = PaddingValues(
-                start = HistoryHorizontalPadding, end = HistoryHorizontalPadding,
-                top = HistoryListVerticalPadding + topPadding, bottom = HistoryListVerticalPadding + extraBottomPadding,
+                start = PhonePageInset, end = PhonePageInset,
+                top = PhoneSectionSpacing + topPadding, bottom = PhoneSectionSpacing + extraBottomPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)
         ) {
             if (onRetryLoad != null && loadFailed) {
                 item {
@@ -171,7 +171,7 @@ fun HistoryContent(
                                     selected = filter == option,
                                     borderColor = TransitMain.copy(alpha = 0.55f),
                                 ),
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                modifier = Modifier.heightIn(min = PhoneTouchTarget)
                             )
                         }
                     }
@@ -205,8 +205,8 @@ fun HistoryContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(PhonePageInset),
+                        verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)
                     ) {
                         Text(
                             text = when {

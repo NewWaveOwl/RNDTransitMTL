@@ -5,12 +5,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -50,18 +52,15 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTightSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 
 // Layout settings — dimensions in dp from SettingsUIDesign.png (412 px reference width).
-private val SettingsHorizontalPadding = 16.dp
-private val SettingsVerticalPadding = 8.dp
-private val SettingsSectionSpacing = 16.dp
-private val TransportSectionInset = 8.dp
-private val TransportChipHeight = 44.dp
 private val TransportChipCornerRadius = 14.dp
-private val TransportChipSpacing = 8.dp
-private val SettingsFieldMinimumHeight = 66.dp
+private val SettingsFieldMinimumHeight = 58.dp
 private val SettingsFieldCornerRadius = 16.dp
-private val SettingsButtonHeight = 52.dp
 
 /**
  * Stateless Settings layout, previewable without a ViewModel.
@@ -98,8 +97,8 @@ internal fun SettingsContent(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .scrollablePhoneTopPadding()
-                .padding(horizontal = SettingsHorizontalPadding, vertical = SettingsVerticalPadding),
-            verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
+                .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing),
         ) {
             TripLabelValueField(
                 label = "Default available time",
@@ -114,7 +113,7 @@ internal fun SettingsContent(
             TransitOutlineButton(
                 "Open trip preferences",
                 onClick = onOpenTripPreferences,
-                height = SettingsButtonHeight,
+                height = PhoneTouchTarget,
                 fontSize = 15.sp,
             )
 
@@ -128,7 +127,7 @@ internal fun SettingsContent(
             TransitFilledButton(
                 if (saving) "Saving…" else "Save changes",
                 onClick = onSave,
-                height = SettingsButtonHeight,
+                height = PhoneTouchTarget,
                 fontSize = 15.sp,
                 enabled = state.username.isNotBlank() && !saving,
             )
@@ -179,8 +178,8 @@ internal fun GuestSettingsContent(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .scrollablePhoneTopPadding()
-                .padding(horizontal = SettingsHorizontalPadding, vertical = SettingsVerticalPadding),
-            verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
+                .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing),
         ) {
             if (desktop) {
                 PageTitle(SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
@@ -195,7 +194,7 @@ internal fun GuestSettingsContent(
             TransitOutlineButton(
                 "Sign in",
                 onClick = onSignIn,
-                height = SettingsButtonHeight,
+                height = PhoneTouchTarget,
                 fontSize = 15.sp,
             )
         }
@@ -228,13 +227,14 @@ private fun CompassShakeSetting(enabled: Boolean, onEnabledChange: (Boolean) -> 
  * @param onModeSelected Requests a new default mode.
  */
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun DefaultTransportSection(
     selected: TransportModes,
     onModeSelected: (TransportModes) -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = TransportSectionInset, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = PhoneTightSpacing),
+        verticalArrangement = Arrangement.spacedBy(PhoneTightSpacing),
     ) {
         Text(
             "Default transport",
@@ -249,12 +249,13 @@ private fun DefaultTransportSection(
             fontSize = 14.sp,
             lineHeight = 20.sp,
         )
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth().selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(TransportChipSpacing),
+            horizontalArrangement = Arrangement.spacedBy(PhoneTightSpacing),
+            verticalArrangement = Arrangement.spacedBy(PhoneTightSpacing),
         ) {
             TransportModes.entries.forEach { mode ->
-                TransportModeChip(mode.label, mode == selected, { onModeSelected(mode) }, Modifier.weight(1f))
+                TransportModeChip(mode.label, mode == selected) { onModeSelected(mode) }
             }
         }
     }
@@ -266,30 +267,30 @@ private fun DefaultTransportSection(
  * @param label Visible mode name.
  * @param selected Whether this is the current default.
  * @param onClick Selects this mode.
- * @param modifier Width supplied by the row.
  */
 @Composable
 private fun TransportModeChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(TransportChipCornerRadius)
     Box(
-        modifier = modifier
-            .height(TransportChipHeight)
+        modifier = Modifier
+            .widthIn(min = PhoneTouchTarget)
+            .heightIn(min = PhoneTouchTarget)
             .clip(shape)
             .background(if (selected) TransitSelected else TransitWhite, shape)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = PhoneSectionSpacing, vertical = PhoneTightSpacing),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             color = if (selected) TransitComplementary else TransitMain,
             fontSize = 15.sp,
+            lineHeight = 20.sp,
             fontWeight = FontWeight.Bold,
-            maxLines = 1,
         )
     }
 }
@@ -330,8 +331,8 @@ internal fun SettingsTextField(
                     .heightIn(min = SettingsFieldMinimumHeight)
                     .background(TransitWhite, shape)
                     .border(1.dp, TransitMain, shape)
-                    .padding(horizontal = SettingsHorizontalPadding, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                    .padding(horizontal = PhonePageInset, vertical = PhoneTightSpacing),
+                verticalArrangement = Arrangement.spacedBy(PhoneTightSpacing),
             ) {
                 Text(label, color = TransitComplementary, fontSize = 12.sp, lineHeight = 17.sp)
                 innerTextField()
