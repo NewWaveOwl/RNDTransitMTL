@@ -86,9 +86,10 @@ class PlannerGoMovementTest {
             scene.sendPointerEvent(PointerEventType.Move, halfway, timeMillis = time / 1_000_000L + 12)
             render(2)
             assertTrue(assertNotNull(control("Return to Main")).boundsInRoot.bottom < initial.bottom)
-            val upperStop = halfway + Offset(0f, -64f)
+            val upperStop = halfway + Offset(0f, -110f)
             scene.sendPointerEvent(PointerEventType.Move, upperStop, timeMillis = time / 1_000_000L + 12)
-            scene.sendPointerEvent(PointerEventType.Release, upperStop, timeMillis = time / 1_000_000L + 24)
+            render(10)
+            scene.sendPointerEvent(PointerEventType.Release, upperStop, timeMillis = time / 1_000_000L + 1)
             render()
             assertNull(control("Return to Main"))
             val go = control("GO")!!.boundsInRoot
@@ -122,8 +123,8 @@ class PlannerGoMovementTest {
             }
         }
         var time = 0L
-        suspend fun render() {
-            repeat(38) { yield(); time += 16_000_000; scene.render(time).close() }
+        suspend fun render(frames: Int = 38) {
+            repeat(frames) { yield(); time += 16_000_000; scene.render(time).close() }
         }
         fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
         fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
@@ -149,15 +150,19 @@ class PlannerGoMovementTest {
             scene.sendPointerEvent(PointerEventType.Release, from + amount, timeMillis = time / 1_000_000 + 1)
             render()
         }
-        suspend fun flick(from: Offset, dy: Float) {
+        suspend fun flick(from: Offset, dy: Float): Float {
             val start = time / 1_000_000
             scene.sendPointerEvent(PointerEventType.Press, from, timeMillis = start)
             repeat(4) { step ->
                 val position = from + Offset(0f, dy * (step + 1) / 4f)
                 scene.sendPointerEvent(PointerEventType.Move, position, timeMillis = start + (step + 1) * 12L)
             }
-            scene.sendPointerEvent(PointerEventType.Release, from + Offset(0f, dy), timeMillis = start + 49L)
+            time += 48_000_000L
+            render(1)
+            val beforeGlide = control("Trip preferences").boundsInRoot.top
+            scene.sendPointerEvent(PointerEventType.Release, from + Offset(0f, dy), timeMillis = time / 1_000_000L + 1)
             render()
+            return beforeGlide
         }
         try {
             render()
@@ -194,16 +199,17 @@ class PlannerGoMovementTest {
             render()
             assertEquals("Preferences", control("Trip preferences").config[SemanticsProperties.StateDescription])
             val expandedSheetTop = control("Trip preferences").boundsInRoot.top
-            flick(text("Trip type").boundsInRoot.center, 95f)
+            val beforeGlide = flick(text("Trip type").boundsInRoot.center, 95f)
             val partialTop = control("Trip preferences").boundsInRoot.top
-            assertTrue(partialTop in (expandedSheetTop + 40f)..(expandedSheetTop + 100f))
+            assertTrue(partialTop > beforeGlide + 20f, "A fast release should glide beyond the drag position")
+            assertTrue(partialTop < expandedSheetTop + 260f, "Momentum should stay bounded")
             assertEquals("Partially open", control("Trip preferences").config[SemanticsProperties.StateDescription])
-            flick(text("I have").boundsInRoot.center, -35f)
+            drag(text("I have").boundsInRoot.center, Offset(0f, -35f))
             val slightlyHigher = control("Trip preferences").boundsInRoot.top
             assertTrue(slightlyHigher in (partialTop - 36f)..(partialTop - 5f))
             render()
             assertEquals(slightlyHigher, control("Trip preferences").boundsInRoot.top, 1f)
-            flick(text("I have").boundsInRoot.center, -160f)
+            flick(text("I have").boundsInRoot.center, -250f)
             assertEquals("Preferences", control("Trip preferences").config[SemanticsProperties.StateDescription])
             assertEquals(expandedSheetTop, control("Trip preferences").boundsInRoot.top, 1f)
             assertTrue(action("Collapse preferences"))
