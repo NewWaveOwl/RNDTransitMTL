@@ -102,6 +102,21 @@ fun CompassDial(
             val radius = size.minDimension / 2f - CompassDialOuterInset.toPx()
             drawCircle(TransitWhite, radius)
             drawCircle(TransitMain, radius, style = Stroke(CompassDialRingStrokeWidth.toPx()))
+            // Keep graduations within the rim, clear of both the pointer and cardinal labels.
+            val rimHalfWidth = CompassDialRingStrokeWidth.toPx() / 2f
+            val tickOuterRadius = radius + rimHalfWidth * 0.7f
+            for (degrees in 0 until 360 step 10) {
+                val majorTick = degrees % 30 == 0
+                val tickLength = rimHalfWidth * if (majorTick) 1.5f else 0.9f
+                rotate((needleAngle ?: 0f) + degrees) {
+                    drawLine(
+                        color = TransitWhite,
+                        start = Offset(center.x, center.y - tickOuterRadius),
+                        end = Offset(center.x, center.y - tickOuterRadius + tickLength),
+                        strokeWidth = if (majorTick) 1.5.dp.toPx() else 1.dp.toPx(),
+                    )
+                }
+            }
             if (needleAngle != null) rotate(needleAngle) {
                 val tip = Offset(center.x, center.y - radius * 0.7f)
                 val tail = Offset(center.x + radius * 0.42f, center.y + radius * 0.32f)
