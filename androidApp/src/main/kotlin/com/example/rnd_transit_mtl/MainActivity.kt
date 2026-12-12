@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
                     App(
                         generationEndpoint = generationEndpoint,
                         generationRequiresAuth = generationRequiresAuth,
+                        achievementPreviewsEnabled = BuildConfig.DEBUG,
                     )
                     if (showStartup) AnimatedStartupOverlay(readyToReveal = { mapReady })
                 }

@@ -21,6 +21,7 @@ internal class ProfileAchievementCache(
     identity: String,
     private val repository: AchievementRepository,
     private val settings: Settings = Settings(),
+    private val onUnlocked: (Set<String>) -> Unit = {},
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     @Serializable
@@ -32,6 +33,8 @@ internal class ProfileAchievementCache(
 
     private val key = "transit_achievement_cache_$identity"
     private val mutex = Mutex()
+    private val pendingAwardSources = mutableSetOf<String>()
+    private val displayedBadges = mutableSetOf<String>()
     private var snapshot by mutableStateOf(runCatching {
         settings.getStringOrNull(key)?.let { Json.decodeFromString<Snapshot>(it) }
     }.getOrNull())
@@ -60,13 +63,39 @@ internal class ProfileAchievementCache(
         if (millisUntilRefresh(requiredBadges) > 0) return@withLock
 
         val requestedRevision = revision
-        val fetched = repository.list().associateBy { it.badge }
-        currentCoroutineContext().ensureActive()
+        val fetched = fetch()
         // A read started before a trip synced may still contain the old awards.
         if (requestedRevision == revision) {
             check(fetched.keys.containsAll(requiredBadges))
+            val unlocked = if (pendingAwardSources.isEmpty()) {
+                emptySet()
+            } else {
+                repository.awardedBy(pendingAwardSources)
+            }
+            currentCoroutineContext().ensureActive()
+            if (requestedRevision != revision) return@withLock
             save(Snapshot(fetched, fetchedAtMillis = nowMillis()))
+            pendingAwardSources.clear()
+            val newlyDisplayed = unlocked.filterTo(mutableSetOf(), displayedBadges::add)
+            if (newlyDisplayed.isNotEmpty()) onUnlocked(newlyDisplayed)
         }
+    }
+
+    /**
+     * Only a successful live write contributes a source ID. The server records that ID
+     * with the award, so a refresh can distinguish this write from older or synced progress.
+     */
+    suspend fun <T> recordProgress(sourceId: String? = null, write: suspend () -> T): T = mutex.withLock {
+        val result = write()
+        if (sourceId != null) pendingAwardSources.add(sourceId)
+        invalidate()
+        result
+    }
+
+    private suspend fun fetch(): Map<String, ProfileAchievement> {
+        val rows = repository.list()
+        currentCoroutineContext().ensureActive()
+        return rows.associateBy { it.badge }
     }
 
     private fun save(next: Snapshot) {

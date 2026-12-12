@@ -3,10 +3,10 @@ package com.example.rnd_transit_mtl.View.profile
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -18,7 +18,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -42,7 +41,7 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
 
-private enum class Badge(val id: String, val label: String, val active: DrawableResource, val locked: DrawableResource) {
+internal enum class Badge(val id: String, val label: String, val active: DrawableResource, val locked: DrawableResource) {
     FirstTrip("first_trip", "First trip", Res.drawable.web_badge_first_trip_active, Res.drawable.web_badge_first_trip_inactive),
     FirstKm("first_km", "First kilometre", Res.drawable.web_badge_first_km_active, Res.drawable.web_badge_first_km_inactive),
     HundredKm("hundred_km", "100 kilometres", Res.drawable.web_badge_hundred_km_active, Res.drawable.web_badge_hundred_km_inactive),
@@ -53,7 +52,7 @@ private enum class Badge(val id: String, val label: String, val active: Drawable
 }
 
 // Servers can still return the original badges during a staggered Wild Mode rollout.
-private val requiredBadges = Badge.entries.filterNot { it == Badge.WildMode }.map { it.id }
+internal val requiredProfileBadges = Badge.entries.filterNot { it == Badge.WildMode }.map { it.id }
 
 @Composable
 internal fun ProfileAchievements(web: Boolean) {
@@ -68,8 +67,8 @@ internal fun ProfileAchievements(web: Boolean) {
         if (cache == null) return@LaunchedEffect
         while (true) {
             failed = false
-            failed = !tryCloudAction { cache.refreshIfNeeded(requiredBadges) }
-            val nextRefresh = if (failed) PROFILE_ACHIEVEMENT_REFRESH_MILLIS else cache.millisUntilRefresh(requiredBadges)
+            failed = !tryCloudAction { cache.refreshIfNeeded(requiredProfileBadges) }
+            val nextRefresh = if (failed) PROFILE_ACHIEVEMENT_REFRESH_MILLIS else cache.millisUntilRefresh(requiredProfileBadges)
             delay(nextRefresh.coerceAtLeast(1L))
         }
     }
@@ -100,7 +99,7 @@ private fun AchievementCollection(
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (web) 16.dp else 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Achievements", color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text("achievements", color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
             if (!web && summary != null) Text(summary, color = TransitMain, fontSize = 12.sp)
         }
         if (web && summary != null) Text(summary, color = TransitMain, fontWeight = FontWeight.Bold)
@@ -138,15 +137,27 @@ private fun AchievementBadge(
     detail: String, onToggle: () -> Unit, onDismiss: () -> Unit, modifier: Modifier,
 ) {
     val disclosure = LocalWebBadgeDisclosure.current
+    val previews = LocalAchievementPreviewQueue.current
     val trigger = remember { FocusRequester() }
     var labelBounds by remember { mutableStateOf(Rect.Zero) }
     val open = disclosure?.let { it.anchor?.id == badge.id } ?: expanded
     val style = if (web) Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F3))
         else Modifier
-    Column(modifier.then(style).focusRequester(trigger).clickable(role = Role.Button) {
+    val toggleDetails = {
         if (disclosure == null) onToggle()
         else disclosure.anchor = if (open) null else WebBadgeAnchor(badge.id, labelBounds, detail, trigger)
-    }.semantics { stateDescription = if (isEarned) "Earned" else "Locked" }
+    }
+    val interaction = if (previews == null) {
+        Modifier.clickable(role = Role.Button, onClick = toggleDetails)
+    } else {
+        Modifier.combinedClickable(
+            role = Role.Button,
+            onClick = toggleDetails,
+            onDoubleClick = { previews.preview(badge) },
+        )
+    }
+    Column(modifier.then(style).focusRequester(trigger).then(interaction)
+        .semantics { stateDescription = if (isEarned) "Earned" else "Locked" }
         .padding(vertical = if (web) 8.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Image(painterResource(if (isEarned) badge.active else badge.locked), null,
@@ -155,16 +166,10 @@ private fun AchievementBadge(
         else if (badge == Badge.WildMode) Spacer(Modifier.height(4.dp))
         Box(Modifier.onGloballyPositioned { labelBounds = it.boundsInWindow() }, contentAlignment = Alignment.Center) {
             val wildMobile = !web && badge == Badge.WildMode
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Text(badge.label, if (wildMobile) Modifier.requiredWidth(134.dp) else Modifier.weight(1f, fill = false),
-                    color = TransitComplementary,
-                    fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
-                    fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
-                if (!wildMobile) {
-                    Icon(painterResource(Res.drawable.rnd_distance_chevron), null, tint = TransitMain,
-                        modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
-                }
-            }
+            Text(badge.label, if (wildMobile) Modifier.requiredWidth(134.dp) else Modifier,
+                color = TransitComplementary,
+                fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
+                fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
             if (disclosure == null && expanded) DropdownMenu(expanded = true, onDismissRequest = onDismiss,
                 containerColor = TransitWhite, shape = RoundedCornerShape(12.dp)) {
                 Text(detail,
