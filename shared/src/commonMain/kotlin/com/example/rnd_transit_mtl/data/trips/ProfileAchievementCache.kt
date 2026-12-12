@@ -10,7 +10,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
@@ -34,7 +33,8 @@ internal class ProfileAchievementCache(
 
     private val key = "transit_achievement_cache_$identity"
     private val mutex = Mutex()
-    private var pendingUnlocks = emptySet<String>()
+    private val pendingAwardSources = mutableSetOf<String>()
+    private val displayedBadges = mutableSetOf<String>()
     private var snapshot by mutableStateOf(runCatching {
         settings.getStringOrNull(key)?.let { Json.decodeFromString<Snapshot>(it) }
     }.getOrNull())
@@ -67,28 +67,27 @@ internal class ProfileAchievementCache(
         // A read started before a trip synced may still contain the old awards.
         if (requestedRevision == revision) {
             check(fetched.keys.containsAll(requiredBadges))
-            accept(fetched)
+            val unlocked = if (pendingAwardSources.isEmpty()) {
+                emptySet()
+            } else {
+                repository.awardedBy(pendingAwardSources)
+            }
+            currentCoroutineContext().ensureActive()
+            if (requestedRevision != revision) return@withLock
+            save(Snapshot(fetched, fetchedAtMillis = nowMillis()))
+            pendingAwardSources.clear()
+            val newlyDisplayed = unlocked.filterTo(mutableSetOf(), displayedBadges::add)
+            if (newlyDisplayed.isNotEmpty()) onUnlocked(newlyDisplayed)
         }
     }
 
     /**
-     * Bracket a write with an authoritative baseline. Restored writes and guest transfers pass
-     * no filter, so their progress refreshes the profile without becoming a new unlock.
+     * Only a successful live write contributes a source ID. The server records that ID
+     * with the award, so a refresh can distinguish this write from older or synced progress.
      */
-    suspend fun <T> recordProgress(notify: ((String) -> Boolean)? = null, write: suspend () -> T): T = mutex.withLock {
-        var baseline: Map<String, ProfileAchievement>? = null
-        if (notify != null || pendingUnlocks.isNotEmpty()) {
-            withTimeoutOrNull(1_500L) {
-                tryCloudAction { baseline = fetch().also(::accept) }
-            }
-        }
+    suspend fun <T> recordProgress(sourceId: String? = null, write: suspend () -> T): T = mutex.withLock {
         val result = write()
-        // A failed preflight must not let a passive sync appear to be the preceding live award.
-        if (notify == null) pendingUnlocks = emptySet()
-        if (notify != null) {
-            pendingUnlocks = pendingUnlocks + baseline.orEmpty().values
-                .filter { !it.earned && notify(it.badge) }.map { it.badge }
-        }
+        if (sourceId != null) pendingAwardSources.add(sourceId)
         invalidate()
         result
     }
@@ -97,13 +96,6 @@ internal class ProfileAchievementCache(
         val rows = repository.list()
         currentCoroutineContext().ensureActive()
         return rows.associateBy { it.badge }
-    }
-
-    private fun accept(fetched: Map<String, ProfileAchievement>) {
-        save(Snapshot(fetched, fetchedAtMillis = nowMillis()))
-        val unlocked = pendingUnlocks.filterTo(mutableSetOf()) { fetched[it]?.earned == true }
-        pendingUnlocks = emptySet()
-        if (unlocked.isNotEmpty()) onUnlocked(unlocked)
     }
 
     private fun save(next: Snapshot) {

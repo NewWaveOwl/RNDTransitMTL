@@ -62,6 +62,8 @@ import javax.imageio.ImageIO
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -121,12 +123,15 @@ class AchievementUnlockTest {
         val distance = ProfileAchievement(Badge.HundredKm.id, false, 2, 40, 5.0)
         var rows = listOf(first, night, group, distance)
         var offline = false
+        val awardSources = mutableMapOf<String, Set<String>>()
         val repository = object : AchievementRepository {
             override suspend fun list(): List<ProfileAchievement> {
                 check(!offline)
                 return rows
             }
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected Wild Mode write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> =
+                sourceIds.flatMap { awardSources[it].orEmpty() }.toSet()
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected Wild Mode write")
         }
         val settings = PropertiesSettings(Properties())
         val awards = mutableListOf<Set<String>>()
@@ -138,8 +143,9 @@ class AchievementUnlockTest {
         cache.refreshIfNeeded(badgeIds)
         assertTrue(awards.isEmpty(), "Startup and imported trip data must be silent")
 
-        cache.recordProgress(notify = { true }) {
+        cache.recordProgress(sourceId = "live-trip") {
             rows = listOf(first, savedNight, group.copy(earned = true), distance.copy(earned = true))
+            awardSources["live-trip"] = setOf(group.badge, distance.badge)
             offline = true
         }
         assertFailsWith<IllegalStateException> { cache.refreshIfNeeded(badgeIds) }
@@ -151,6 +157,58 @@ class AchievementUnlockTest {
         ProfileAchievementCache("account:test", repository, settings, onUnlocked = { awards.add(it) })
             .refreshIfNeeded(badgeIds)
         assertEquals(1, awards.size)
+    }
+
+    @Test
+    fun aTimedOutReadCannotLoseOrMisattributeAwardsFromTheFollowingWrite() = runTest {
+        val first = ProfileAchievement(Badge.FirstTrip.id, true, 20, 40, 50.0)
+        val night = ProfileAchievement(Badge.Night.id, false, 2, 40, 5.0)
+        val group = ProfileAchievement(Badge.Group.id, false, 2, 40, 5.0)
+        var timeOut = true
+        var written = false
+        var synced = false
+        val submittedSources = mutableListOf<Set<String>>()
+        val repository = object : AchievementRepository {
+            override suspend fun list(): List<ProfileAchievement> {
+                if (timeOut) delay(2_000)
+                return listOf(first, night.copy(earned = written), group.copy(earned = synced))
+            }
+
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> {
+                submittedSources += sourceIds.toSet()
+                return if (written && "live-trip" in sourceIds) setOf(night.badge) else emptySet()
+            }
+
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) =
+                error("Unexpected Wild Mode write")
+        }
+        val awards = mutableListOf<Set<String>>()
+        val cache = ProfileAchievementCache(
+            "account:timeout", repository, PropertiesSettings(Properties()), onUnlocked = { awards.add(it) },
+        )
+        val badges = listOf(first, night, group).map { it.badge }
+
+        assertNull(withTimeoutOrNull(1_500) { cache.refreshIfNeeded(badges) })
+        assertNull(cache.rows, "The write must work without a cached baseline")
+        assertEquals(true, withTimeoutOrNull(100) {
+            cache.recordProgress(sourceId = "live-trip") { written = true }
+            written
+        })
+        assertNull(withTimeoutOrNull(1_500) { cache.refreshIfNeeded(badges) })
+        assertTrue(awards.isEmpty())
+
+        // A passive sync can land between the live write and its successful read.
+        cache.recordProgress { synced = true }
+        timeOut = false
+        cache.refreshIfNeeded(badges)
+        assertEquals(listOf(setOf("live-trip")), submittedSources)
+        assertEquals(listOf(setOf(night.badge)), awards)
+        assertTrue(cache.rows?.get(first.badge)?.earned == true)
+        assertTrue(cache.rows?.get(group.badge)?.earned == true)
+
+        cache.recordProgress(sourceId = "live-trip") {}
+        cache.refreshIfNeeded(badges)
+        assertEquals(listOf(setOf(night.badge)), awards)
     }
 
     @Test
@@ -265,7 +323,8 @@ class AchievementUnlockTest {
         }
         val repository = object : AchievementRepository {
             override suspend fun list() = stats
-            override suspend fun recordWildModeCompletion(owner: String) = error("Preview must not write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Preview must not write")
         }
         val cache = ProfileAchievementCache("account:preview", repository, settings)
         val store = TripsStore()
