@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +48,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.rememberAnimatedMapPosition
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetMinimumHeight
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetMotion
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetNestedScrollConnection
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
@@ -233,7 +235,7 @@ fun ActiveMapContent(
     var headerHeight by remember { mutableIntStateOf(0) }
     var panelHeight by remember { mutableIntStateOf(0) }
     var recenterRequest by remember(trip.id) { mutableIntStateOf(0) }
-    // A continuous saved fraction: release leaves the panel exactly where it was dragged.
+    // Save the continuous position independently for each trip.
     var panelExpansion by rememberSaveable(trip.id.value) { mutableFloatStateOf(1f) }
     val panelScroll = rememberScrollState()
 
@@ -243,12 +245,17 @@ fun ActiveMapContent(
         val panelRangePx = with(density) { (panelMaxHeight - panelMinHeight).toPx() }
         val panelVisibleHeight = panelMinHeight + (panelMaxHeight - panelMinHeight) * panelExpansion
         val mapInteractive = actionsEnabled && !confirmingCancel && !confirmingFinish
+        val motion = key(trip.id) { rememberTripSheetMotion(mapInteractive, panelRangePx) }
         val resizePanel: (Float) -> Float = { delta ->
             if (mapInteractive && panelRangePx > 0f) {
+                motion.stop()
                 val previous = panelExpansion
                 panelExpansion = (previous - delta / panelRangePx).coerceIn(0f, 1f)
                 (previous - panelExpansion) * panelRangePx
             } else 0f
+        }
+        val flingPanel: (Float) -> Unit = { velocity ->
+            motion.fling(panelExpansion, velocity) { panelExpansion = it }
         }
         val latestResizePanel by rememberUpdatedState(resizePanel)
         val panelNestedScroll = rememberTripSheetNestedScrollConnection(
@@ -256,6 +263,7 @@ fun ActiveMapContent(
             dragEnabled = mapInteractive,
             panelExpansion = panelExpansion,
             resizePanel = resizePanel,
+            flingPanel = flingPanel,
         )
 
         ActiveMapSurface(
@@ -367,6 +375,8 @@ fun ActiveMapContent(
                 panelScroll = panelScroll,
                 panelNestedScroll = panelNestedScroll,
                 onResizePanel = { latestResizePanel(it) },
+                onPanelDragStart = motion::stop,
+                onPanelDragStop = flingPanel,
                 onPanelHeightChanged = { panelHeight = it },
                 onResume = onResume,
                 onPrimaryFinishAction = {

@@ -1,7 +1,7 @@
 package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.View.main.plannerSheetGeometry
-import com.example.rnd_transit_mtl.View.main.plannerSheetFlingTarget
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.tripSheetFlingTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -10,14 +10,14 @@ import kotlin.test.assertTrue
 class PlannerSheetGeometryTest {
     @Test
     fun slowReleaseStaysInPlaceAndFastReleaseGlidesWithoutSnapping() {
-        assertEquals(0.5f, plannerSheetFlingTarget(0.5f, 500f, 120f, 1f))
-        assertTrue(plannerSheetFlingTarget(0.5f, 500f, -800f, 1f) in 0.6f..0.75f)
-        assertTrue(plannerSheetFlingTarget(0.5f, 500f, 800f, 1f) in 0.25f..0.4f)
-        assertEquals(0f, plannerSheetFlingTarget(0.04f, 500f, 1800f, 1f))
-        assertEquals(1f, plannerSheetFlingTarget(0.96f, 500f, -1800f, 1f))
+        assertEquals(0.5f, tripSheetFlingTarget(0.5f, 500f, 120f, 1f))
+        assertTrue(tripSheetFlingTarget(0.5f, 500f, -800f, 1f) in 0.6f..0.75f)
+        assertTrue(tripSheetFlingTarget(0.5f, 500f, 800f, 1f) in 0.25f..0.4f)
+        assertEquals(0f, tripSheetFlingTarget(0.04f, 500f, 1800f, 1f))
+        assertEquals(1f, tripSheetFlingTarget(0.96f, 500f, -1800f, 1f))
         assertEquals(
-            plannerSheetFlingTarget(0.5f, 500f, 1400f, 1f),
-            plannerSheetFlingTarget(0.5f, 500f, 5000f, 1f),
+            tripSheetFlingTarget(0.5f, 500f, 1400f, 1f),
+            tripSheetFlingTarget(0.5f, 500f, 5000f, 1f),
         )
     }
 
