@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ViewModels.main.isPlannerTransportAvailable
 import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.ui.theme.*
 
@@ -299,9 +300,13 @@ private fun TransitZoneDropdown(
 @Composable
 private fun PreferenceBand(color: Color, scale: Float, modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit) {
+    val desktop = LocalBrowserLayout.current
+    val horizontal = if (desktop) PreferenceBandHorizontalPadding else PhonePageInset
+    val vertical = if (desktop) PreferenceBandVerticalPadding else PhoneSectionSpacing
     Column(modifier.fillMaxWidth().background(color)
-        .padding(horizontal = PreferenceBandHorizontalPadding * scale, vertical = PreferenceBandVerticalPadding * scale),
-        verticalArrangement = Arrangement.spacedBy(PreferenceChoiceSpacing * scale), content = content)
+        .padding(horizontal = horizontal * scale, vertical = vertical * scale),
+        verticalArrangement = Arrangement.spacedBy((if (desktop) PreferenceChoiceSpacing else PhoneTightSpacing) * scale),
+        content = content)
 }
 
 /** Figma band heading.
@@ -358,6 +363,8 @@ private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, on
     dropdownExpanded: Boolean? = null, unavailable: Boolean = false) {
     val expanded = dropdownExpanded == true
     val animateTransportFill = dropdownExpanded != null
+    val desktop = LocalBrowserLayout.current
+    val height = if (desktop) Modifier.height(PreferenceChoiceHeight * scale) else Modifier.heightIn(min = PhoneTouchTarget)
     val selectionFill by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = tween(if (animateTransportFill) TRANSPORT_SELECTION_FILL_ANIMATION_DURATION_MILLIS else 0,
@@ -365,7 +372,7 @@ private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, on
         label = "Transport selection radial fill"
     )
     Surface(
-        modifier = modifier.height(PreferenceChoiceHeight * scale)
+        modifier = modifier.then(height)
             .graphicsLayer { alpha = if (unavailable) 0.45f else 1f }
             .then(if (unavailable) Modifier.semantics { stateDescription = "Not available yet" } else Modifier)
             .then(if (dropdownExpanded == null) {
@@ -384,7 +391,7 @@ private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, on
         contentColor = if (selected || expanded) TransitComplementary else TransitMain,
         shape = RoundedCornerShape(PreferenceChoiceCornerRadius * scale)
     ) {
-        Box(Modifier.fillMaxSize()
+        Box((if (desktop) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = PhoneTouchTarget))
             .then(if (animateTransportFill) Modifier.drawBehind {
                 // Shrink the white centre so lime advances inward from the borders.
                 drawRect(TransitSelected)
@@ -407,11 +414,14 @@ private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, on
                     }
                 }
             } else Modifier)
-            .padding(horizontal = PreferenceChoiceHorizontalPadding * scale, vertical = PreferenceChoiceVerticalPadding * scale),
+            .padding(
+                horizontal = (if (desktop) PreferenceChoiceHorizontalPadding else PhoneTightSpacing) * scale,
+                vertical = (if (desktop) PreferenceChoiceVerticalPadding else PhoneTightSpacing) * scale,
+            ),
             contentAlignment = Alignment.Center) {
             Text(label, fontSize = 14.sp * scale, lineHeight = 20.sp * scale,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                maxLines = if (desktop) 1 else Int.MAX_VALUE, softWrap = !desktop, overflow = TextOverflow.Ellipsis)
         }
     }
 }

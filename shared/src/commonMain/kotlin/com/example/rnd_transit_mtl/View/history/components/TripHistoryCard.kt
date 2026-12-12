@@ -69,16 +69,19 @@ import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_delete
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_edit
 import rnd_transit_mtl.shared.generated.resources.trip_cover_default
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 
 // Layout settings — dp sizes, cover photo share and horizontal swipe threshold used by the history card.
-private val HistoryCardContentPadding = 16.dp
-private val HistoryCardSectionSpacing = 12.dp
-private val HistoryCardButtonMinHeight = 48.dp
+private val HistoryCardContentPadding = PhonePageInset
+private val HistoryCardSectionSpacing = PhoneSectionSpacing
+private val HistoryCardButtonMinHeight = PhoneTouchTarget
 private val HistoryCardExpandIconSize = 20.dp
 private val HistoryCardSwipeThreshold = 64.dp
-private val HistoryCardCoverMinHeight = 140.dp
+private val HistoryCardCoverMinHeight = 108.dp
 // Share of the card width taken by the cover photo.
-private const val HistoryCardCoverWeight = 0.42f
+private const val HistoryCardCoverWeight = 0.34f
 
 /**
  * Stateless history card for a completed or kept cancelled trip.

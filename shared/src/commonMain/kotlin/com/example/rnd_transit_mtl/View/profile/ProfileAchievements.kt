@@ -15,6 +15,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -97,7 +98,7 @@ private fun AchievementCollection(
         wildEarned -> listOf(Badge.WildMode)
         else -> emptyList()
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (web) 16.dp else 8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (web) 16.dp else PhoneSectionSpacing)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("achievements", color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
             if (!web && summary != null) Text(summary, color = TransitMain, fontSize = 12.sp)
@@ -110,11 +111,11 @@ private fun AchievementCollection(
             Text("Loading achievements…", color = TransitComplementary)
         }
         if (visibleBadges.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val gap = if (web) 10.dp else 8.dp
-            val minimum = if (web) 150.dp else 96.dp
+            val gap = if (web) 10.dp else PhoneSectionSpacing
+            val minimum = if (web) 150.dp else 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
             val columns = ((maxWidth + gap) / (minimum + gap)).toInt().coerceIn(1, 3)
             Column(Modifier.widthIn(max = if (web) 599.dp else 520.dp),
-                verticalArrangement = Arrangement.spacedBy(if (web) 14.dp else 8.dp)) {
+                verticalArrangement = Arrangement.spacedBy(if (web) 14.dp else PhoneTightSpacing)) {
                 for (badges in visibleBadges.chunked(columns)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                         for (badge in badges) {
@@ -161,12 +162,11 @@ private fun AchievementBadge(
         .padding(vertical = if (web) 8.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Image(painterResource(if (isEarned) badge.active else badge.locked), null,
-            Modifier.size(if (web) 87.dp else 64.dp))
+            Modifier.size(if (web) 87.dp else 56.dp))
         if (web) Spacer(Modifier.height(10.dp))
         else if (badge == Badge.WildMode) Spacer(Modifier.height(4.dp))
         Box(Modifier.onGloballyPositioned { labelBounds = it.boundsInWindow() }, contentAlignment = Alignment.Center) {
-            val wildMobile = !web && badge == Badge.WildMode
-            Text(badge.label, if (wildMobile) Modifier.requiredWidth(134.dp) else Modifier,
+            Text(badge.label,
                 color = TransitComplementary,
                 fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
                 fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
