@@ -74,13 +74,9 @@ class OriginSelectionInteractionTest {
                 image.encodeToData()!!.use { File(folder, "Origin-main.png").writeBytes(it.bytes) }
             }
             changeSheet("Expand preferences")
-            assertNotNull(originField())
-            changeSheet("Expand preferences")
             assertNull(originField())
             changeSheet("Collapse preferences")
             assertNotNull(originField())
-            changeSheet("Collapse preferences")
-            changeSheet("Collapse preferences")
             val goBounds = control("GO").boundsInRoot
             val handleBounds = control("Trip preferences").boundsInRoot
             assertEquals(10f, handleBounds.top - goBounds.bottom, 1f)

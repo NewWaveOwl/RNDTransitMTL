@@ -23,7 +23,6 @@ private val ReviewActionSpacing = 16.dp
  * Overall-review form; a non-null rating is required for Save. Draft and persistence belong to the caller.
  *
  * @param title Title of the trip being reviewed.
- * @param reference Short display suffix identifying the trip record.
  * @param rating Current 1–5 star rating, or null when unrated.
  * @param comment Current optional review comment text.
  * @param onRatingChange Called with the updated star rating, or null when toggled off.
@@ -31,7 +30,6 @@ private val ReviewActionSpacing = 16.dp
  * @param onSave Called when the user submits the review.
  * @param onSkip Called when the user skips the review.
  * @param onFeedback Called when the user opens per-leg or per-place feedback.
- * @param onGo Called when the user activates the header GO shortcut.
  * @param modifier Configuration applied to the page container.
  * @param enabled Whether interactive controls accept input.
  * @param feedbackEnabled Whether the per-leg/place feedback action is enabled.
@@ -40,7 +38,6 @@ private val ReviewActionSpacing = 16.dp
 @Composable
 fun ReviewV3(
     title: String,
-    reference: String,
     rating: Int?,
     comment: String,
     onRatingChange: (Int?) -> Unit,
@@ -48,7 +45,6 @@ fun ReviewV3(
     onSave: () -> Unit,
     onSkip: () -> Unit,
     onFeedback: () -> Unit,
-    onGo: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     feedbackEnabled: Boolean = true,
@@ -57,9 +53,7 @@ fun ReviewV3(
     V3Page(modifier) {
         V3Heading(
             title = "Rate your trip",
-            subtitle = "$title · Trip #$reference",
-            onGo = onGo,
-            enabled = enabled,
+            subtitle = title,
         )
 
         Column(

@@ -12,9 +12,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,21 +37,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.paint
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.View.history.formatTripTimestampUtc
 import com.example.rnd_transit_mtl.View.history.tripRouteSummary
 import com.example.rnd_transit_mtl.View.history.tripTransportSummary
+import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatDemoDistanceKm
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatGeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.ratings.RatingStarsDisplay
-import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripBadge
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripReviewSummary
+import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
@@ -57,18 +68,22 @@ import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_down
 import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_delete
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_edit
+import rnd_transit_mtl.shared.generated.resources.trip_cover_default
 
-// Layout settings — dp sizes and horizontal swipe threshold used by the history card.
+// Layout settings — dp sizes, cover photo share and horizontal swipe threshold used by the history card.
 private val HistoryCardContentPadding = 16.dp
 private val HistoryCardSectionSpacing = 12.dp
 private val HistoryCardButtonMinHeight = 48.dp
 private val HistoryCardExpandIconSize = 20.dp
 private val HistoryCardSwipeThreshold = 64.dp
+private val HistoryCardCoverMinHeight = 140.dp
+// Share of the card width taken by the cover photo.
+private const val HistoryCardCoverWeight = 0.42f
 
 /**
  * Stateless history card for a completed or kept cancelled trip.
  *
- * Collapsed, it shows two summary lines; More expands every detail,
+ * Collapsed, it shows the cover photo beside the status, title, route and a summary line; More expands every detail,
  * including the full review. The parent owns expansion and action-tray
  * visibility by trip ID. A drag only requests a presentation change; it never removes a trip.
  *
@@ -140,23 +155,24 @@ fun TripHistoryCard(
                     onLongClick = { latestShowActions() },
                     onClick = { if (actionsVisible) latestHideActions() else latestShowActions() },
                 ),
-            shape = RoundedCornerShape(0.dp),
+            shape = RoundedCornerShape(14.dp),
             colors = CardDefaults.cardColors(containerColor = TransitWhite, contentColor = TransitMain),
-            border = BorderStroke(width = 1.dp, color = TransitMain.copy(alpha = 0.15f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = BorderStroke(width = 1.dp, color = TransitMain.copy(alpha = 0.28f)),
         ) {
+            HistoryCardCoverRow(
+                trip = trip,
+                cancelled = cancelled,
+                hasReview = review != null,
+                groupSection = groupSection,
+            )
             Column(
-                modifier = Modifier.padding(HistoryCardContentPadding),
+                modifier = Modifier.padding(
+                    start = HistoryCardContentPadding,
+                    end = HistoryCardContentPadding,
+                    bottom = HistoryCardContentPadding / 2,
+                ),
                 verticalArrangement = Arrangement.spacedBy(HistoryCardSectionSpacing),
             ) {
-                HistoryCardHeaderRow(title = trip.title, cancelled = cancelled, hasReview = review != null)
-                GroupTripBadge(state = groupSection, contentColor = TransitMain)
-                HistoryCardSummaryRow(
-                    trip = trip,
-                    expanded = expanded,
-                    actionsEnabled = actionsEnabled,
-                    onToggleExpanded = onToggleExpanded,
-                )
                 AnimatedVisibility(
                     visible = expanded,
                     enter = expandVertically() + fadeIn(),
@@ -166,13 +182,15 @@ fun TripHistoryCard(
                         trip = trip,
                         cancelled = cancelled,
                         actionsEnabled = actionsEnabled,
+                        modifier = Modifier.padding(top = HistoryCardSectionSpacing),
                     )
                 }
+                HorizontalDivider(color = TransitMain.copy(alpha = 0.22f))
                 HistoryCardFooterRow(
-                    actionsVisible = actionsVisible,
+                    expanded = expanded,
                     actionsEnabled = actionsEnabled,
+                    onToggleExpanded = onToggleExpanded,
                     onOpenDetails = onOpenDetails,
-                    onToggleActions = { if (actionsVisible) onHideActions() else onShowActions() },
                 )
             }
         }
@@ -193,89 +211,105 @@ fun TripHistoryCard(
     }
 }
 
-/** Title and status pill row at the top of [TripHistoryCard]. */
+/**
+ * Top of [TripHistoryCard]: the trip's cover photo on the left, fading into the card color,
+ * and the status, title, route and summary on the right.
+ *
+ * Every trip uses the same placeholder photo until users can take their own during a trip.
+ */
 @Composable
-private fun HistoryCardHeaderRow(title: String, cancelled: Boolean, hasReview: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(HistoryCardSectionSpacing),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = when {
-                cancelled -> "Cancelled"
-                !hasReview -> "Not reviewed"
-                else -> "Reviewed"
-            },
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier
-                .background(
-                    color = when {
-                        cancelled -> TransitMain.copy(alpha = 0.15f)
-                        !hasReview -> TransitHighlight
-                        else -> TransitSelected
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                )
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        )
-    }
-}
-
-/** Two-line collapsed summary paired with the More/Less expansion toggle. */
-@Composable
-private fun HistoryCardSummaryRow(
+private fun HistoryCardCoverRow(
     trip: Trip,
-    expanded: Boolean,
-    actionsEnabled: Boolean,
-    onToggleExpanded: () -> Unit,
+    cancelled: Boolean,
+    hasReview: Boolean,
+    groupSection: GroupSectionState,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .heightIn(min = HistoryCardCoverMinHeight),
     ) {
+        Box(
+            modifier = Modifier
+                .weight(HistoryCardCoverWeight)
+                .fillMaxHeight()
+                .clipToBounds()
+                // sizeToIntrinsics = false: the text column alone decides the row height.
+                .paint(
+                    painter = painterResource(Res.drawable.trip_cover_default),
+                    sizeToIntrinsics = false,
+                    contentScale = ContentScale.Crop,
+                )
+                // Transparent over the photo, ending in the exact card color, so there is no visible edge.
+                .background(
+                    Brush.horizontalGradient(
+                        0.0f to Color.Transparent,
+                        0.55f to TransitWhite.copy(alpha = 0.35f),
+                        1.0f to TransitWhite,
+                    ),
+                ),
+        )
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f - HistoryCardCoverWeight)
+                .padding(
+                    start = 4.dp,
+                    end = HistoryCardContentPadding,
+                    top = HistoryCardContentPadding,
+                    bottom = HistoryCardSectionSpacing,
+                ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            HistoryCardStatusPill(cancelled = cancelled, hasReview = hasReview)
+            Text(
+                text = trip.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = TransitComplementary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            GroupTripBadge(state = groupSection, contentColor = TransitMain)
             Text(
                 text = "${trip.origin.label} to ${trip.destination.label}",
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
+                style = MaterialTheme.typography.bodyMedium,
+                color = TransitComplementary,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = historyCardSummaryLine(trip),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
+                style = MaterialTheme.typography.labelLarge,
+                color = TransitComplementary,
+                // Two lines so the date and rating stay visible beside the photo on phones.
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        TextButton(
-            onClick = onToggleExpanded,
-            enabled = actionsEnabled,
-            colors = ButtonDefaults.textButtonColors(
-                contentColor = TransitMain,
-                disabledContentColor = TransitMain.copy(alpha = 0.45f),
-            ),
-            modifier = Modifier.heightIn(min = HistoryCardButtonMinHeight),
-        ) {
-            Text(if (expanded) "Less" else "More", style = MaterialTheme.typography.labelMedium)
-            Icon(
-                painter = painterResource(
-                    if (expanded) Res.drawable.ic_arrow_drop_up else Res.drawable.ic_arrow_drop_down,
-                ),
-                contentDescription = null,
-                modifier = Modifier.size(HistoryCardExpandIconSize),
-            )
-        }
     }
+}
+
+/** Cancelled / Not reviewed / Reviewed pill at the top of [HistoryCardCoverRow]. */
+@Composable
+private fun HistoryCardStatusPill(cancelled: Boolean, hasReview: Boolean) {
+    Text(
+        text = when {
+            cancelled -> "Cancelled"
+            !hasReview -> "Not reviewed"
+            else -> "Reviewed"
+        },
+        style = MaterialTheme.typography.labelMedium,
+        modifier = Modifier
+            .background(
+                color = when {
+                    cancelled -> TransitMain.copy(alpha = 0.15f)
+                    !hasReview -> TransitHighlight
+                    else -> TransitSelected
+                },
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    )
 }
 
 /** Expanded coordinates, transport summary, timestamp, and full review summary inside [TripHistoryCard]. */
@@ -284,9 +318,10 @@ private fun HistoryCardExpandedDetails(
     trip: Trip,
     cancelled: Boolean,
     actionsEnabled: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val review = trip.review
-    Column(verticalArrangement = Arrangement.spacedBy(HistoryCardSectionSpacing)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(HistoryCardSectionSpacing)) {
         Text(
             text = "From ${formatGeoPoint(trip.origin.point)} to ${formatGeoPoint(trip.destination.point)}",
             style = MaterialTheme.typography.bodySmall,
@@ -330,39 +365,44 @@ private fun HistoryCardExpandedDetails(
     }
 }
 
-/** Footer row offering Details and Actions toggle buttons inside [TripHistoryCard]. */
+/** Footer row with the More/Less and Details buttons inside [TripHistoryCard]. */
 @Composable
 private fun HistoryCardFooterRow(
-    actionsVisible: Boolean,
+    expanded: Boolean,
     actionsEnabled: Boolean,
+    onToggleExpanded: () -> Unit,
     onOpenDetails: (() -> Unit)?,
-    onToggleActions: () -> Unit,
 ) {
+    val colors = ButtonDefaults.textButtonColors(
+        contentColor = TransitMain,
+        disabledContentColor = TransitMain.copy(alpha = 0.45f),
+    )
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         TextButton(
+            onClick = onToggleExpanded,
+            enabled = actionsEnabled,
+            colors = colors,
+            modifier = Modifier.weight(1f).heightIn(min = HistoryCardButtonMinHeight),
+        ) {
+            Text(if (expanded) "Less" else "More")
+            Icon(
+                painter = painterResource(
+                    if (expanded) Res.drawable.ic_arrow_drop_up else Res.drawable.ic_arrow_drop_down,
+                ),
+                contentDescription = null,
+                modifier = Modifier.size(HistoryCardExpandIconSize),
+            )
+        }
+        TextButton(
             onClick = { onOpenDetails?.invoke() },
             enabled = actionsEnabled && onOpenDetails != null,
-            colors = ButtonDefaults.textButtonColors(
-                contentColor = TransitMain,
-                disabledContentColor = TransitMain.copy(alpha = 0.45f),
-            ),
+            colors = colors,
             modifier = Modifier.weight(1f).heightIn(min = HistoryCardButtonMinHeight),
         ) {
             Text("Details")
-        }
-        TextButton(
-            onClick = onToggleActions,
-            enabled = actionsEnabled,
-            colors = ButtonDefaults.textButtonColors(
-                contentColor = TransitMain,
-                disabledContentColor = TransitMain.copy(alpha = 0.45f),
-            ),
-            modifier = Modifier.weight(1f).heightIn(min = HistoryCardButtonMinHeight),
-        ) {
-            Text(if (actionsVisible) "Hide actions" else "Actions")
         }
     }
 }

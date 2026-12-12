@@ -2,7 +2,6 @@ package com.example.rnd_transit_mtl.View.main
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -28,7 +27,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -239,22 +237,11 @@ private fun OriginSelectionSheet(
             .padding(horizontal = OriginPanelHorizontalPadding, vertical = OriginPanelSpacing),
         verticalArrangement = Arrangement.spacedBy(OriginPanelSpacing),
     ) {
-        TripLabelValueField(
-            label = "Starting point",
-            value = if (picking) {
-                draftLabel ?: origin?.label ?: "Choose a point on the map"
-            } else {
-                "Search a place or address"
-            },
-            showLocationIcon = true,
-            modifier = Modifier.clickable(
-                enabled = enabled && !picking,
-                role = Role.Button,
-                onClick = onSearch,
-            ),
-        )
-
         if (picking) {
+            Text(
+                draftLabel ?: origin?.label ?: "Choose a point on the map",
+                color = TransitComplementary,
+            )
             TripFlowButton(
                 label = "Start here",
                 onClick = onConfirm,
@@ -273,6 +260,7 @@ private fun OriginSelectionSheet(
                 fontSize = 12.sp,
             )
         } else {
+            TripFlowButton("Search a place or address", onSearch, enabled, secondary = true)
             TripFlowButton("Choose a point on the map", onChooseMap, enabled)
             TripFlowButton(
                 if (hasLiveMap) "Use my location" else "Try current location again",

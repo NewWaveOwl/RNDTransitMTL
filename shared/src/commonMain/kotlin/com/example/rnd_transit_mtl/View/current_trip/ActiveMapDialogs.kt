@@ -27,7 +27,6 @@ private val ActiveMapDialogSpacing = 16.dp
 /**
  * Confirmation dialog shown before ending an active trip, with optional save-to-history choice.
  *
- * @param reference Short trip identifier suffix displayed in the dialog body.
  * @param alwaysSaveCancellation Whether cloud-backed sessions always persist cancelled trips.
  * @param actionsEnabled Whether confirmation actions accept clicks.
  * @param onConfirmCancel Called with whether to save the cancelled trip to History.
@@ -35,7 +34,7 @@ private val ActiveMapDialogSpacing = 16.dp
  */
 @Composable
 internal fun CancelTripConfirmationDialog(
-    reference: String,
+    tripTitle: String,
     alwaysSaveCancellation: Boolean,
     actionsEnabled: Boolean,
     onConfirmCancel: (keepInHistory: Boolean) -> Unit,
@@ -63,9 +62,9 @@ internal fun CancelTripConfirmationDialog(
 
             Text(
                 if (alwaysSaveCancellation) {
-                    "This ends trip #$reference and saves it to your History."
+                    "This ends $tripTitle and saves it to your History."
                 } else {
-                    "This ends trip #$reference. Do you want to save it " +
+                    "This ends $tripTitle. Do you want to save it " +
                         "to your History? Your planner choices stay saved either way."
                 },
                 color = TransitComplementary,

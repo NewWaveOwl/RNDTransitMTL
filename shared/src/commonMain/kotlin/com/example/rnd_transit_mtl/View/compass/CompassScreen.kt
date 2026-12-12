@@ -177,11 +177,11 @@ internal fun CompassScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible) 1f else 0f),
+                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible || activeTrip != null) 1f else 0f),
             ) {
                 if (wild) WildModeLabel(28.sp)
                 else Text(
-                    if (activeTrip != null) "Find your next direction" else "Follow your curiosity",
+                    activeTrip?.title ?: "Follow your curiosity",
                     color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -357,7 +357,6 @@ private fun CompassPlannerActions(
             val canGenerate = onGenerate != null && transportLabels.isNotEmpty()
             Box(
                 Modifier
-                    .width(72.dp)
                     .heightIn(min = 48.dp)
                     .clip(shape)
                     .alpha(if (canGenerate) 1f else 0.6f)
@@ -367,10 +366,11 @@ private fun CompassPlannerActions(
                         onClickLabel = "Generate compass trip",
                         role = Role.Button,
                         onClick = { onGenerate?.invoke() },
-                    ),
+                    )
+                    .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("GO", color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("GO", color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

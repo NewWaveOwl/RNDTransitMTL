@@ -24,7 +24,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.rnd_transit_mtl.layout.BrandedGo
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLogoClick
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.DrawableResource
@@ -97,7 +96,12 @@ private fun LandingIntro(wide: Boolean, onContinueAsGuest: () -> Unit, modifier:
         Text("Choose how much time you have and how you want to travel. We’ll find you a surprise destination.",
             Modifier.widthIn(max = 415.dp), color = TransitWhite, fontSize = 19.sp, lineHeight = 28.sp)
         Spacer(Modifier.height(30.dp))
-        BrandedGo("Continue as guest", onClick = onContinueAsGuest, showLabel = true)
+        Button(
+            onClick = onContinueAsGuest,
+            colors = ButtonDefaults.buttonColors(containerColor = TransitMain, contentColor = TransitWhite),
+        ) {
+            Text("Continue as guest")
+        }
     }
 }
 

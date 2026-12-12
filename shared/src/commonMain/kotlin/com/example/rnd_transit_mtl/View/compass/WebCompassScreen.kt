@@ -105,7 +105,7 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
         val copy: @Composable () -> Unit = {
             Column(Modifier.padding(16.dp).then(if (wide) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(26.dp)) {
-                Text("Compass mode",color = TransitWhite)
+                Text(trip.title, color = TransitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(if (revealed) trip.destination.label else "Mystery destination", fontSize = if (wide) 44.sp else 36.sp,
                     lineHeight = if (wide) 50.sp else 42.sp, fontWeight = FontWeight.Bold, color = TransitWhite)
                 Text(guidance.proximityLabel(revealed),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)

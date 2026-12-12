@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -23,15 +23,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalPhoneScrollTopPadding
 import com.example.rnd_transit_mtl.model.trip.Trip
+import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
@@ -39,9 +45,8 @@ import com.example.rnd_transit_mtl.View.history.components.TripHistoryCard
 import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 
-// Layout settings — cards fill the viewport; headings and filters retain their horizontal inset.
-private val HistoryHeadingHorizontalPadding = 16.dp
-private val HistoryListVerticalPadding = 16.dp
+private val HistoryHorizontalPadding = 16.dp
+private val HistoryListVerticalPadding = 12.dp
 
 /**
  * Presents an already sorted/filtered list.
@@ -70,6 +75,7 @@ fun HistoryContent(
     loadMoreFailed: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
     groupSectionFor: (Trip) -> GroupSectionState = { GroupSectionState.Solo },
+    onRetryLoad: (() -> Unit)? = null,
 ) {
     if (LocalBrowserLayout.current) {
         WebHistoryContent(
@@ -91,27 +97,55 @@ fun HistoryContent(
         )
         return
     }
+    val topPadding = LocalPhoneScrollTopPadding.current
+    val listState = rememberLazyListState()
+    val density = LocalDensity.current
+    val extraBottomPadding by remember(listState, topPadding, density) {
+        derivedStateOf {
+            val layout = listState.layoutInfo
+            val first = layout.visibleItemsInfo.firstOrNull()
+            val last = layout.visibleItemsInfo.lastOrNull()
+            if (topPadding == 0.dp || first?.index != 0 || last == null || last.index != layout.totalItemsCount - 1) {
+                0.dp
+            } else {
+                // Short histories still need enough scroll range to move the leading inset away.
+                val itemHeight = last.offset + last.size - first.offset
+                (with(density) { (layout.viewportSize.height - itemHeight).toDp() } -
+                    HistoryListVerticalPadding * 2).coerceAtLeast(0.dp)
+            }
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(TransitMain),
+            .background(Color.White),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize(),
-            contentPadding = PaddingValues(vertical = HistoryListVerticalPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            state = listState,
+            contentPadding = PaddingValues(
+                start = HistoryHorizontalPadding, end = HistoryHorizontalPadding,
+                top = HistoryListVerticalPadding + topPadding, bottom = HistoryListVerticalPadding + extraBottomPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (onRetryLoad != null && loadFailed) {
+                item {
+                    TextButton(onClick = onRetryLoad, enabled = actionsEnabled && !isLoading) {
+                        Text("Could not load cloud history. Retry")
+                    }
+                }
+            }
             item {
                 Column(
-                    modifier = Modifier.padding(horizontal = HistoryHeadingHorizontalPadding),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
                         text = historyCountLabel(totalCount, onLoadMore != null),
                         style = MaterialTheme.typography.titleMedium,
-                        color = TransitWhite
+                        color = TransitComplementary
                     )
 
                     Row(
@@ -127,10 +161,15 @@ fun HistoryContent(
                                 enabled = actionsEnabled,
                                 label = { Text(option.label) },
                                 colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = TransitMain,
-                                    labelColor = TransitWhite,
+                                    containerColor = TransitWhite,
+                                    labelColor = TransitMain,
                                     selectedContainerColor = TransitSelected,
                                     selectedLabelColor = TransitMain
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = actionsEnabled,
+                                    selected = filter == option,
+                                    borderColor = TransitMain.copy(alpha = 0.55f),
                                 ),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             )
@@ -143,16 +182,15 @@ fun HistoryContent(
                 item {
                     Text(
                         text = errorMessage,
-                        modifier = Modifier.padding(horizontal = HistoryHeadingHorizontalPadding),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = TransitWhite
+                            style = MaterialTheme.typography.bodyLarge,
+                        color = TransitComplementary
                     )
                 }
             }
 
             if (isLoading) {
                 item {
-                    Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(
                             if (totalCount == 0) "Loading trips…" else "Refreshing trips…",
                             color = TransitMain
@@ -167,10 +205,6 @@ fun HistoryContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                color = TransitWhite,
-                                shape = RoundedCornerShape(0.dp)
-                            )
                             .padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -262,7 +296,7 @@ internal fun historyCountLabel(count: Int, hasMore: Boolean): String = when {
 
 @Composable
 internal fun HistoryLoadMoreFooter(loading: Boolean, failed: Boolean, enabled: Boolean, onLoadMore: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(TransitWhite).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(16.dp)) {
         if (loading) {
             Text("Loading more trips…", color = TransitMain)
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

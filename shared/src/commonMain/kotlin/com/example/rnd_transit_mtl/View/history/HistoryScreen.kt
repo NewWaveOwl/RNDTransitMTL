@@ -1,5 +1,7 @@
 package com.example.rnd_transit_mtl.View.history
 
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import androidx.compose.foundation.background
 import com.example.rnd_transit_mtl.state.NullableTripIdSaver
 import com.example.rnd_transit_mtl.model.ids.TripId
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
@@ -227,9 +230,12 @@ fun HistoryScreen(
             { tripId -> openExistingTrip(tripId, callback) }
         }
 
-    Column(modifier.fillMaxSize()) {
-        PageTitle(title = HistoryScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
-        if (loadFailed) {
+    val desktop = LocalBrowserLayout.current
+    Column(modifier.fillMaxSize().background(if (desktop) TransitWhite else Color.White)) {
+        if (desktop) {
+            PageTitle(title = HistoryScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+        }
+        if (desktop && loadFailed) {
             TextButton(onClick = { retry++ }, enabled = isDestinationActive && !loading) {
                 Text("Could not load cloud history. Retry")
             }
@@ -271,6 +277,7 @@ fun HistoryScreen(
                 null
             },
             groupSectionFor = { trip -> groupSectionFor(trip, groupSections) },
+            onRetryLoad = if (loadFailed) ({ retry++ }) else null,
         )
     }
     if (isDestinationActive && pendingRemovalTrip != null) {
