@@ -135,7 +135,7 @@ internal fun TripReturnFlowContent(
                 if (returnUnavailableMessage != null) {
                     Text(returnUnavailableMessage, color = TransitWhite, fontSize = 14.sp)
                 } else {
-                    Text("Return to starting point · Trip #${outbound.id.value.takeLast(3)}", color = TransitWhite, fontSize = 14.sp)
+                    Text("Return to starting point · ${outbound.title}", color = TransitWhite, fontSize = 14.sp)
                     ReturnOptionControl(enabled, onFind)
                 }
             },
@@ -165,7 +165,7 @@ internal fun TripReturnFlowContent(
         collapsedContent = {
             JourneyHeading(title)
             Text(
-                "Trip #${outbound.id.value.takeLast(3)} is saved. Expand for return options.",
+                "${outbound.title} is saved. Expand for return options.",
                 color = TransitWhite,
                 fontSize = 12.sp,
             )
@@ -262,7 +262,7 @@ private fun ReturnReadyBody(
         }
     }
     Text(
-        "Trip #${outbound.id.value.takeLast(3)} is saved: ${journeyDistance(outbound.distanceKm)}. Review it after you return.",
+        "${outbound.title} is saved: ${journeyDistance(outbound.distanceKm)}. Review it after you return.",
         color = TransitWhite,
         fontSize = 12.sp,
     )
@@ -288,7 +288,7 @@ private fun ReturnUnavailableBody(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
     Text(
-        "Trip #${outbound.id.value.takeLast(3)} · ${journeyDistance(outbound.distanceKm)} saved",
+        "${outbound.title} · ${journeyDistance(outbound.distanceKm)} saved",
         color = TransitWhite,
         fontSize = 12.sp,
     )

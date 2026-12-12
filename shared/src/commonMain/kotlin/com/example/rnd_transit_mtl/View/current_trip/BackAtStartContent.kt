@@ -36,6 +36,7 @@ private val BackAtStartActionSpacing = 12.dp
  * @param enabled Whether actions and sheet gestures accept input.
  * @param modifier Parent layout constraints.
  * @param errorMessage Optional coordinator feedback shown above the actions.
+ * @param tripTitle Name of the original adventure; a return trip's own title is generic.
  */
 @Composable
 internal fun BackAtStartContent(
@@ -45,8 +46,8 @@ internal fun BackAtStartContent(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     errorMessage: String? = null,
+    tripTitle: String = trip.title,
 ) {
-    val reference = (trip.journey?.outboundTripId ?: trip.id).value.takeLast(3)
     TripJourneySheet(
         trip = trip,
         enabled = enabled,
@@ -56,7 +57,7 @@ internal fun BackAtStartContent(
         overlay = {
             TripLabelValueField(
                 label = "Starting point",
-                value = "You're back · Trip #$reference finished",
+                value = "You're back · $tripTitle finished",
                 showLocationIcon = true,
                 modifier = Modifier
                     .align(Alignment.TopCenter)

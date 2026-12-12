@@ -63,9 +63,9 @@ internal fun CancelTripConfirmationDialog(
 
             Text(
                 if (alwaysSaveCancellation) {
-                    "This ends trip #$reference and saves it to your History."
+                    "This ends $reference and saves it to your History."
                 } else {
-                    "This ends trip #$reference. Do you want to save it " +
+                    "This ends $reference. Do you want to save it " +
                         "to your History? Your planner choices stay saved either way."
                 },
                 color = TransitComplementary,
