@@ -83,6 +83,7 @@ import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.pluralStringResource
 import com.example.rnd_transit_mtl.ui.language.displayLabel
 import com.example.rnd_transit_mtl.ui.language.joinWithAnd
+import com.example.rnd_transit_mtl.ui.language.translatedMessage
 
 // Timing settings — milliseconds before surfacing an automatic-origin timeout notice.
 private const val AUTOMATIC_ORIGIN_TIMEOUT_MILLIS = 15_000L
@@ -268,9 +269,9 @@ internal fun TransitOpeningScreen(
     val groupNotice = when (groupGate) {
         PlannerGroupGate.Open -> null
         is PlannerGroupGate.WaitForHost ->
-            stringResource(Res.string.group_wait_for_host, groupGate.hostName)
+            stringResource(Res.string.group_wait_for_host, translatedMessage(groupGate.hostName))
         is PlannerGroupGate.JoinSharedTrip ->
-            stringResource(Res.string.group_join_shared, groupGate.hostName)
+            stringResource(Res.string.group_join_shared, translatedMessage(groupGate.hostName))
         PlannerGroupGate.WaitForOthersToFinish ->
             stringResource(Res.string.group_wait_others)
     }
@@ -723,7 +724,7 @@ internal fun TransitOpeningScreen(
                         Trip33Failure.InvalidInput -> textFailureInvalid
                     }
                 }
-            } ?: validationMessage.takeIf { it.isNotBlank() },
+            } ?: validationMessage.takeIf { it.isNotBlank() }?.let { translatedMessage(it) },
             onSignIn = if (failure == Trip33Failure.SignInRequired) {
                 { closeProposalFlow(); navigator.navigate(AuthScreenKey()) }
             } else null,
@@ -795,7 +796,7 @@ internal fun TransitOpeningScreen(
     if (proposal != null) {
         TripProposalContent(
             trip = proposal,
-            generationError = failureMessage.takeIf { failure != null },
+            generationError = failureMessage.takeIf { failure != null }?.let { translatedMessage(it) },
             scheduled = proposal.routedDurationSeconds != null,
             onRename = { name ->
                 if (latestDestinationActive && !processingAction && proposalGuard.canStart(proposal.id) && name.isNotBlank()) {
@@ -986,7 +987,7 @@ internal fun TransitOpeningScreen(
             selectedAttractionIds = planner.selectedAttractionIds,
             onWalkingPreferenceChange = { if (canChangeInputs()) plannerViewModel.setWalkingPreference(it) },
             onToggleAttraction = { if (canChangeInputs()) plannerViewModel.toggleAttraction(it) },
-            validationMessage = validationMessage,
+            validationMessage = translatedMessage(validationMessage),
             actionLabel = pendingActionLabel ?: actionLabel,
             actionEnabled = isDestinationActive &&
                 !processingAction && !recenterPending && generationJob?.isActive != true &&

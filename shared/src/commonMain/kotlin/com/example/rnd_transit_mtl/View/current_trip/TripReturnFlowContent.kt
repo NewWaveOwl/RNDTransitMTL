@@ -68,6 +68,7 @@ import rnd_transit_mtl.shared.generated.resources.rnd_mode_walk
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.transportLabel
+import com.example.rnd_transit_mtl.ui.language.translatedMessage
 
 // Layout settings — Figma's return search, route-ready, and unavailable sheet heights and control sizes.
 private val ReturnSearchingPanelHeight = 366.dp
@@ -286,7 +287,7 @@ private fun ReturnUnavailableBody(
     onCancel: () -> Unit,
 ) {
     Text(
-        state.message ?: stringResource(Res.string.return_saved_try_again),
+        state.message?.let { translatedMessage(it) } ?: stringResource(Res.string.return_saved_try_again),
         color = TransitWhite,
         fontSize = 14.sp,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

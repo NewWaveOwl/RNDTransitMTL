@@ -53,6 +53,7 @@ import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.translatedMessage
 
 // Layout settings — delegated to CurrentTripContent, TripReturnFlowContent, BackAtStartContent, and CurrentTripUnavailableContent.
 // Timing settings — how often other members' markers are rechecked for staleness, in milliseconds.
@@ -286,7 +287,7 @@ fun CurrentTripScreen(
                     onSkip = { skipCompletion(false) },
                     enabled = actionsEnabled,
                     modifier = modifier,
-                    errorMessage = operationMessage,
+                    errorMessage = operationMessage?.let { translatedMessage(it) },
                 )
             } else {
                 TripReturnFlowContent(
@@ -323,7 +324,7 @@ fun CurrentTripScreen(
                     onPlanAnother = { skipCompletion(false) },
                     modifier = modifier,
                     syncPending = trip.id in currentState.pendingFinalTripIds,
-                    errorMessage = operationMessage,
+                    errorMessage = operationMessage?.let { translatedMessage(it) },
                     returnUnavailableMessage = returnUnavailableMessage,
                 )
             }
@@ -344,7 +345,7 @@ fun CurrentTripScreen(
             trip = storedTrip,
             progress = progress,
             actionsEnabled = isDestinationActive && isAppResumed,
-            message = operationMessage,
+            message = operationMessage?.let { translatedMessage(it) },
             onLeave = {
                 if (isInteractiveNow()) {
                     simulation.pause()

@@ -49,8 +49,11 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_logo_on_blue
 import rnd_transit_mtl.shared.generated.resources.rnd_nav_groups
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.translatedMessage
 
-// Layout settings — dp sizes and spacing from the "Explore together" mockup (docs/mockups/together.png).
+// Layout settings — dp sizes and spacing from the stringResource(Res.string.together_title) mockup (docs/mockups/together.png).
 private val PanelSpacing = 16.dp
 private val PanelLogoSize = 52.dp
 private val GroupsIconSize = 36.dp
@@ -91,7 +94,7 @@ internal data class TogetherCallbacks(
 )
 
 /**
- * Together tab: "Explore together" with a teal panel to create or join a group, which
+ * Together tab: stringResource(Res.string.together_title) with a teal panel to create or join a group, which
  * turns into the live group (code, members, trip action, leave) once the user is in one.
  *
  * @param state Screen state, or null for a guest, who must sign in first.
@@ -109,7 +112,7 @@ internal fun TogetherContent(
     modifier: Modifier = Modifier,
 ) {
     V3Page(modifier) {
-        V3Heading(title = "Explore together", subtitle = null, onGo = callbacks.onGo, enabled = true)
+        V3Heading(title = stringResource(Res.string.together_title), subtitle = null, onGo = callbacks.onGo, enabled = true)
 
         Column(
             Modifier.fillMaxWidth().background(TransitComplementary).padding(V3FeaturePadding),
@@ -131,7 +134,7 @@ internal fun TogetherContent(
 
         state?.message?.let { message ->
             MessageCard(
-                message,
+                translatedMessage(message),
                 onDismiss = callbacks.onDismissMessage,
                 // After a failed first load, the group may exist but isn't shown yet.
                 onRetry = callbacks.onRetry.takeIf { state.loadFailed },
@@ -143,14 +146,14 @@ internal fun TogetherContent(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
-                "Shared choices",
+                stringResource(Res.string.together_shared_choices),
                 color = TransitComplementary,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                "Time, modes and restrictions are agreed before one shared trip is generated.",
+                stringResource(Res.string.together_shared_body),
                 color = TransitComplementary,
                 fontSize = 14.sp,
             )
@@ -158,12 +161,12 @@ internal fun TogetherContent(
 
         Column(Modifier.fillMaxWidth().padding(V3FeaturePadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Games are research for #104; the entry point is shown but not active yet.
-            V3Button(label = "Game & quests preview", onClick = {}, enabled = false, secondary = true)
-            Text("Coming soon", color = TransitComplementary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            V3Button(label = stringResource(Res.string.together_game_preview), onClick = {}, enabled = false, secondary = true)
+            Text(stringResource(Res.string.together_coming_soon), color = TransitComplementary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         }
 
         Text(
-            "A group ends when its host leaves or finishes the group trip. Everyone keeps their own trip history.",
+            stringResource(Res.string.together_group_ends),
             color = TransitWhite,
             fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(TransitComplementary).padding(V3SectionPadding),
@@ -171,20 +174,20 @@ internal fun TogetherContent(
     }
 }
 
-/** Before joining: the mockup's "Bring friends along" invitation. */
+/** Before joining: the mockup's stringResource(Res.string.together_bring_friends) invitation. */
 @Composable
 private fun ColumnScope.InvitationPanel(state: TogetherUiState?, callbacks: TogetherCallbacks) {
     val signedIn = state != null
     val busy = state?.busy == true
     Text(
-        "Bring friends along",
+        stringResource(Res.string.together_bring_friends),
         color = TransitWhite,
         fontSize = 22.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.semantics { heading() },
     )
     Text(
-        "Create or join a shared adventure. Sign in first; everyone agrees to the same trip choices.",
+        stringResource(Res.string.together_invite_body),
         color = TransitWhite,
         fontSize = 14.sp,
     )
@@ -195,12 +198,12 @@ private fun ColumnScope.InvitationPanel(state: TogetherUiState?, callbacks: Toge
         modifier = Modifier.size(GroupsIconSize),
     )
     V3Button(
-        label = if (signedIn) "Create a group" else "Sign in to create a group",
+        label = stringResource(if (signedIn) Res.string.together_create else Res.string.together_sign_in_to_create),
         onClick = if (signedIn) callbacks.onCreate else callbacks.onSignIn,
         enabled = !busy,
     )
     V3Button(
-        label = "Join with a code",
+        label = stringResource(Res.string.together_join_with_code),
         onClick = if (signedIn) callbacks.onToggleJoin else callbacks.onSignIn,
         enabled = !busy,
         secondary = true,
@@ -229,14 +232,14 @@ private fun ColumnScope.GroupPanel(
     var confirmLeave by rememberSaveable { mutableStateOf(false) }
 
     Text(
-        if (isHost) "Your group" else "${group.host?.displayName ?: "The host"}'s group",
+        if (isHost) stringResource(Res.string.together_your_group) else stringResource(Res.string.together_host_group, group.host?.displayName ?: stringResource(Res.string.together_the_host)),
         color = TransitWhite,
         fontSize = 22.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.semantics { heading() },
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Join code", color = TransitWhite, fontSize = 14.sp)
+        Text(stringResource(Res.string.together_join_code), color = TransitWhite, fontSize = 14.sp)
         Text(
             group.joinCode.value,
             color = TransitComplementary,
@@ -248,11 +251,11 @@ private fun ColumnScope.GroupPanel(
                 .padding(horizontal = CodeHorizontalPadding, vertical = 4.dp),
         )
     }
-    Text("Share this code with friends so they can join.", color = TransitWhite, fontSize = 14.sp)
+    Text(stringResource(Res.string.together_share_code), color = TransitWhite, fontSize = 14.sp)
 
     if (state.connection == GroupConnection.Reconnecting) {
         Text(
-            "Reconnecting… the member list may be out of date.",
+            stringResource(Res.string.together_reconnecting),
             color = TransitComplementary,
             fontSize = 13.sp,
             modifier = Modifier
@@ -264,7 +267,7 @@ private fun ColumnScope.GroupPanel(
     }
 
     Text(
-        "Party of ${group.partySize}",
+        stringResource(Res.string.group_party_of, group.partySize),
         color = TransitSelected,
         fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
@@ -274,7 +277,7 @@ private fun ColumnScope.GroupPanel(
     TripActionArea(tripAction, isHost, state.busy, callbacks)
 
     V3Button(
-        label = if (isHost) "End group" else "Leave group",
+        label = stringResource(if (isHost) Res.string.together_end_group else Res.string.together_leave_group),
         onClick = { if (isHost) confirmLeave = true else callbacks.onLeave() },
         enabled = !state.busy,
         secondary = true,
@@ -283,13 +286,13 @@ private fun ColumnScope.GroupPanel(
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
-            title = { Text("End the group?") },
-            text = { Text("Everyone leaves and the code stops working. Trips already started keep going.") },
+            title = { Text(stringResource(Res.string.together_end_title)) },
+            text = { Text(stringResource(Res.string.together_end_body)) },
             confirmButton = {
-                TextButton(onClick = { confirmLeave = false; callbacks.onLeave() }) { Text("End group") }
+                TextButton(onClick = { confirmLeave = false; callbacks.onLeave() }) { Text(stringResource(Res.string.together_end_group)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text("Keep group") }
+                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(Res.string.together_keep_group)) }
             },
         )
     }
@@ -304,22 +307,21 @@ private fun TripActionArea(
 ) {
     when (action) {
         TogetherTripAction.ShareActiveTrip ->
-            V3Button(label = "Share my current trip", onClick = callbacks.onShareTrip, enabled = !busy)
+            V3Button(label = stringResource(Res.string.together_share_trip), onClick = callbacks.onShareTrip, enabled = !busy)
         TogetherTripAction.StartGroupTrip ->
-            V3Button(label = "Start the group trip", onClick = callbacks.onStartTrip, enabled = !busy)
+            V3Button(label = stringResource(Res.string.together_start_trip), onClick = callbacks.onStartTrip, enabled = !busy)
         TogetherTripAction.OnGroupTrip ->
-            V3Button(label = "Open the group trip", onClick = callbacks.onOpenActiveTrip, enabled = !busy)
+            V3Button(label = stringResource(Res.string.together_open_trip), onClick = callbacks.onOpenActiveTrip, enabled = !busy)
         TogetherTripAction.FinishCurrentTripFirst ->
-            PanelHint("The host shared a trip. Finish your current trip to join it.")
+            PanelHint(stringResource(Res.string.together_host_shared))
         TogetherTripAction.WaitForHost ->
-            PanelHint("Waiting for the host to share a trip.")
+            PanelHint(stringResource(Res.string.together_waiting_host))
         TogetherTripAction.WaitForOthersToFinish ->
             PanelHint(
-                if (isHost) "You finished. The group ends when everyone has, or when you leave."
-                else "You finished. The group ends when everyone has finished the trip.",
+                stringResource(if (isHost) Res.string.together_finished_host else Res.string.together_finished_member),
             )
         TogetherTripAction.None ->
-            if (isHost) PanelHint("Plan a trip on the map and start it, then share it here.")
+            if (isHost) PanelHint(stringResource(Res.string.together_plan_hint))
     }
 }
 
@@ -348,8 +350,8 @@ private fun MessageCard(message: String, onDismiss: () -> Unit, onRetry: (() -> 
     ) {
         Text(message, color = TransitComplementary, fontSize = 14.sp, modifier = Modifier.weight(1f))
         if (onRetry != null) {
-            TextButton(onClick = onRetry) { Text("Retry", color = TransitComplementary) }
+            TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry), color = TransitComplementary) }
         }
-        TextButton(onClick = onDismiss) { Text("OK", color = TransitComplementary) }
+        TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_ok), color = TransitComplementary) }
     }
 }

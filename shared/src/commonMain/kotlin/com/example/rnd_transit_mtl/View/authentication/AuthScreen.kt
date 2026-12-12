@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rnd_transit_mtl.ViewModels.authentication.AuthViewModel
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLogoClick
+import com.example.rnd_transit_mtl.ui.language.translatedMessage
 
 @Composable
 internal fun AuthScreen(
@@ -163,7 +164,7 @@ internal fun AuthScreen(
             enabled = !state.submitting, modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp), colors = authFieldColors(),
         )
-        (validation ?: state.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        (validation ?: state.error)?.let { Text(translatedMessage(it), color = MaterialTheme.colorScheme.error) }
         Button(
             enabled = !state.submitting,
             onClick = ::submit,

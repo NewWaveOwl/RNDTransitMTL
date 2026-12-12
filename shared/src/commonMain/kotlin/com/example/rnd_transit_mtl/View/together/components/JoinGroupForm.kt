@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.V3Button
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp spacing and corner radius of the join form on the teal panel.
 private val JoinFormSpacing = 12.dp
@@ -47,7 +49,7 @@ internal fun JoinGroupForm(
             onValueChange = onCodeChange,
             enabled = !busy,
             singleLine = true,
-            label = { Text("6-character code") },
+            label = { Text(stringResource(Res.string.join_code_label)) },
             textStyle = TextStyle(fontSize = 22.sp, letterSpacing = 4.sp),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
@@ -67,6 +69,6 @@ internal fun JoinGroupForm(
                 cursorColor = TransitSelected,
             ),
         )
-        V3Button(label = "Join group", onClick = onJoin, enabled = codeValid && !busy)
+        V3Button(label = stringResource(Res.string.join_group), onClick = onJoin, enabled = codeValid && !busy)
     }
 }
