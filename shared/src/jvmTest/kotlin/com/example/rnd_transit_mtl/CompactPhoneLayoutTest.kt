@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import com.example.rnd_transit_mtl.View.history.HistoryContent
 import com.example.rnd_transit_mtl.View.history.TripHistoryFilter
@@ -18,6 +19,7 @@ import com.example.rnd_transit_mtl.View.settings.SettingsContent
 import com.example.rnd_transit_mtl.View.settings.SettingsTextField
 import com.example.rnd_transit_mtl.ViewModels.Settings.SettingsUIState
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +83,61 @@ class CompactPhoneLayoutTest {
             assertNotNull(nodes.findText("Time budget"))
             val title = assertNotNull(nodes.findText(reviewedHistoryPreviewTrip.title))
             assertTrue(title.boundsInRoot.top > header.boundsInRoot.bottom)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
+    fun nativeHistorySwitchesBetweenPhoneAndWideCardDimensions() {
+        val first = reviewedHistoryPreviewTrip.copy(title = "First trip")
+        val second = first.copy(id = TripId("wide-history-second"), title = "Second trip")
+        val scene = ImageComposeScene(412, 640, density = Density(1f)) {
+            RNDTransitTheme {
+                HistoryContent(
+                    trips = listOf(first, second),
+                    filter = TripHistoryFilter.ALL,
+                    totalCount = 2,
+                    onFilterChange = {},
+                    onOpenDetails = {},
+                    onReview = {},
+                    onRemove = {},
+                )
+            }
+        }
+        var time = 0L
+
+        fun verify(width: Int, inset: Float, spacing: Float, coverShare: Float, coverMinHeight: Float) {
+            scene.constraints = Constraints.fixed(width, 640)
+            repeat(35) { time += 16_000_000L; scene.render(time).close() }
+            val nodes = scene.semanticsOwners.flatMap { descendants(it.unmergedRootSemanticsNode) }
+            val count = assertNotNull(nodes.findText("2 saved trips"))
+            assertEquals(inset, count.boundsInRoot.left)
+            assertEquals(spacing, count.boundsInRoot.top)
+
+            fun card(title: SemanticsNode) = generateSequence(title) { it.parent }.first {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label == "Show trip actions"
+            }
+
+            val title = assertNotNull(nodes.findText(first.title))
+            val firstCard = card(title)
+            val firstBounds = firstCard.boundsInRoot
+            val secondBounds = card(assertNotNull(nodes.findText(second.title))).boundsInRoot
+            assertEquals(spacing, secondBounds.top - firstBounds.bottom, 1f)
+            assertEquals(firstBounds.left + firstBounds.width * coverShare + 4f, title.boundsInRoot.left, 1f)
+
+            val more = assertNotNull(descendants(firstCard).findText("More"))
+            val footer = generateSequence(more) { it.parent }.first {
+                it.config.getOrNull(SemanticsActions.OnClick) != null
+            }
+            assertTrue(footer.boundsInRoot.top - firstBounds.top - spacing >= coverMinHeight)
+        }
+
+        try {
+            verify(width = 412, inset = 12f, spacing = 8f, coverShare = 0.34f, coverMinHeight = 108f)
+            verify(width = 960, inset = 16f, spacing = 12f, coverShare = 0.42f, coverMinHeight = 140f)
+            verify(width = 412, inset = 12f, spacing = 8f, coverShare = 0.34f, coverMinHeight = 108f)
         } finally {
             scene.close()
         }

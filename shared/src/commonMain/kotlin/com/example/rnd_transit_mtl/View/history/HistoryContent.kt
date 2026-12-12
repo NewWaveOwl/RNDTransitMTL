@@ -4,7 +4,7 @@ import com.example.rnd_transit_mtl.model.ids.TripId
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -47,6 +47,10 @@ import com.example.rnd_transit_mtl.model.trip.TripStatus
 import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
 import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
 import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
+
+private val HistoryCompactWidth = 600.dp
+private val WideHistoryInset = 16.dp
+private val WideHistorySpacing = 12.dp
 
 /**
  * Presents an already sorted/filtered list.
@@ -100,36 +104,39 @@ fun HistoryContent(
     val topPadding = LocalPhoneScrollTopPadding.current
     val listState = rememberLazyListState()
     val density = LocalDensity.current
-    val extraBottomPadding by remember(listState, topPadding, density) {
-        derivedStateOf {
-            val layout = listState.layoutInfo
-            val first = layout.visibleItemsInfo.firstOrNull()
-            val last = layout.visibleItemsInfo.lastOrNull()
-            if (topPadding == 0.dp || first?.index != 0 || last == null || last.index != layout.totalItemsCount - 1) {
-                0.dp
-            } else {
-                // Short histories still need enough scroll range to move the leading inset away.
-                val itemHeight = last.offset + last.size - first.offset
-                (with(density) { (layout.viewportSize.height - itemHeight).toDp() } -
-                    PhoneSectionSpacing * 2).coerceAtLeast(0.dp)
-            }
-        }
-    }
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(Color.White),
-        contentAlignment = Alignment.TopCenter
+        contentAlignment = Alignment.TopCenter,
     ) {
+        val compact = maxWidth < HistoryCompactWidth
+        val inset = if (compact) PhonePageInset else WideHistoryInset
+        val spacing = if (compact) PhoneSectionSpacing else WideHistorySpacing
+        val extraBottomPadding by remember(listState, topPadding, density, spacing) {
+            derivedStateOf {
+                val layout = listState.layoutInfo
+                val first = layout.visibleItemsInfo.firstOrNull()
+                val last = layout.visibleItemsInfo.lastOrNull()
+                if (topPadding == 0.dp || first?.index != 0 || last == null || last.index != layout.totalItemsCount - 1) {
+                    0.dp
+                } else {
+                    // Short histories still need enough scroll range to move the leading inset away.
+                    val itemHeight = last.offset + last.size - first.offset
+                    (with(density) { (layout.viewportSize.height - itemHeight).toDp() } -
+                        spacing * 2).coerceAtLeast(0.dp)
+                }
+            }
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize(),
             state = listState,
             contentPadding = PaddingValues(
-                start = PhonePageInset, end = PhonePageInset,
-                top = PhoneSectionSpacing + topPadding, bottom = PhoneSectionSpacing + extraBottomPadding,
+                start = inset, end = inset,
+                top = spacing + topPadding, bottom = spacing + extraBottomPadding,
             ),
-            verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)
+            verticalArrangement = Arrangement.spacedBy(spacing)
         ) {
             if (onRetryLoad != null && loadFailed) {
                 item {
@@ -205,8 +212,8 @@ fun HistoryContent(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(PhonePageInset),
-                        verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)
+                            .padding(if (compact) PhonePageInset else 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(spacing)
                     ) {
                         Text(
                             text = when {
@@ -276,6 +283,7 @@ fun HistoryContent(
                     onRemove = { onRemove(trip.id) },
                     actionsEnabled = actionsEnabled,
                     groupSection = groupSectionFor(trip),
+                    compact = compact,
                 )
             }
 
