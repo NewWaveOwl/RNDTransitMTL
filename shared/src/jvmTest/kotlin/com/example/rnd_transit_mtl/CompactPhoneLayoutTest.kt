@@ -40,7 +40,7 @@ class CompactPhoneLayoutTest {
         }
         try {
             scene.render(16_000_000L).close()
-            val nodes = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
+            val nodes = scene.semanticsOwners.flatMap { descendants(it.unmergedRootSemanticsNode) }
             val field = nodes.first { it.config.getOrNull(SemanticsProperties.EditableText) != null }
             assertEquals(66f, field.boundsInRoot.height)
             val label = assertNotNull(nodes.findText("Display name"))
