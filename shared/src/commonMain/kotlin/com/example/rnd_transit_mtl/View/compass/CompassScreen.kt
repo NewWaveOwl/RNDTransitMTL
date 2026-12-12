@@ -145,6 +145,7 @@ internal fun CompassScreen(
             state
         }
     }
+    if (activeTrip != null) ReportCompassFeedbackState(state)
     val liveDirection = state as? CompassState.Direction
     val wildFromStart = wildExploration != null && liveDirection == null && state !is CompassState.Arrived
     val wildReference = if (wildFromStart) wildExploration.origin.point else simulatedPosition ?: location?.fix?.point

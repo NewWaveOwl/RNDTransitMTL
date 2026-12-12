@@ -15,10 +15,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripLocationTrackingEffect
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
 import com.example.rnd_transit_mtl.ViewModels.current_trip.CurrentTripLocationViewModel
 import com.example.rnd_transit_mtl.ViewModels.current_trip.TripLocationAvailability
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
+import com.example.rnd_transit_mtl.data.location.TRIP_ARRIVAL_TOLERANCE_METERS
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.navigation.*
@@ -71,6 +73,9 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("Compass", color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            if (LocalShowCompassArrivalDial.current) {
+                CompassDial(null, Modifier.widthIn(max = 330.dp).fillMaxWidth().aspectRatio(1f))
+            }
             if (onReview != null) {
                 Text("Finish your trip review before starting a new trip.", color = TransitWhite)
                 Button(onClick = onReview) { Text("Continue review") }
@@ -94,6 +99,12 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
     val position = playback?.position ?: state.trustedPosition
     val fresh = simulated || state.availability == TripLocationAvailability.Available
     val guidance = webCompassGuidance(trip, position, fresh)
+    val distance = position?.takeIf { fresh }?.distanceMetersTo(trip.destination.point)
+    ReportCompassFeedbackState(when {
+        distance == null -> CompassState.WaitingForLocation
+        distance <= TRIP_ARRIVAL_TOLERANCE_METERS -> CompassState.Arrived(distance)
+        else -> CompassState.Direction(distance, guidance.bearing, northUp = true)
+    })
     val browserActions = LocalBrowserPlannerActions.current
     val revealed = guidance.withinRevealDistance || trip.id.value in browserActions.revealedTripIds
     LaunchedEffect(trip.id, guidance.withinRevealDistance) {

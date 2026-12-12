@@ -65,6 +65,7 @@ fun CompassDial(
     northUp: Boolean = true,
     showIdleNeedle: Boolean = false,
 ) {
+    val feedback = LocalCompassFeedbackPresentation.current
     val angle = directionDegrees?.takeIf { it.isFinite() }?.let(::normalizeNeedleAngle)
     val hasDirection = angle != null
     val renderedAngle = remember(hasDirection) { mutableFloatStateOf(angle ?: 0f) }
@@ -102,6 +103,15 @@ fun CompassDial(
             val radius = size.minDimension / 2f - CompassDialOuterInset.toPx()
             drawCircle(TransitWhite, radius)
             drawCircle(TransitMain, radius, style = Stroke(CompassDialRingStrokeWidth.toPx()))
+            val pulse = feedback?.pulse?.value ?: 0f
+            if (pulse > 0f) {
+                drawCircle(
+                    color = TransitSelected,
+                    radius = radius * (0.78f + 0.17f * pulse),
+                    alpha = pulse,
+                    style = Stroke((4.dp + 6.dp * pulse).toPx()),
+                )
+            }
             if (needleAngle != null) rotate(needleAngle) {
                 val tip = Offset(center.x, center.y - radius * 0.7f)
                 val tail = Offset(center.x + radius * 0.42f, center.y + radius * 0.32f)
