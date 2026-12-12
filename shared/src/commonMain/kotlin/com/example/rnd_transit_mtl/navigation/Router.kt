@@ -212,7 +212,11 @@ private fun DestinationDisplay(
             routeInsets,
         ),
         onBack = {
-            if (mobileCompass) navigation.returnToPlanner() else navigation.back()
+            if (mobileCompass && navigator.current == CompassScreenKey) {
+                navigation.returnToPlanner()
+            } else {
+                navigation.back()
+            }
         },
         entryProvider = entryProvider {
             entry<MainScreenKey>(clazzContentKey = { PLANNER_MAP_CONTENT_KEY }) {
@@ -299,7 +303,7 @@ private fun DestinationDisplay(
                     onOpenHistory = { navigation.finishReview(key) },
                     onReturnToOrigin = { navigation.finishReview(key) },
                     registerBackHandler = registerBack,
-                    onSystemBack = if (mobileCompass) {
+                    onSystemBack = if (mobileCompass && key.mode == TripReviewMode.INITIAL) {
                         { if (navigator.current == key) navigation.returnToPlanner() }
                     } else null,
                 )
