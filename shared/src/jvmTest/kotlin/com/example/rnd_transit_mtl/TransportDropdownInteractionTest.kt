@@ -113,7 +113,7 @@ class TransportDropdownInteractionTest {
             val point = assertNotNull(labels.firstNotNullOfOrNull(::textNode), labels.joinToString()).boundsInRoot.center
             click(point.x, point.y)
         }
-        fun headingY(): Float = assertNotNull(textNode("Walking preferences")).boundsInRoot.top
+        fun headingY(): Float = assertNotNull(textNode("Choose your pace")).boundsInRoot.top
         fun save(name: String) {
             val out = File("build/planner-previews").apply { mkdirs() }
             scene.render(time).use { image -> image.encodeToData()!!.use { File(out, name).writeBytes(it.bytes) } }
@@ -202,7 +202,7 @@ class TransportDropdownInteractionTest {
             // Walking uses the exact same 500 ms motion in both directions.
             vm.setWalkingPreference("Dash")
             frames(2)
-            fun attractionsY(): Float = assertNotNull(textNode("Make it your kind of random.")).boundsInRoot.top
+            fun attractionsY(): Float = assertNotNull(textNode("Make it your kind of random")).boundsInRoot.top
             val withWalking = attractionsY()
             clickLabel("Walk")
             frames(5)
@@ -213,7 +213,7 @@ class TransportDropdownInteractionTest {
             val withoutWalking = attractionsY()
             assertTrue(walkingClosing < withWalking && walkingClosing > withoutWalking)
             assertTrue(walkingClosingAfter240ms < walkingClosing && walkingClosingAfter240ms > withoutWalking)
-            assertNull(textNode("Walking preferences"))
+            assertNull(textNode("Choose your pace"))
             assertNotNull(textNode("Bus zones"))
             clickLabel("Walk")
             frames(5)

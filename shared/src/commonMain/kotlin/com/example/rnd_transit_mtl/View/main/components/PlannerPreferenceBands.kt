@@ -170,9 +170,7 @@ internal fun LazyListScope.PlannerPreferenceBands(
             exit = preferenceDropdownExit()
         ) {
             PreferenceBand(TransitComplementary, scale) {
-                BandTitle("Walking preferences", TransitWhite, scale)
-                Text("Choose your pace.", color = TransitWhite, fontSize = 13.sp * scale,
-                    lineHeight = 18.sp * scale)
+                BandTitle("Choose your pace", TransitWhite, scale)
                 PreferenceChoiceRow(scale) {
                     MainPlannerViewModel.walkingPreferences.forEach { preference ->
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -186,11 +184,10 @@ internal fun LazyListScope.PlannerPreferenceBands(
     }
     item(key = "attractions") {
         PreferenceBand(TransitMain, scale) {
-            Text("Make it your kind of random.", color = TransitWhite, fontSize = 22.sp * scale,
+            Text("Make it your kind of random", color = TransitWhite, fontSize = 22.sp * scale,
                 lineHeight = 31.sp * scale, fontWeight = FontWeight.Bold)
-            Text("Attractions", color = TransitWhite, fontSize = 14.sp * scale, fontWeight = FontWeight.Bold)
             ChoiceGrid(MainPlannerViewModel.attractionIds, selectedAttractionIds, enabled, onToggleAttraction, scale)
-            Text("Sample routes don’t yet reflect walking pace, bike speed, or attraction preferences.",
+            Text("The number of interests you select currently affects how many stops a round trip includes",
                 color = TransitWhite, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -221,8 +218,8 @@ internal fun LazyListScope.PlannerTripTypeBand(scale: Float, roundTrip: Boolean,
                         scale, Modifier.weight(1f), Role.RadioButton)
                 }
             }
-            Text(if (roundTrip) "Explore and return to your start within your available time."
-                else "Explore to a new destination. You can plan a return after arrival.",
+            Text(if (roundTrip) "Explore and return to your start within your available time"
+                else "Explore to a new destination and plan a return when you arrive",
                 color = TransitWhite, fontSize = 13.sp * scale, lineHeight = 18.sp * scale)
         }
     }
@@ -285,7 +282,7 @@ private fun TransitZoneDropdown(
         transportTypes.firstOrNull { it.usesRoutes && it.id == displayedTransportId }?.let { transport ->
             PreferenceBand(TransitHighlight, scale, Modifier.heightIn(min = ZoneDropdownMinimumHeight * scale)) {
                 BandTitle("${transport.label} zones", TransitComplementary, scale)
-                Text("Choose the zones for ${transport.label}.", color = TransitComplementary,
+                Text("Choose the zones for ${transport.label}", color = TransitComplementary,
                     fontSize = 13.sp * scale, lineHeight = 18.sp * scale)
                 ChoiceGrid(MainPlannerViewModel.zoneIds, selectedZonesByTransport[transport.id].orEmpty(),
                     enabled && requestedMode?.id == transport.id && visibility.targetState,
