@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.model.review.TripReviewMode
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp padding and spacing for trip-review status and fallback screens.
 private val ReviewStatusPadding = 24.dp
@@ -65,7 +67,7 @@ internal fun TripReviewExitView(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                if (mode == TripReviewMode.INITIAL) "Continue to History" else "Return to previous view",
+                stringResource(if (mode == TripReviewMode.INITIAL) Res.string.review_continue_history else Res.string.review_return_previous),
             )
         }
     }
@@ -92,12 +94,12 @@ internal fun TripReviewUnavailableView(
         verticalArrangement = Arrangement.spacedBy(ReviewStatusSpacing),
     ) {
         Text(
-            text = "Trip unavailable",
+            text = stringResource(Res.string.unavailable_title),
             style = MaterialTheme.typography.headlineSmall,
             color = TransitMain,
         )
         Text(
-            text = "This completed trip was removed or is not available in the current session.",
+            text = stringResource(Res.string.details_unavailable_body),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitMain,
         )
@@ -106,7 +108,7 @@ internal fun TripReviewUnavailableView(
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Return")
+            Text(stringResource(Res.string.action_return))
         }
     }
 }
@@ -134,7 +136,7 @@ internal fun TripReviewOpeningView(
         verticalArrangement = Arrangement.spacedBy(ReviewStatusSpacing),
     ) {
         Text(
-            text = "Opening review",
+            text = stringResource(Res.string.review_opening),
             style = MaterialTheme.typography.titleLarge,
             color = TransitMain,
         )
@@ -142,7 +144,7 @@ internal fun TripReviewOpeningView(
             Text(text = errorMessage, color = MaterialTheme.colorScheme.error)
         }
         Button(onClick = onClose, enabled = enabled) {
-            Text("Close")
+            Text(stringResource(Res.string.action_close))
         }
     }
 }

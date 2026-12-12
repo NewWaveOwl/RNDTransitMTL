@@ -49,6 +49,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_close
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp width limit, spacing, step bar, and button heights for the review form.
 private val ReviewFormMaximumWidth = 640.dp
@@ -200,7 +202,7 @@ private fun ReviewHeaderRow(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(text = "Rate your trip", style = MaterialTheme.typography.headlineSmall, color = TransitMain)
+            Text(text = stringResource(Res.string.progress_rate_trip), style = MaterialTheme.typography.headlineSmall, color = TransitMain)
             Text(text = tripTitle, style = MaterialTheme.typography.bodyLarge, color = TransitMain)
         }
 
@@ -211,11 +213,9 @@ private fun ReviewHeaderRow(
         ) {
             Icon(
                 painter = painterResource(Res.drawable.ic_close),
-                contentDescription = if (mode == TripReviewMode.INITIAL) {
-                    "Close and skip review"
-                } else {
-                    "Close and discard review changes"
-                },
+                contentDescription = stringResource(
+                    if (mode == TripReviewMode.INITIAL) Res.string.review_close_skip else Res.string.review_close_discard
+                ),
                 tint = TransitMain,
             )
         }
@@ -227,7 +227,7 @@ private fun ReviewHeaderRow(
 private fun ReviewStepProgressBar(currentStep: ReviewStep) {
     Column(verticalArrangement = Arrangement.spacedBy(ReviewFormSpacing)) {
         Text(
-            text = "Question ${currentStep.ordinal + 1} of ${ReviewStep.entries.size}",
+            text = stringResource(Res.string.review_question_of, currentStep.ordinal + 1, ReviewStep.entries.size),
             style = MaterialTheme.typography.labelLarge,
             color = TransitMain,
         )
@@ -269,8 +269,8 @@ private fun ReviewFooterActions(
     val imageUrl = draft.imageUrl.trim()
     val validImageUrl = imageUrl.isEmpty() || Trip.isSupportedImageUrl(imageUrl)
     val continueHint = when {
-        draft.overall == null -> "Select Overall experience stars to continue."
-        !validImageUrl -> "Correct the image link or leave it empty to continue."
+        draft.overall == null -> stringResource(Res.string.review_select_overall)
+        !validImageUrl -> stringResource(Res.string.review_fix_image)
         else -> null
     }
 
@@ -288,7 +288,7 @@ private fun ReviewFooterActions(
         enabled = controlsEnabled && draft.overall != null && validImageUrl,
         modifier = Modifier.fillMaxWidth().heightIn(min = ReviewPrimaryButtonMinHeight),
     ) {
-        Text(if (next == null) "Save review" else "Continue")
+        Text(stringResource(if (next == null) Res.string.review_save else Res.string.action_continue))
     }
 
     TextButton(
@@ -296,7 +296,7 @@ private fun ReviewFooterActions(
         enabled = controlsEnabled && previous != null,
         modifier = Modifier.fillMaxWidth().heightIn(min = ReviewSecondaryButtonMinHeight),
     ) {
-        Text("Previous question")
+        Text(stringResource(Res.string.review_previous))
     }
 
     TextButton(
@@ -304,6 +304,6 @@ private fun ReviewFooterActions(
         enabled = controlsEnabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = ReviewSecondaryButtonMinHeight),
     ) {
-        Text(if (mode == TripReviewMode.INITIAL) "Skip review" else "Cancel changes")
+        Text(stringResource(if (mode == TripReviewMode.INITIAL) Res.string.review_skip else Res.string.review_cancel_changes))
     }
 }

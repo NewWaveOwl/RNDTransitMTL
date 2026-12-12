@@ -29,6 +29,8 @@ import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripDetailsV3
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — delegated to TripDetailsV3.kt and TripDetailsContent.kt.
 
@@ -90,13 +92,15 @@ fun TripDetailsScreen(
             ?: snapshot.cancelledTrips.firstOrNull { it.id == tripId }
     }
 
+    val textTripGone = stringResource(Res.string.msg_trip_gone)
+    val textSaveFailed = stringResource(Res.string.msg_save_changes_failed)
     val latestDestinationActive by rememberUpdatedState(isDestinationActive)
     var errorMessage by remember(tripId) { mutableStateOf<String?>(null) }
     val reviewCallback: (() -> Unit)? = onReview?.let { callback ->
         {
             if (latestDestinationActive) {
                 if (tripsStore.findCompleted(tripId) == null) {
-                    errorMessage = "This trip is no longer available."
+                    errorMessage = textTripGone
                 } else {
                     errorMessage = null
                     callback(tripId)
@@ -147,7 +151,7 @@ fun TripDetailsScreen(
                         confirmingReviewDeletion = false
                         errorMessage = null
                     } else {
-                        errorMessage = "Could not save changes. Please retry."
+                        errorMessage = textSaveFailed
                     }
                 } finally {
                     saving = false
@@ -223,9 +227,9 @@ private fun TripDetailsLoadStateView(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Text(if (loading) "Loading trip…" else "Could not load trip details.")
-        if (loadFailed) TextButton(onClick = onRetry) { Text("Retry") }
-        TextButton(onClick = onReturnToHistory) { Text("Return to History") }
+        Text(stringResource(if (loading) Res.string.details_loading else Res.string.details_load_failed))
+        if (loadFailed) TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
+        TextButton(onClick = onReturnToHistory) { Text(stringResource(Res.string.details_return_history)) }
     }
 }
 
@@ -244,18 +248,18 @@ private fun TripDetailsEditOrDeleteDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (editingTrip) "Trip settings" else "Delete this review?") },
+        title = { Text(stringResource(if (editingTrip) Res.string.details_trip_settings else Res.string.details_delete_review_title)) },
         text = {
             Column {
                 if (editingTrip) {
                     OutlinedTextField(
                         title,
                         onValueChange = { onTitleChange(it.replace('\n', ' ').replace('\r', ' ')) },
-                        label = { Text("Trip name") },
+                        label = { Text(stringResource(Res.string.proposal_trip_name)) },
                         enabled = !saving,
                         singleLine = true,
                     )
-                    OutlinedTextField(description, onDescriptionChange, label = { Text("Description") }, enabled = !saving)
+                    OutlinedTextField(description, onDescriptionChange, label = { Text(stringResource(Res.string.details_description)) }, enabled = !saving)
                 }
                 errorMessage?.let { Text(it) }
             }
@@ -264,10 +268,10 @@ private fun TripDetailsEditOrDeleteDialog(
             TextButton(
                 enabled = !saving && (!editingTrip || (title.isNotBlank() && description.isNotBlank())),
                 onClick = onConfirm,
-            ) { Text(if (editingTrip) "Save" else "Delete review") }
+            ) { Text(stringResource(if (editingTrip) Res.string.action_save else Res.string.details_delete_review)) }
         },
         dismissButton = {
-            TextButton(enabled = !saving, onClick = onDismiss) { Text("Cancel") }
+            TextButton(enabled = !saving, onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
         },
     )
 }

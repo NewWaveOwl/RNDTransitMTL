@@ -57,6 +57,8 @@ import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_down
 import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_delete
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_edit
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp sizes and horizontal swipe threshold used by the history card.
 private val HistoryCardContentPadding = 16.dp
@@ -134,9 +136,9 @@ fun TripHistoryCard(
                 }
                 .combinedClickable(
                     enabled = actionsEnabled,
-                    onClickLabel = if (actionsVisible) "Hide trip actions" else "Show trip actions",
+                    onClickLabel = stringResource(if (actionsVisible) Res.string.history_hide_trip_actions else Res.string.history_show_trip_actions),
                     onDoubleClick = onOpenDetails,
-                    onLongClickLabel = "Show edit and remove actions",
+                    onLongClickLabel = stringResource(Res.string.history_show_edit_remove),
                     onLongClick = { latestShowActions() },
                     onClick = { if (actionsVisible) latestHideActions() else latestShowActions() },
                 ),
@@ -208,9 +210,9 @@ private fun HistoryCardHeaderRow(title: String, cancelled: Boolean, hasReview: B
         )
         Text(
             text = when {
-                cancelled -> "Cancelled"
-                !hasReview -> "Not reviewed"
-                else -> "Reviewed"
+                cancelled -> stringResource(Res.string.history_cancelled)
+                !hasReview -> stringResource(Res.string.history_not_reviewed)
+                else -> stringResource(Res.string.history_reviewed)
             },
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier
@@ -266,7 +268,7 @@ private fun HistoryCardSummaryRow(
             ),
             modifier = Modifier.heightIn(min = HistoryCardButtonMinHeight),
         ) {
-            Text(if (expanded) "Less" else "More", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(if (expanded) Res.string.history_less else Res.string.history_more), style = MaterialTheme.typography.labelMedium)
             Icon(
                 painter = painterResource(
                     if (expanded) Res.drawable.ic_arrow_drop_up else Res.drawable.ic_arrow_drop_down,
@@ -288,31 +290,31 @@ private fun HistoryCardExpandedDetails(
     val review = trip.review
     Column(verticalArrangement = Arrangement.spacedBy(HistoryCardSectionSpacing)) {
         Text(
-            text = "From ${formatGeoPoint(trip.origin.point)} to ${formatGeoPoint(trip.destination.point)}",
+            text = stringResource(Res.string.history_from_to, formatGeoPoint(trip.origin.point), formatGeoPoint(trip.destination.point)),
             style = MaterialTheme.typography.bodySmall,
         )
-        Text(text = "Transport: ${tripTransportSummary(trip)}", style = MaterialTheme.typography.bodyMedium)
-        Text(text = "Routes: ${tripRouteSummary(trip)}", style = MaterialTheme.typography.bodyMedium)
+        Text(text = stringResource(Res.string.history_transport_value, tripTransportSummary(trip)), style = MaterialTheme.typography.bodyMedium)
+        Text(text = stringResource(Res.string.history_routes_value, tripRouteSummary(trip)), style = MaterialTheme.typography.bodyMedium)
         if (cancelled) {
             Text(
-                text = "Cancelled: " + formatTripTimestampUtc(trip.cancelledAt ?: trip.createdAt),
+                text = stringResource(Res.string.history_cancelled_at, formatTripTimestampUtc(trip.cancelledAt ?: trip.createdAt)),
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                text = "Cancelled before the end, so it cannot be reviewed.",
+                text = stringResource(Res.string.history_cancelled_no_review),
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else {
-            val completionText = trip.completedAt?.let(::formatTripTimestampUtc) ?: "Completion information unavailable"
-            Text(text = "Completed: $completionText", style = MaterialTheme.typography.bodySmall)
+            val completionText = trip.completedAt?.let(::formatTripTimestampUtc) ?: stringResource(Res.string.history_completion_unavailable)
+            Text(text = stringResource(Res.string.history_completed_at, completionText), style = MaterialTheme.typography.bodySmall)
             if (review == null) {
                 Text(
-                    text = "No review saved. You can review this trip later.",
+                    text = stringResource(Res.string.history_no_review),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
                 RatingStarsDisplay(
-                    label = "Overall experience",
+                    label = stringResource(Res.string.review_overall),
                     rating = review.overall,
                     prominent = true,
                     modifier = Modifier
@@ -351,7 +353,7 @@ private fun HistoryCardFooterRow(
             ),
             modifier = Modifier.weight(1f).heightIn(min = HistoryCardButtonMinHeight),
         ) {
-            Text("Details")
+            Text(stringResource(Res.string.history_details))
         }
         TextButton(
             onClick = onToggleActions,
@@ -362,7 +364,7 @@ private fun HistoryCardFooterRow(
             ),
             modifier = Modifier.weight(1f).heightIn(min = HistoryCardButtonMinHeight),
         ) {
-            Text(if (actionsVisible) "Hide actions" else "Actions")
+            Text(stringResource(if (actionsVisible) Res.string.history_hide_actions else Res.string.history_actions))
         }
     }
 }
@@ -398,7 +400,7 @@ private fun HistoryCardActionTray(
                     modifier = Modifier.size(HistoryCardExpandIconSize),
                 )
                 Text(
-                    text = if (!hasReview) "Review" else "Edit review",
+                    text = stringResource(if (!hasReview) Res.string.history_review else Res.string.history_edit_review),
                     modifier = Modifier.padding(start = 6.dp),
                 )
             }
@@ -419,7 +421,7 @@ private fun HistoryCardActionTray(
                 contentDescription = null,
                 modifier = Modifier.size(HistoryCardExpandIconSize),
             )
-            Text(text = "Remove", modifier = Modifier.padding(start = 6.dp))
+            Text(text = stringResource(Res.string.action_remove), modifier = Modifier.padding(start = 6.dp))
         }
     }
 }

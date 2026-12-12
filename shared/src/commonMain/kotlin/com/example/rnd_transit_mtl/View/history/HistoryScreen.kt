@@ -92,6 +92,10 @@ fun HistoryScreen(
 
     var filterName by rememberSaveable { mutableStateOf(TripHistoryFilter.ALL.name) }
     val filter = TripHistoryFilter.entries.firstOrNull { it.name == filterName } ?: TripHistoryFilter.ALL
+    val textTripGone = stringResource(Res.string.msg_trip_gone)
+    val textAlreadyRemoved = stringResource(Res.string.msg_already_removed)
+    val textRemoveRetry = stringResource(Res.string.msg_remove_retry)
+    val textRemoveFailed = stringResource(Res.string.msg_remove_failed)
 
     // History lists completed trips and cancelled trips the user chose to keep.
     val snapshot by tripsStore.state
@@ -133,7 +137,7 @@ fun HistoryScreen(
             pendingRemovalTrip == null
         ) {
             pendingRemovalId = null
-            errorMessage = "This trip is no longer available."
+            errorMessage = textTripGone
         }
     }
 
@@ -145,7 +149,7 @@ fun HistoryScreen(
 
         val trip = historyRecords.firstOrNull { it.id == tripId }
         if (trip == null) {
-            errorMessage = "This trip is no longer available."
+            errorMessage = textTripGone
         } else {
             errorMessage = null
             if (cloud != null) tripsStore.acceptStoredTrip(trip)
@@ -158,7 +162,7 @@ fun HistoryScreen(
 
         val trip = historyRecords.firstOrNull { it.id == tripId }
         if (trip == null) {
-            errorMessage = "This trip is no longer available."
+            errorMessage = textTripGone
             return
         }
 
@@ -174,7 +178,7 @@ fun HistoryScreen(
         val trip = historyRecords.firstOrNull { it.id == tripId }
         if (trip == null) {
             pendingRemovalId = null
-            errorMessage = "This trip has already been removed."
+            errorMessage = textAlreadyRemoved
             return
         }
 
@@ -187,7 +191,7 @@ fun HistoryScreen(
                         pendingRemovalId = null
                         errorMessage = null
                     } else {
-                        errorMessage = "Could not remove this trip. Please retry."
+                        errorMessage = textRemoveRetry
                     }
                 } finally {
                     removing = false
@@ -204,7 +208,7 @@ fun HistoryScreen(
 
             is TripActionResult.MissingTrip -> {
                 pendingRemovalId = null
-                errorMessage = "This trip has already been removed."
+                errorMessage = textAlreadyRemoved
             }
 
             is TripActionResult.InvalidInput -> {
@@ -214,7 +218,7 @@ fun HistoryScreen(
 
             else -> {
                 pendingRemovalId = null
-                errorMessage = "This trip could not be removed."
+                errorMessage = textRemoveFailed
             }
         }
     }
@@ -233,7 +237,7 @@ fun HistoryScreen(
         PageTitle(title = stringResource(HistoryScreenKey.screenTitle), layoutScale = 1f, highlighted = false, browserTitle = stringResource(HistoryScreenKey.browserTitle))
         if (loadFailed) {
             TextButton(onClick = { retry++ }, enabled = isDestinationActive && !loading) {
-                Text("Could not load cloud history. Retry")
+                Text(stringResource(Res.string.history_cloud_retry))
             }
         }
         HistoryContent(
@@ -284,13 +288,12 @@ fun HistoryScreen(
             titleContentColor = TransitComplementary,
             textContentColor = TransitComplementary,
             title = {
-                Text("Remove this adventure?")
+                Text(stringResource(Res.string.history_remove_title))
             },
             text = {
                 Text(
-                    "Remove “${pendingRemovalTrip.title}” from History? " +
-                        "Its saved review will also be removed. " +
-                        "This cannot be undone." + if (errorMessage != null) "\n${errorMessage.orEmpty()}" else ""
+                    stringResource(Res.string.history_remove_body, pendingRemovalTrip.title) +
+                        if (errorMessage != null) "\n${errorMessage.orEmpty()}" else ""
                 )
             },
             confirmButton = {
@@ -299,7 +302,7 @@ fun HistoryScreen(
                     onClick = { confirmRemoval() }
                 ) {
                     Text(
-                        "Remove trip",
+                        stringResource(Res.string.history_remove_trip),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -310,7 +313,7 @@ fun HistoryScreen(
                         pendingRemovalId = null
                     }
                 ) {
-                    Text("Keep trip", color = TransitMain)
+                    Text(stringResource(Res.string.history_keep_trip), color = TransitMain)
                 }
             }
         )
