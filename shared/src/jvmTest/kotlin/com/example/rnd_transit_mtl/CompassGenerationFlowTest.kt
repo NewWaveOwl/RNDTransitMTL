@@ -2,6 +2,7 @@ package com.example.rnd_transit_mtl
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,6 +47,7 @@ import com.example.rnd_transit_mtl.navigation.CurrentTripScreenKey
 import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
+import com.example.rnd_transit_mtl.navigation.LocalTripShakeEffect
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
 import com.example.rnd_transit_mtl.navigation.Navigator
 import com.example.rnd_transit_mtl.navigation.Router
@@ -85,7 +87,12 @@ import kotlin.time.Clock
 @OptIn(ExperimentalComposeUiApi::class)
 class CompassGenerationFlowTest {
     @Test
-    fun compassCancelsThenStartsAMysteryTripWithTheMapDraft() = runBlocking(Dispatchers.Main) {
+    fun compassCancelsThenStartsAMysteryTripWithTheMapDraft() = exerciseCompassGeneration(shakeToStart = false)
+
+    @Test
+    fun idleShakeOpensCompassAndStartsOneRandomizedTrip() = exerciseCompassGeneration(shakeToStart = true)
+
+    private fun exerciseCompassGeneration(shakeToStart: Boolean) = runBlocking(Dispatchers.Main) {
         val requests = Channel<BackendGenerationRequest>(Channel.UNLIMITED)
         val routeReady = CompletableDeferred<Unit>()
         val origin = Place("Selected pin", GeoPoint(45.5, -73.6))
@@ -114,6 +121,8 @@ class CompassGenerationFlowTest {
         val debugMode = DebugModeState()
         val navigation = TripNavigation(navigator, store)
         val mapHeights = mutableSetOf<Int>()
+        var shakeEnabled by mutableStateOf(false)
+        var shake: (() -> Unit)? = null
         val scene = ImageComposeScene(412, 892) {
             CompositionLocalProvider(
                 LocalNavigationEventDispatcherOwner provides rememberNavigationEventDispatcherOwner(parent = null),
@@ -124,6 +133,7 @@ class CompassGenerationFlowTest {
                 LocalTripsStore provides store,
                 LocalDebugModeState provides debugMode,
                 LocalBackendTripGenerator provides backend,
+                LocalTripShakeEffect provides { _, onShake -> SideEffect { shake = onShake } },
                 LocalTransitMap provides { _, _ -> },
                 LocalSharedTransitMapHost provides { modifier, _ ->
                     Box(modifier.onSizeChanged { mapHeights += it.height })
@@ -136,7 +146,7 @@ class CompassGenerationFlowTest {
                             transportTypes = listOf(TransportType(TransportId("walk"), "Walk", false)),
                             transportRoutes = emptyList(),
                             loadingError = false,
-                            shakeToOpenCompass = false,
+                            shakeToOpenCompass = shakeEnabled,
                             onShakeToOpenCompassChange = {},
                         )
                     }
@@ -186,6 +196,28 @@ class CompassGenerationFlowTest {
             val model = owner.viewModelStore.keys().mapNotNull { owner.viewModelStore[it] as? MainPlannerViewModel }.single()
             model.setOrigin(origin)
             model.setMinutes(37)
+            if (shakeToStart) {
+                assertNull(shake)
+                assertNull(store.activeTrip)
+                shakeEnabled = true
+                await("shake listener") { shake != null }
+                repeat(2) { assertNotNull(shake).invoke() }
+
+                await("Compass search") { navigator.current == CompassScreenKey && find("Cancel search") != null }
+                val request = withTimeout(2_000) { requests.receive() }
+                assertTrue(request.plannedMinutes in 20..60 step 5)
+                assertTrue(request.walkingPreference in MainPlannerViewModel.walkingPreferences)
+                assertEquals(origin, request.origin)
+                assertEquals(37, model.uiState.value.minutes)
+
+                routeReady.complete(Unit)
+                await("active randomized trip") { store.activeTrip != null && find("Cancel search") == null }
+                assertEquals(destination, store.activeTrip?.destination)
+                assertEquals(request.plannedMinutes, store.activeTrip?.plannedMinutes)
+                assertEquals(listOf(MainScreenKey, CompassScreenKey), backStack.toList())
+                assertTrue(requests.tryReceive().isFailure)
+                return@runBlocking
+            }
             val mapHeight = mapHeights.single()
             click("Compass")
             var sawCompassCoverStationaryBar = false
