@@ -33,6 +33,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-read-only: false
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Link the shared Kotlin framework
         run: |
           set -o pipefail
@@ -44,6 +48,9 @@ jobs:
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
             -configuration Debug -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath iosApp/build CODE_SIGNING_ALLOWED=NO build | tee ios-build.log
+      - name: Archive the simulator app
+        run: |
+          ditto -c -k --keepParent iosApp/build/Build/Products/Debug-iphonesimulator/RND_Transit_MTL.app ios-simulator-app.zip
       - name: Launch the app and capture the first screen
         run: |
           set -o pipefail
@@ -58,7 +65,6 @@ jobs:
           sys.exit("No iPhone Simulator is installed")
           ')
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
-          xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --batteryState unplugged --batteryLevel 100
           app="iosApp/build/Build/Products/Debug-iphonesimulator/RND_Transit_MTL.app"
           bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           xcrun simctl install "$SIMULATOR_ID" "$app"
@@ -75,3 +81,4 @@ jobs:
           path: |
             ios-*.log
             ios-launch.png
+            ios-simulator-app.zip
