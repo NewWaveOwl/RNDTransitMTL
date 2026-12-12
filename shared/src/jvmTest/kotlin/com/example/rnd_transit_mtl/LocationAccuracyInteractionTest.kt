@@ -79,7 +79,7 @@ class LocationAccuracyInteractionTest {
         location.accuracyMonitor.receive(location.fix)
         Host(location) {
             SettingsContent(
-                SettingsUIState(username = "Walker"), "", {}, {}, {}, {}, {},
+                SettingsUIState(username = "Walker"), "", {}, {}, {}, {},
                 shakeToOpenCompass = true,
                 onShakeToOpenCompassChange = {},
             )

@@ -7,6 +7,7 @@ import com.example.rnd_transit_mtl.model.ids.UserId
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.OtpVerifyResult
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,10 +35,9 @@ internal class AccountRepository(
         val updated = client.from(TABLE).update(
             {
                 set("username", account.username)
-                set("preferences", account.preferences)
             },
             {
-                select()
+                select(ACCOUNT_COLUMNS)
                 filter {
                     eq("user_id", authenticatedUserId.value)
                 }
@@ -50,7 +50,7 @@ internal class AccountRepository(
 
     override suspend fun getAccount(): AccountDto? {
         return client.from(TABLE)
-            .select {
+            .select(ACCOUNT_COLUMNS) {
                 filter {
                     eq("user_id", authenticatedUserId.value)
                 }
@@ -61,11 +61,15 @@ internal class AccountRepository(
 
     private companion object {
         const val TABLE = "users"
+
+        // Only the columns Account has: the client rejects unknown keys, and
+        // the table still has the unused preferences column.
+        val ACCOUNT_COLUMNS = Columns.list("user_id", "username")
     }
 
     suspend fun ensureAccount(): Unit {
 
-        client.from(TABLE).upsert(Account(authenticatedUserId, UsernameGenerator.generate(), null)) {
+        client.from(TABLE).upsert(Account(authenticatedUserId, UsernameGenerator.generate())) {
             onConflict = "user_id"
             ignoreDuplicates = true
         }
@@ -77,7 +81,7 @@ internal class AccountRepository(
 
     }
 
-    /** Reloads profile/preferences without replacing session or planner state. */
+    /** Reloads the profile without replacing session or planner state. */
     suspend fun refreshAccount() {
         if (mutableAccount.value == null) ensureAccount()
         else mutableAccount.value = checkNotNull(getAccount()) { "Account is unavailable." }

@@ -45,12 +45,10 @@ internal fun SettingsScreen(
     var newPassword by remember { mutableStateOf("") }
 
     SettingsContent(
-        onAvailableMinutesChange = viewModel::onAvailableMinutesChange,
         shakeToOpenCompass = shakeToOpenCompass,
         onShakeToOpenCompassChange = onShakeToOpenCompassChange,
         state = state,
         newPassword = newPassword,
-        onModeSelected = viewModel::onModeSelected,
         onUsernameChange = viewModel::onUsernameChange,
         onNewPasswordChange = { newPassword = it },
         onOpenTripPreferences = { navigator.popUntil(MainScreenKey) },
