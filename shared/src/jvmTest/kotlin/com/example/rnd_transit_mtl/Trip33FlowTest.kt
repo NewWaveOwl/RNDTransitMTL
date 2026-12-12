@@ -9,6 +9,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -489,6 +490,30 @@ class Trip33FlowTest {
             host.render(20)
             assertEquals(second.copy(status = com.example.rnd_transit_mtl.model.trip.TripStatus.Active), host.store.activeTrip)
             assertEquals(2, requests.size)
+        }
+    }
+
+    @Test
+    fun currentLocationFieldOpensDockedChoicesBeforePinConfirmation() = runBlocking(Dispatchers.Main) {
+        val current = Place("Current location", GeoPoint(45.50, -73.58))
+        val pin = GeoPoint(45.52, -73.56)
+        Host(Trip33Sample.Normal, liveMap = true).use { host ->
+            host.render()
+            host.planner.setDefaultOrigin(current)
+            host.await("Current location")
+            host.click("Current location")
+            host.await("Choose a starting point")
+            assertTrue(host.has("Use my location"))
+            assertTrue(host.mapData.bottomInset > 0.dp)
+            assertEquals(current, host.planner.uiState.value.originPlace)
+
+            host.click("Choose a point on the map")
+            host.await("Start here")
+            assertNotNull(host.mapData.onPick).invoke(pin)
+            host.await("Pinned location")
+            host.click("Start here")
+            host.await("GO")
+            assertEquals(Place("Pinned location", pin), host.planner.uiState.value.originPlace)
         }
     }
 

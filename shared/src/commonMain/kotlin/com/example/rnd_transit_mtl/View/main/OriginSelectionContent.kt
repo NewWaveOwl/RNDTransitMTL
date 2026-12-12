@@ -3,30 +3,37 @@ package com.example.rnd_transit_mtl.View.main
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -34,30 +41,25 @@ import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.model.trip.TripPoint
-import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TripFlowButton
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.DockedTripSheet
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
-import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitOrange
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_warning
 
-// Layout settings — dp dimensions and the Figma panel's reference-height fraction.
-private val OriginPanelMaxWidth = 620.dp
-private val OriginPanelHorizontalPadding = 24.dp
-private val OriginPanelSpacing = 16.dp
-private const val OriginPanelTopFraction = 390f / 716f
-private val OriginPickerPanelMinimumHeight = 280.dp
-private const val OriginPickerMapMinimumFraction = 0.3f
+private val OriginSheetPadding = 16.dp
+private val OriginSheetSpacing = 10.dp
+private const val OriginMapMinimumFraction = 0.3f
 private val OriginWarningIconSize = 26.dp
 
 /**
- * Origin selection overlay matching permission frame 91:588.
- * Map picking is a temporary mode reached by its primary button.
+ * Docked location choices and map pin confirmation for the planner.
  *
  * @param origin Saved origin in options mode, or temporary point in picking mode.
  * @param minutes Current planned minutes, kept while choosing an origin.
@@ -109,21 +111,17 @@ internal fun OriginSelectionContent(
                 }
             },
     ) {
-        val panelWidth = maxWidth.coerceAtMost(OriginPanelMaxWidth)
-        val panelTop = if (picking) {
-            (maxHeight * OriginPanelTopFraction)
-                .coerceAtMost(
-                    (maxHeight - OriginPickerPanelMinimumHeight)
-                        .coerceAtLeast(maxHeight * OriginPickerMapMinimumFraction),
-                )
-        } else {
-            maxHeight * OriginPanelTopFraction
-        }
-        val availablePanelHeight = (maxHeight - panelTop).coerceAtLeast(1.dp)
+        val panelWidth = maxWidth.coerceAtMost(ProposalPanelMaxWidth)
+        val sheetMaxHeight = (maxHeight * (1f - OriginMapMinimumFraction)).coerceAtLeast(1.dp)
+        var sheetHeightPx by remember { mutableIntStateOf(0) }
+        val sheetHeight = with(LocalDensity.current) { sheetHeightPx.toDp() }
 
         if (liveMapData != null) {
             TransitMap(
-                liveMapData.copy(sharedTripFlow = true, bottomInset = availablePanelHeight),
+                liveMapData.copy(
+                    sharedTripFlow = true,
+                    bottomInset = sheetHeight,
+                ),
                 Modifier.fillMaxSize(),
             ) {}
         } else {
@@ -143,38 +141,39 @@ internal fun OriginSelectionContent(
         }
 
         if (liveMapData == null) {
-            Text(
-                "© OpenStreetMap contributors · Sample map",
-                color = TransitComplementary,
-                fontSize = 9.sp,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .offset(y = (panelTop - 24.dp).coerceAtLeast(0.dp))
-                    .padding(start = 8.dp)
-                    .background(TransitWhite, RoundedCornerShape(4.dp))
-                    .padding(4.dp),
-            )
+            SampleMapAttribution(Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = sheetHeight + 6.dp))
         }
 
-        OriginSelectionSheet(
-            origin = origin,
-            minutes = minutes,
-            picking = picking,
-            enabled = enabled,
-            message = message,
-            hasLiveMap = liveMapData != null,
-            draftLabel = draftLabel,
-            onChooseMap = onChooseMap,
-            onConfirm = onConfirm,
-            onSearch = onSearch,
-            onRetryLocation = onRetryLocation,
-            onBack = onBack,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = panelTop)
-                .width(panelWidth)
-                .heightIn(max = availablePanelHeight),
-        )
+        key(picking) {
+            OriginDockedSheet(
+                description = if (picking) "Location picker panel" else "Location options panel",
+                title = if (picking) draftLabel ?: origin?.label ?: "Choose a point on the map"
+                    else "Choose a starting point",
+                maxHeight = sheetMaxHeight,
+                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { sheetHeightPx = it.height },
+            ) {
+                if (picking) {
+                    OriginPickerActions(
+                        hasDraft = origin != null || draftLabel != null,
+                        enabled = enabled,
+                        message = message,
+                        hasLiveMap = liveMapData != null,
+                        onConfirm = onConfirm,
+                        onBack = onBack,
+                    )
+                } else {
+                    OriginOptionsActions(
+                        minutes = minutes,
+                        enabled = enabled,
+                        message = message,
+                        hasLiveMap = liveMapData != null,
+                        onChooseMap = onChooseMap,
+                        onSearch = onSearch,
+                        onRetryLocation = onRetryLocation,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -213,70 +212,77 @@ private fun LocationAccessOffBanner(
     }
 }
 
-/** Scrollable white bottom sheet containing the origin field and action buttons. */
 @Composable
-private fun OriginSelectionSheet(
-    origin: TripPoint?,
-    minutes: Int,
-    picking: Boolean,
+private fun OriginDockedSheet(
+    description: String,
+    title: String,
+    maxHeight: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(modifier.fillMaxWidth().background(TransitComplementary), contentAlignment = Alignment.TopCenter) {
+        DockedTripSheet(
+            description = description,
+            modifier = Modifier.widthIn(max = ProposalPanelMaxWidth).heightIn(max = maxHeight),
+            contentPadding = PaddingValues(
+                start = OriginSheetPadding,
+                end = OriginSheetPadding,
+                bottom = OriginSheetPadding,
+            ),
+        ) { scroll ->
+            Column(
+                Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(OriginSheetSpacing),
+            ) {
+                Text(title, color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun OriginPickerActions(
+    hasDraft: Boolean,
     enabled: Boolean,
     message: String?,
     hasLiveMap: Boolean,
-    draftLabel: String?,
-    onChooseMap: () -> Unit,
     onConfirm: () -> Unit,
+    onBack: () -> Unit,
+) {
+    Text(
+        if (hasLiveMap) "Tap to place a pin. Drag to move the map."
+        else "Tap the sample map, or focus it and use arrow keys.",
+        color = TransitWhite,
+        fontSize = 12.sp,
+    )
+    if (!message.isNullOrBlank()) {
+        Text(message, color = TransitWhite, fontSize = 12.sp)
+    }
+    ProposalButton("Start here", primary = true, onClick = onConfirm, enabled = enabled && hasDraft)
+    ProposalButton("Cancel", primary = false, onClick = onBack, enabled = enabled)
+}
+
+@Composable
+private fun OriginOptionsActions(
+    minutes: Int,
+    enabled: Boolean,
+    message: String?,
+    hasLiveMap: Boolean,
+    onChooseMap: () -> Unit,
     onSearch: () -> Unit,
     onRetryLocation: () -> Unit,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .background(TransitWhite)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = OriginPanelHorizontalPadding, vertical = OriginPanelSpacing),
-        verticalArrangement = Arrangement.spacedBy(OriginPanelSpacing),
-    ) {
-        if (picking) {
-            Text(
-                draftLabel ?: origin?.label ?: "Choose a point on the map",
-                color = TransitComplementary,
-            )
-            TripFlowButton(
-                label = "Start here",
-                onClick = onConfirm,
-                enabled = enabled && (origin != null || draftLabel != null),
-            )
-            TripFlowButton(
-                label = "Cancel",
-                onClick = onBack,
-                enabled = enabled,
-                secondary = true,
-            )
-            Text(
-                if (hasLiveMap) "Tap to place a pin. Drag to move the map."
-                else "Tap the sample map, or focus it and use arrow keys.",
-                color = TransitComplementary,
-                fontSize = 12.sp,
-            )
-        } else {
-            TripFlowButton("Search a place or address", onSearch, enabled, secondary = true)
-            TripFlowButton("Choose a point on the map", onChooseMap, enabled)
-            TripFlowButton(
-                if (hasLiveMap) "Use my location" else "Try current location again",
-                onRetryLocation,
-                enabled,
-                secondary = true,
-            )
-            Text(
-                "Your $minutes-minute and transport choices are kept.",
-                color = TransitComplementary,
-                fontSize = 12.sp,
-            )
-        }
-
-        if (!message.isNullOrBlank()) {
-            Text(message, color = TransitComplementary, fontSize = 12.sp)
-        }
+    ProposalButton("Search a place or address", primary = false, onClick = onSearch, enabled = enabled)
+    ProposalButton("Choose a point on the map", primary = true, onClick = onChooseMap, enabled = enabled)
+    ProposalButton(
+        if (hasLiveMap) "Use my location" else "Try current location again",
+        primary = false,
+        onClick = onRetryLocation,
+        enabled = enabled,
+    )
+    Text("Your $minutes-minute and transport choices are kept.", color = TransitWhite, fontSize = 12.sp)
+    if (!message.isNullOrBlank()) {
+        Text(message, color = TransitWhite, fontSize = 12.sp)
     }
 }

@@ -36,7 +36,7 @@ internal fun RouteShapePanel(value: Int, onChange: (Int) -> Unit, enabled: Boole
         verticalArrangement = Arrangement.spacedBy(12.dp * scale),
     ) {
         Text("Route shape", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 20.sp * scale, lineHeight = 28.sp * scale, letterSpacing = 0.sp)
-        Text("Choose how direct or winding your route feels.", color = TransitWhite, fontSize = 15.sp * scale, lineHeight = 21.sp * scale, letterSpacing = 0.sp)
+        Text("Choose how direct or winding your route feels", color = TransitWhite, fontSize = 15.sp * scale, lineHeight = 21.sp * scale, letterSpacing = 0.sp)
         IntensitySlider(
             layoutScale = scale,
             intensity = value.toFloat(),

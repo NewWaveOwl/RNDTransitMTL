@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -110,7 +109,11 @@ class TransportDropdownInteractionTest {
         fun textNode(label: String): SemanticsNode? = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.firstOrNull {
             it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
         }
-        fun headingY(): Float = assertNotNull(textNode("Walking preferences")).boundsInRoot.top
+        fun clickLabel(vararg labels: String) {
+            val point = assertNotNull(labels.firstNotNullOfOrNull(::textNode), labels.joinToString()).boundsInRoot.center
+            click(point.x, point.y)
+        }
+        fun headingY(): Float = assertNotNull(textNode("Choose your pace")).boundsInRoot.top
         fun save(name: String) {
             val out = File("build/planner-previews").apply { mkdirs() }
             scene.render(time).use { image -> image.encodeToData()!!.use { File(out, name).writeBytes(it.bytes) } }
@@ -127,7 +130,7 @@ class TransportDropdownInteractionTest {
                 assertEquals(pace, vm.uiState.value.walkingPreference)
             }
             val closed = headingY()
-            click(330f, 74f)
+            clickLabel("Bus")
             frames(5)
             val opening = headingY()
             save("Dropdown-opening.png")
@@ -140,13 +143,13 @@ class TransportDropdownInteractionTest {
             assertEquals(TransportId("bus"), expanded)
             assertEquals(listOf(TransportId("walk")), vm.uiState.value.selectedTransportIds)
             assertTrue(opening > closed && opening < open, "Opening must pass smoothly through an intermediate height")
-            click(206f, 270f)
+            clickLabel("ZONE B")
             frames(5)
             save("Zone-selection-filling-inward.png")
             frames(25)
             save("Zone-selection-filled.png")
             assertEquals(listOf(ZoneId("B")), vm.uiState.value.zonesForTransport(TransportId("bus")))
-            click(330f, 74f)
+            clickLabel("Bus B", "Bus")
             frames(5)
             val closing = headingY()
             save("Dropdown-closing.png")
@@ -155,9 +158,9 @@ class TransportDropdownInteractionTest {
             assertTrue(closing > headingY() && closing < open, "Closing must pass smoothly through an intermediate height")
             assertEquals(listOf(TransportId("walk"), TransportId("bus")), vm.uiState.value.selectedTransportIds)
             assertEquals(listOf(ZoneId("B")), vm.uiState.value.zonesForTransport(TransportId("bus")))
-            click(330f, 74f)
+            clickLabel("Bus B", "Bus")
             frames(40)
-            click(82f, 126f)
+            clickLabel("Metro")
             frames(16)
             assertNotNull(textNode("Bus zones"), "Keep the old menu while it collapses")
             assertNull(textNode("Metro zones"), "Do not open the next menu before collapse finishes")
@@ -169,28 +172,28 @@ class TransportDropdownInteractionTest {
             assertTrue(headingY() < switchingDown, "The new menu must start opening from the collapsed position")
             frames(40)
             assertEquals(TransportId("metro"), expanded)
-            click(330f, 270f)
+            clickLabel("ZONE C")
             frames(5)
             assertEquals(listOf(ZoneId("C")), vm.uiState.value.zonesForTransport(TransportId("metro")))
             assertEquals(listOf(ZoneId("B")), vm.uiState.value.zonesForTransport(TransportId("bus")))
             save("Dropdown-switched-to-metro.png")
-            click(82f, 126f)
+            clickLabel("Metro C", "Metro")
             frames(40)
             assertNull(expanded)
 
             // Unsupported modes use the disabled Figma chip and never open zone menus.
-            click(206f, 126f) // Train.
+            clickLabel("Train")
             frames(40)
             assertNull(expanded)
             assertNull(textNode("Train zones"))
-            click(330f, 126f) // REM.
+            clickLabel("REM")
             frames(40)
             assertNull(expanded)
             assertNull(textNode("REM zones"))
             assertFalse(TransportId("train") in vm.uiState.value.selectedTransportIds)
             assertFalse(TransportId("rem") in vm.uiState.value.selectedTransportIds)
             save("Disabled-transport-chips.png")
-            click(330f, 74f) // Bus still opens normally.
+            clickLabel("Bus B", "Bus")
             frames(40)
             assertEquals(TransportId("bus"), expanded)
             assertNotNull(textNode("Bus zones"))
@@ -199,9 +202,9 @@ class TransportDropdownInteractionTest {
             // Walking uses the exact same 500 ms motion in both directions.
             vm.setWalkingPreference("Dash")
             frames(2)
-            fun attractionsY(): Float = assertNotNull(textNode("Make it your kind of random.")).boundsInRoot.top
+            fun attractionsY(): Float = assertNotNull(textNode("Make it your kind of random")).boundsInRoot.top
             val withWalking = attractionsY()
-            click(82f, 74f)
+            clickLabel("Walk")
             frames(5)
             val walkingClosing = attractionsY()
             frames(10)
@@ -210,9 +213,9 @@ class TransportDropdownInteractionTest {
             val withoutWalking = attractionsY()
             assertTrue(walkingClosing < withWalking && walkingClosing > withoutWalking)
             assertTrue(walkingClosingAfter240ms < walkingClosing && walkingClosingAfter240ms > withoutWalking)
-            assertNull(textNode("Walking preferences"))
+            assertNull(textNode("Choose your pace"))
             assertNotNull(textNode("Bus zones"))
-            click(82f, 74f)
+            clickLabel("Walk")
             frames(5)
             val walkingOpening = attractionsY()
             frames(10)
@@ -224,12 +227,11 @@ class TransportDropdownInteractionTest {
             assertEquals("Dash", vm.uiState.value.walkingPreference)
             assertEquals(listOf(ZoneId("B")), vm.uiState.value.zonesForTransport(TransportId("bus")))
 
-            val originalRowY = assertNotNull(textNode("Walk")).boundsInRoot.top
             // Bike uses the same opening motion, accepts taps and continuous drags, and keeps its value when hidden.
             expanded = null
             frames(40)
             val withoutBike = headingY()
-            click(206f, 74f)
+            clickLabel("Bike")
             frames(5)
             val bikeOpening = headingY()
             frames(10)
@@ -262,37 +264,44 @@ class TransportDropdownInteractionTest {
             vm.setBikeSpeedKmh(32)
             frames(2)
             val withBike = headingY()
-            click(206f, 74f)
+            clickLabel("Bike")
             frames(5)
             val bikeClosing = headingY()
             frames(40)
             assertTrue(bikeClosing < withBike && bikeClosing > headingY())
             assertNull(textNode("Biking speed"))
             assertEquals(32, vm.uiState.value.bikeSpeedKmh)
+            // Constrain the row so long summaries actually exceed the available button width.
+            scene.constraints = Constraints.fixed(300, 1000)
+            frames(10)
+            fun chipBounds(label: String) = generateSequence(assertNotNull(textNode(label))) { it.parent }
+                .first { it.config.getOrNull(SemanticsActions.OnClick) != null }.boundsInRoot
+            val before = listOf("Walk", "Bike", "Bus B").map(::chipBounds)
+            val walkingBefore = headingY()
+
             MainPlannerViewModel.transitIds.filter { it.value !in setOf("train", "rem") }.forEach { mode ->
                 MainPlannerViewModel.zoneIds.forEach { zone ->
                     if (zone !in vm.uiState.value.zonesForTransport(mode)) vm.toggleZone(mode, zone)
                 }
             }
-            // Constrain the row so long summaries actually exceed the available button width.
-            scene.constraints = Constraints.fixed(300, 1000)
             frames(10)
-            save("Dropdown-all-zones-ellipsis.png")
             MainPlannerViewModel.transitIds.filter { it.value !in setOf("train", "rem") }.forEach { mode ->
                 val title = when (mode.value) { "bus" -> "Bus"; "metro" -> "Metro"; "train" -> "Train"; else -> "REM" }
                 val label = "$title A, B, C, D"
                 val node = assertNotNull(textNode(label), "Retain the full zone summary for accessibility")
                 val layouts = mutableListOf<TextLayoutResult>()
                 assertTrue(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts) == true)
-                assertEquals(1, layouts.single().lineCount, "Long transport summaries must never wrap")
+                assertFalse(layouts.single().didOverflowHeight, "Transport summaries must fit inside their buttons")
                 if (mode == TransportId("metro")) {
-                    // Check measured overflow; the rendered Skia text visibly truncates with an ellipsis.
-                    assertTrue(layouts.single().multiParagraph.intrinsics.maxIntrinsicWidth > layouts.single().size.width)
-                    assertEquals(TextOverflow.Ellipsis, layouts.single().layoutInput.overflow)
+                    assertTrue(layouts.single().lineCount > 1, "A long transport summary should wrap on a narrow phone")
                 }
             }
-            assertEquals(originalRowY, assertNotNull(textNode("Walk")).boundsInRoot.top)
-            save("Dropdown-all-zones-ellipsis.png")
+            val after = listOf("Walk", "Bike", "Bus A, B, C, D").map(::chipBounds)
+            assertEquals(before, after, "Selecting more zones must not resize the transport row")
+            assertEquals(1, after.map { it.top to it.bottom }.distinct().size, "Transport chips must share a height")
+            assertEquals(walkingBefore, headingY(), "Changing zones must not move the section below");
+
+            save("Dropdown-all-zones-wrapped.png")
         } finally { scene.close() }
     }
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.View.history.formatTripTimestampUtc
 import com.example.rnd_transit_mtl.View.history.tripRouteSummary
@@ -69,16 +70,24 @@ import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_delete
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_edit
 import rnd_transit_mtl.shared.generated.resources.trip_cover_default
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 
 // Layout settings — dp sizes, cover photo share and horizontal swipe threshold used by the history card.
-private val HistoryCardContentPadding = 16.dp
-private val HistoryCardSectionSpacing = 12.dp
-private val HistoryCardButtonMinHeight = 48.dp
+private val HistoryCardButtonMinHeight = PhoneTouchTarget
 private val HistoryCardExpandIconSize = 20.dp
 private val HistoryCardSwipeThreshold = 64.dp
-private val HistoryCardCoverMinHeight = 140.dp
-// Share of the card width taken by the cover photo.
-private const val HistoryCardCoverWeight = 0.42f
+
+private data class HistoryCardLayout(
+    val contentPadding: Dp,
+    val sectionSpacing: Dp,
+    val coverMinHeight: Dp,
+    val coverWeight: Float,
+)
+
+private val CompactHistoryCardLayout = HistoryCardLayout(PhonePageInset, PhoneSectionSpacing, 108.dp, 0.34f)
+private val WideHistoryCardLayout = HistoryCardLayout(16.dp, 12.dp, 140.dp, 0.42f)
 
 /**
  * Stateless history card for a completed or kept cancelled trip.
@@ -99,6 +108,7 @@ private const val HistoryCardCoverWeight = 0.42f
  * @param modifier Parent layout constraints.
  * @param actionsEnabled Whether gestures and action buttons accept input.
  * @param groupSection Group badge for a group trip ("Party of N"); solo trips show none.
+ * @param compact Whether the History list has phone-width space available.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -115,7 +125,9 @@ fun TripHistoryCard(
     modifier: Modifier = Modifier,
     actionsEnabled: Boolean = true,
     groupSection: GroupSectionState = GroupSectionState.Solo,
+    compact: Boolean = true,
 ) {
+    val layout = if (compact) CompactHistoryCardLayout else WideHistoryCardLayout
     val density = LocalDensity.current
     val swipeThreshold = with(density) { HistoryCardSwipeThreshold.toPx() }
     val latestShowActions by rememberUpdatedState(onShowActions)
@@ -164,14 +176,15 @@ fun TripHistoryCard(
                 cancelled = cancelled,
                 hasReview = review != null,
                 groupSection = groupSection,
+                layout = layout,
             )
             Column(
                 modifier = Modifier.padding(
-                    start = HistoryCardContentPadding,
-                    end = HistoryCardContentPadding,
-                    bottom = HistoryCardContentPadding / 2,
+                    start = layout.contentPadding,
+                    end = layout.contentPadding,
+                    bottom = layout.contentPadding / 2,
                 ),
-                verticalArrangement = Arrangement.spacedBy(HistoryCardSectionSpacing),
+                verticalArrangement = Arrangement.spacedBy(layout.sectionSpacing),
             ) {
                 AnimatedVisibility(
                     visible = expanded,
@@ -182,7 +195,8 @@ fun TripHistoryCard(
                         trip = trip,
                         cancelled = cancelled,
                         actionsEnabled = actionsEnabled,
-                        modifier = Modifier.padding(top = HistoryCardSectionSpacing),
+                        sectionSpacing = layout.sectionSpacing,
+                        modifier = Modifier.padding(top = layout.sectionSpacing),
                     )
                 }
                 HorizontalDivider(color = TransitMain.copy(alpha = 0.22f))
@@ -223,16 +237,17 @@ private fun HistoryCardCoverRow(
     cancelled: Boolean,
     hasReview: Boolean,
     groupSection: GroupSectionState,
+    layout: HistoryCardLayout,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .heightIn(min = HistoryCardCoverMinHeight),
+            .heightIn(min = layout.coverMinHeight)
+            .height(IntrinsicSize.Min),
     ) {
         Box(
             modifier = Modifier
-                .weight(HistoryCardCoverWeight)
+                .weight(layout.coverWeight)
                 .fillMaxHeight()
                 .clipToBounds()
                 // sizeToIntrinsics = false: the text column alone decides the row height.
@@ -252,12 +267,12 @@ private fun HistoryCardCoverRow(
         )
         Column(
             modifier = Modifier
-                .weight(1f - HistoryCardCoverWeight)
+                .weight(1f - layout.coverWeight)
                 .padding(
                     start = 4.dp,
-                    end = HistoryCardContentPadding,
-                    top = HistoryCardContentPadding,
-                    bottom = HistoryCardSectionSpacing,
+                    end = layout.contentPadding,
+                    top = layout.contentPadding,
+                    bottom = layout.sectionSpacing,
                 ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -318,10 +333,11 @@ private fun HistoryCardExpandedDetails(
     trip: Trip,
     cancelled: Boolean,
     actionsEnabled: Boolean,
+    sectionSpacing: Dp,
     modifier: Modifier = Modifier,
 ) {
     val review = trip.review
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(HistoryCardSectionSpacing)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(sectionSpacing)) {
         Text(
             text = "From ${formatGeoPoint(trip.origin.point)} to ${formatGeoPoint(trip.destination.point)}",
             style = MaterialTheme.typography.bodySmall,
