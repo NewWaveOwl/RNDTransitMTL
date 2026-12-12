@@ -43,6 +43,7 @@ import platform.CoreLocation.kCLAuthorizationStatusAuthorizedAlways
 import platform.CoreLocation.kCLAuthorizationStatusAuthorizedWhenInUse
 import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLDistanceFilterNone
+import platform.CoreLocation.kCLHeadingFilterNone
 import platform.CoreLocation.kCLLocationAccuracyBest
 import platform.Foundation.NSError
 import platform.Foundation.timeIntervalSince1970
@@ -58,11 +59,28 @@ private const val AccuracyDismissedKey = "planner_map_accuracy_dismissed"
 @OptIn(ExperimentalForeignApi::class)
 internal class IosPlannerMapSession(
     private val settings: Settings = Settings(),
-) : NSObject(), MobileMapSession, BackgroundTracking, CLLocationManagerDelegateProtocol {
+) : MobileMapSession, BackgroundTracking {
     private val manager = CLLocationManager().apply {
         desiredAccuracy = kCLLocationAccuracyBest
         distanceFilter = kCLDistanceFilterNone
+        headingFilter = kCLHeadingFilterNone
         pausesLocationUpdatesAutomatically = false
+    }
+    // Core Location holds its delegate weakly. The session keeps it for the life of the manager.
+    private val locationDelegate = object : NSObject(), CLLocationManagerDelegateProtocol {
+        override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) = updateTracking()
+
+        override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
+            if (tracking) didUpdateLocations.filterIsInstance<CLLocation>().forEach(::receiveLocation)
+        }
+
+        override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
+            if (tracking) latestUpdate = LocationUpdate.Unavailable
+        }
+
+        override fun locationManager(manager: CLLocationManager, didUpdateHeading: CLHeading) {
+            if (headingActive) receiveHeading(didUpdateHeading)
+        }
     }
     private val settingsLauncher = SystemSettingsLauncher()
     private val requests = LocationRequestQueue(collectingInitially = false)
@@ -103,7 +121,7 @@ internal class IosPlannerMapSession(
 
     fun resume() {
         foreground = true
-        manager.delegate = this
+        manager.delegate = locationDelegate
         updateTracking()
     }
 
@@ -153,47 +171,36 @@ internal class IosPlannerMapSession(
 
     override fun openAppLocationSettings(): Boolean = settingsLauncher.openApplicationSettings()
 
-    override fun locationManagerDidChangeAuthorization(manager: CLLocationManager) = updateTracking()
-
-    override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
-        if (!tracking) return
-        didUpdateLocations.filterIsInstance<CLLocation>().forEach { location ->
-            val measuredAt = (location.timestamp.timeIntervalSince1970 * 1_000).toLong()
-            val time = now()
-            if (time - measuredAt !in 0..LOCATION_FIX_MAX_AGE_MILLIS) return@forEach
-            val accuracy = location.horizontalAccuracy
-            if (!accuracy.isFinite() || accuracy < 0.0) return@forEach
-            val point = location.coordinate.useContents {
-                if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return@useContents null
-                GeoPoint(latitude, longitude)
-            } ?: return@forEach
-            val update = LocationUpdate.Fix(
-                point, accuracy, measuredAt, location.speed.takeIf { it.isFinite() && it >= 0.0 },
-            )
-            val result = jumpFilter.evaluate(update, time) ?: return@forEach
-            accuracyMonitor.receive(update)
-            fix = result.trustedFix
-            uncertaintyMeters = fix?.let { maxOf(accuracy, it.accuracyMeters) + it.point.distanceMetersTo(point) }
-            if (result.accepted) result.trustedFix?.let {
-                movementHeading.receive(it)
-                requests.receive(it, time)
-            }
-            latestUpdate = update
+    private fun receiveLocation(location: CLLocation) {
+        val measuredAt = (location.timestamp.timeIntervalSince1970 * 1_000).toLong()
+        val time = now()
+        if (time - measuredAt !in 0L..LOCATION_FIX_MAX_AGE_MILLIS) return
+        val accuracy = location.horizontalAccuracy
+        if (!accuracy.isFinite() || accuracy < 0.0) return
+        val point = location.coordinate.useContents {
+            if (latitude !in -90.0..90.0 || longitude !in -180.0..180.0) return@useContents null
+            GeoPoint(latitude, longitude)
+        } ?: return
+        val update = LocationUpdate.Fix(
+            point, accuracy, measuredAt, location.speed.takeIf { it.isFinite() && it >= 0.0 },
+        )
+        val result = jumpFilter.evaluate(update, time) ?: return
+        accuracyMonitor.receive(update)
+        fix = result.trustedFix
+        uncertaintyMeters = fix?.let { maxOf(accuracy, it.accuracyMeters) + it.point.distanceMetersTo(point) }
+        if (result.accepted) result.trustedFix?.let {
+            movementHeading.receive(it)
+            requests.receive(it, time)
         }
+        latestUpdate = update
     }
 
-    override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {
-        if (tracking) latestUpdate = LocationUpdate.Unavailable
-    }
-
-    @Suppress("CONFLICTING_OVERLOADS")
-    override fun locationManager(manager: CLLocationManager, didUpdateHeading: CLHeading) {
-        if (!headingActive) return
-        val heading = didUpdateHeading.trueHeading
-        val accuracy = didUpdateHeading.headingAccuracy
+    private fun receiveHeading(sample: CLHeading) {
+        val heading = sample.trueHeading
+        val accuracy = sample.headingAccuracy
         headingSamples.tryEmit(
             if (heading in 0.0..360.0 && accuracy in 0.0..30.0) {
-                CompassHeading(heading % 360, (didUpdateHeading.timestamp.timeIntervalSince1970 * 1_000).toLong(), true)
+                CompassHeading(heading % 360, (sample.timestamp.timeIntervalSince1970 * 1_000).toLong(), true)
             } else null,
         )
     }
