@@ -273,6 +273,17 @@ class OriginSelectionInteractionTest {
             }
             try {
                 render("Origin-permission")
+                val options = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.first {
+                    it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Location options panel") == true
+                }
+                assertEquals(height.toFloat(), options.boundsInRoot.bottom, 1f)
+                assertEquals("100 percent open", options.config[SemanticsProperties.StateDescription])
+                click("Search a place or address")
+                render("Origin-permission")
+                click("Try current location again")
+                render("Origin-permission")
+                assertEquals(listOf("search", "retry"), events)
+                events.clear()
                 click("Choose a point on the map")
                 render("Origin-picking-empty")
                 click("Start here")
