@@ -477,7 +477,7 @@ class WebCompassFlowTest {
             assertNull(host.store.activeTrip)
             assertEquals(choices, host.planner.uiState.value)
             assertEquals(CompassScreenKey, host.navigator.current)
-            assertFalse(host.has("GO"))
+            assertEquals(1, host.count("GO"))
             host.click("Map")
             host.render()
             assertEquals(MainScreenKey, host.navigator.current)
