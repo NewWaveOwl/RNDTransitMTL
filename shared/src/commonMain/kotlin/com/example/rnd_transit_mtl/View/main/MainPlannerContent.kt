@@ -1,8 +1,6 @@
 package com.example.rnd_transit_mtl.View.main
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -32,13 +30,11 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
@@ -72,14 +68,12 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.plannerTripBounds
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.validMapSourceSize
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.GO_TRIP_TRANSITION_MILLIS
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetMotion
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetNestedScrollConnection
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.map_sample
@@ -279,47 +273,25 @@ internal fun MainPlannerContent(
         val expansion = if (sheetRange <= 0f) 0f else savedExpansion.takeIf { it.isFinite() }
             ?: ((geometry.collapsed - geometry.main) / sheetRange).coerceIn(0f, 1f)
         val sheetOffset = geometry.collapsed - sheetRange * expansion
-        val scope = rememberCoroutineScope()
-        var sheetAnimation by remember { mutableStateOf<Job?>(null) }
         val list = rememberLazyListState()
         val enabled = inputsEnabled && controlsVisible
-        LaunchedEffect(enabled, sheetRange) {
-            sheetAnimation?.cancel()
-            sheetAnimation = null
-        }
+        val motion = rememberTripSheetMotion(enabled, sheetRange)
         val resizeSheet: (Float) -> Float = { delta ->
             if (enabled && sheetRange > 0f) {
-                sheetAnimation?.cancel()
+                motion.stop()
                 val previous = savedExpansion.takeIf { it.isFinite() } ?: expansion
                 savedExpansion = (previous - delta / sheetRange).coerceIn(0f, 1f)
                 (previous - savedExpansion) * sheetRange
             } else 0f
         }
         val flingSheet: (Float) -> Unit = { velocity ->
-            if (enabled) {
-                val start = savedExpansion.takeIf { it.isFinite() } ?: expansion
-                val target = plannerSheetFlingTarget(start, sheetRange, velocity, density.density)
-                if (target != start) {
-                    sheetAnimation?.cancel()
-                    sheetAnimation = scope.launch {
-                        if (currentCoroutineContext()[MotionDurationScale]?.scaleFactor != 0f) {
-                            animate(
-                                start, target,
-                                animationSpec = tween(
-                                    PLANNER_SHEET_FLING_MILLIS,
-                                    easing = CubicBezierEasing(0.18f, 0.57f, 0.45f, 1f),
-                                ),
-                            ) { value, _ -> savedExpansion = value }
-                        }
-                        sheetAnimation = null
-                    }
-                }
-            }
+            val start = savedExpansion.takeIf { it.isFinite() } ?: expansion
+            motion.fling(start, velocity) { savedExpansion = it }
         }
         val drag = rememberDraggableState { resizeSheet(it) }
         val sheetDrag = Modifier.draggable(
             drag, Orientation.Vertical, enabled = enabled,
-            onDragStarted = { sheetAnimation?.cancel() },
+            onDragStarted = { motion.stop() },
             onDragStopped = { flingSheet(it) },
         )
         val nestedScroll = rememberTripSheetNestedScrollConnection(
@@ -415,12 +387,9 @@ internal fun MainPlannerContent(
             ) {
                 val moveSheet: (PlannerSheetPosition) -> Unit = { position ->
                     if (enabled) {
-                        sheetAnimation?.cancel()
                         val target = if (position == PlannerSheetPosition.Preferences) 1f else 0f
-                        sheetAnimation = scope.launch {
-                            animate(expansion, target, animationSpec = tween(PLANNER_SHEET_ANIMATION_DURATION_MILLIS)) { value, _ ->
-                                savedExpansion = value
-                            }
+                        motion.moveTo(expansion, target, tween(PLANNER_SHEET_ANIMATION_DURATION_MILLIS)) {
+                            savedExpansion = it
                         }
                     }
                 }

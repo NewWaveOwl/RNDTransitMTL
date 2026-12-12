@@ -71,19 +71,31 @@ internal fun DockedTripSheet(
     val density = LocalDensity.current
     val initialRange = with(density) { 120.dp.roundToPx() }
     val minimumHeightPx = with(density) { TripSheetMinimumHeight.roundToPx() }
+    val range = (measuredRange.takeIf { it > 0 } ?: initialRange).coerceAtLeast(1).toFloat()
+    val motion = rememberTripSheetMotion(enabled = true, rangePx = range)
     val resize: (Float) -> Float = { delta ->
-        val range = measuredRange.takeIf { it > 0 } ?: initialRange
+        motion.stop()
         val previous = expansion
         expansion = (previous - delta / range).coerceIn(0f, 1f)
         (previous - expansion) * range
     }
+    val fling: (Float) -> Unit = { velocity ->
+        motion.fling(expansion, velocity) { expansion = it }
+    }
     val scroll = rememberScrollState()
-    val nestedScroll = rememberTripSheetNestedScrollConnection({ scroll.canScrollBackward }, true, expansion, resize)
+    val nestedScroll = rememberTripSheetNestedScrollConnection(
+        { scroll.canScrollBackward }, true, expansion, resize, fling,
+    )
     Column(
         modifier.fillMaxWidth()
             .clipToBounds()
             .nestedScroll(nestedScroll)
-            .draggable(rememberDraggableState { resize(it) }, Orientation.Vertical)
+            .draggable(
+                state = rememberDraggableState { resize(it) },
+                orientation = Orientation.Vertical,
+                onDragStarted = { motion.stop() },
+                onDragStopped = { fling(it) },
+            )
             .semantics {
                 contentDescription = description
                 stateDescription = "${(expansion * 100).roundToInt()} percent open"
