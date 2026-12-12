@@ -165,6 +165,13 @@ class CancelAndSaveFlowTest {
             assertTrue(host.hasTextContaining("Cancelled · "))
             assertFalse(host.has("Review trip"))
             host.back()
+            host.await("1 saved trip")
+            host.render(30)
+            assertFalse(host.has("Repeat as a new trip"))
+
+            host.click("Compass")
+            host.await("Ready to explore?")
+            host.back()
             host.await("Generate trip")
         }
     }
