@@ -191,11 +191,11 @@ internal fun CompassScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible) 1f else 0f),
+                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible || activeTrip != null) 1f else 0f),
             ) {
                 if (wild) WildModeLabel(28.sp)
                 else Text(
-                    if (activeTrip != null) "Find your next direction" else "Follow your curiosity",
+                    activeTrip?.title ?: "Follow your curiosity",
                     color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(8.dp))
