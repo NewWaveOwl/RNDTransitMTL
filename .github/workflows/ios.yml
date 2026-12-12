@@ -1,0 +1,84 @@
+name: iOS Simulator
+
+on:
+  push:
+    branches:
+      - port_to_IOS_with_AI
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/ios.yml'
+      - 'iosApp/**'
+      - 'shared/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradlew'
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    name: Build and launch on iPhone Simulator
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Select and boot a simulator
+        run: |
+          xcodebuild -version
+          device=$(xcrun simctl list devices booted -j | python3 -c '
+          import json, sys
+          for devices in json.load(sys.stdin)["devices"].values():
+              for device in devices:
+                  if device["name"].startswith("iPhone") and device["isAvailable"]:
+                      print(device["udid"])
+                      sys.exit(0)
+          ')
+          if [[ -z "$device" ]]; then
+            device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
+              if "SimRuntime.iOS-" in runtime:
+                  for device in devices:
+                      if device["name"].startswith("iPhone") and device["isAvailable"]:
+                          print(device["udid"])
+                          sys.exit(0)
+          sys.exit("No iPhone Simulator is installed")
+          ')
+            xcrun simctl boot "$device"
+          fi
+          echo "SIMULATOR_ID=$device" >> "$GITHUB_ENV"
+      - name: Build the simulator app
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -configuration Debug -destination "id=$SIMULATOR_ID" \
+            -derivedDataPath iosApp/build CODE_SIGNING_ALLOWED=NO build | tee ios-build.log
+      - name: Launch the app and capture the first screen
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --batteryState unplugged --batteryLevel 100
+          app="iosApp/build/Build/Products/Debug-iphonesimulator/RND_Transit_MTL.app"
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          xcrun simctl install "$SIMULATOR_ID" "$app"
+          xcrun simctl launch --stdout="$PWD/ios-app.stdout.log" --stderr="$PWD/ios-app.stderr.log" "$SIMULATOR_ID" "$bundle_id" | tee ios-launch.log
+          pid=$(awk '{print $NF}' ios-launch.log)
+          sleep 12
+          kill -0 "$pid"
+          xcrun simctl io "$SIMULATOR_ID" screenshot ios-launch.png
+      - name: Upload launch evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-launch
+          path: |
+            ios-*.log
+            ios-launch.png

@@ -73,6 +73,7 @@ kotlin {
         }
         androidMain.get().dependsOn(maplibreMain)
         jsMain.get().dependsOn(maplibreMain)
+        iosMain.get().dependsOn(maplibreMain)
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

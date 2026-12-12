@@ -34,7 +34,7 @@ private val MapStatusTopOffset = 64.dp
 private val MapStatusSpinnerSize = 24.dp
 
 /**
- * Renders OpenFreeMap attribution and style loading/offline/error overlays over [AndroidTransitMap].
+ * Renders OpenFreeMap attribution and style loading/offline/error overlays over [MobileTransitMap].
  *
  * @param hasTrip Whether a trip route is currently displayed (adjusts overlay alignment).
  * @param offline Whether the map is currently showing the bundled offline fallback.
@@ -45,7 +45,7 @@ private val MapStatusSpinnerSize = 24.dp
  * @param onRetryOnline Tries to switch a working bundled map back to the online style.
  */
 @Composable
-internal fun BoxScope.AndroidMapStatusOverlays(
+internal fun BoxScope.MobileMapStatusOverlays(
     hasTrip: Boolean,
     offline: Boolean,
     showStillOffline: Boolean = false,

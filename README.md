@@ -55,6 +55,22 @@ five successful proposals per Montréal calendar day; signed-in accounts have no
 allowance cap. Apply the permanent-account RLS migration before enabling anonymous
 sign-ins in the server's Supabase project.
 
+## Run on iOS
+
+On an Apple silicon Mac with Xcode and JDK 21 installed, open
+`iosApp/iosApp.xcodeproj`. Select the `iosApp` scheme and an iPhone simulator
+running iOS 18.2 or later, then choose **Run**. The Xcode build invokes the Gradle
+wrapper to build the shared Kotlin framework and package the Compose resources.
+For a physical iPhone, select your Apple development team and a bundle identifier
+available to that team under **Signing & Capabilities**.
+
+The app uses the same trip-generation endpoint as Android by default. To point a
+local build at a different HTTPS server, set `RND_GENERATION_ENDPOINT` in an
+untracked `iosApp/Configuration/Local.xcconfig`. For example,
+`RND_GENERATION_ENDPOINT = https:/$()/routing.example.org/v1/trips/generate`.
+Debug builds can also set `RND_GENERATION_REQUIRES_AUTH = NO` for a development
+server that accepts unauthenticated requests.
+
 ## Serve the production web planner
 
 From the repository root, build the web distribution and serve it with Caddy 2:

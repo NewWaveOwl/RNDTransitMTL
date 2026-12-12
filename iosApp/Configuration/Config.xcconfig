@@ -1,7 +1,13 @@
-TEAM_ID=
+PRODUCT_NAME = RND_Transit_MTL
+PRODUCT_BUNDLE_IDENTIFIER = com.example.rnd-transit-mtl
+MARKETING_VERSION = 1.2
+CURRENT_PROJECT_VERSION = 3
 
-PRODUCT_NAME=RND_Transit_MTL
-PRODUCT_BUNDLE_IDENTIFIER=com.example.rnd_transit_mtl.RND_Transit_MTL$(TEAM_ID)
+// Kotlin's embedAndSignAppleFrameworkForXcode task writes Shared.framework here.
+FRAMEWORK_SEARCH_PATHS = $(inherited) "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+OTHER_LDFLAGS = $(inherited) -framework Shared -lc++ -lz -framework CoreFoundation -framework CoreGraphics -framework CoreText -framework Foundation -framework ImageIO -framework Metal -framework QuartzCore
 
-CURRENT_PROJECT_VERSION=1
-MARKETING_VERSION=1.0
+// Match the Android default. An empty macro keeps the double slash out of xcconfig comments.
+RND_GENERATION_ENDPOINT = https:/$()/3lpq3blc-18088.use.devtunnels.ms/v1/trips/generate
+RND_GENERATION_REQUIRES_AUTH = YES
+#include? "Local.xcconfig"

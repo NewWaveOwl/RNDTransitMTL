@@ -3,6 +3,7 @@
 .gradle
 **/build/
 xcuserdata
+/iosApp/Configuration/Local.xcconfig
 !src/**/build/
 local.properties
 .idea

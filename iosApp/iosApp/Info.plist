@@ -6,6 +6,16 @@
 	<string>RNDTransit</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>RNDTransit uses your location to choose a starting point, guide your trip, and share your position during an active group trip.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
+	<key>RNDGenerationEndpoint</key>
+	<string>$(RND_GENERATION_ENDPOINT)</string>
+	<key>RNDGenerationRequiresAuth</key>
+	<string>$(RND_GENERATION_REQUIRES_AUTH)</string>
 	<key>NSMotionUsageDescription</key>
 	<string>RNDTransit uses motion to open Compass when you shake your phone during an active trip.</string>
 </dict>

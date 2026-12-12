@@ -13,7 +13,6 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
 import com.example.rnd_transit_mtl.data.location.LocationAccuracyMonitor
-import com.example.rnd_transit_mtl.data.location.PlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationRequestQueue
 import com.example.rnd_transit_mtl.model.geo.MontrealBrowsingBounds
 import com.example.rnd_transit_mtl.model.geo.inMontrealServiceArea
@@ -24,12 +23,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import org.maplibre.compose.camera.CameraPosition
 import org.maplibre.spatialk.geojson.Position
 
-internal class AndroidPlannerMapSession(private val context: Context) : PlannerLocation {
+internal class AndroidPlannerMapSession(private val context: Context) : MobileMapSession {
     private val preferences = context.getSharedPreferences("planner_map", Context.MODE_PRIVATE)
-    var camera: CameraPosition? = restoreCamera()
+    override var camera: CameraPosition? = restoreCamera()
         private set
-    var autoCenterPending = true
-    var recenter by mutableIntStateOf(0)
+    override var autoCenterPending = true
+    override var recenter by mutableIntStateOf(0)
     override var fix by mutableStateOf<LocationUpdate.Fix?>(null)
     /** True while a group trip shares the user's position: collection then continues in the background (#90). */
     var keepTrackingInBackground by mutableStateOf(false)
@@ -46,7 +45,7 @@ internal class AndroidPlannerMapSession(private val context: Context) : PlannerL
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     }.getOrDefault(false)
-    var uncertaintyMeters by mutableStateOf<Double?>(null)
+    override var uncertaintyMeters by mutableStateOf<Double?>(null)
         private set
     override val containsPoint: (GeoPoint) -> Boolean = ::inMontrealServiceArea
 
@@ -83,7 +82,7 @@ internal class AndroidPlannerMapSession(private val context: Context) : PlannerL
     var locationAttempt by mutableIntStateOf(0)
         private set
 
-    val movementHeading = com.example.rnd_transit_mtl.data.location.MovementHeading()
+    override val movementHeading = com.example.rnd_transit_mtl.data.location.MovementHeading()
 
     fun receive(update: LocationUpdate) {
         if (update is LocationUpdate.Fix) {
@@ -141,7 +140,7 @@ internal class AndroidPlannerMapSession(private val context: Context) : PlannerL
         pendingRequestCount = requests.activeSize
     }
 
-    fun saveCamera(position: CameraPosition) {
+    override fun saveCamera(position: CameraPosition) {
         if (camera?.center == position.center && camera?.zoom == position.zoom) return
         camera = position
         preferences.edit()
