@@ -9,6 +9,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -261,6 +262,13 @@ class Trip33FlowTest {
                 host.recenter()
                 host.render()
                 assertTrue(host.has("Finding your current location…"))
+                assertTrue(host.mapData.interactive)
+                if (index == 0) {
+                    host.click("Round trip")
+                    host.render()
+                    assertTrue(host.planner.uiState.value.roundTrip)
+                    assertTrue(host.has("Finding your current location…"))
+                }
                 host.click("GO")
                 host.render()
                 assertTrue(requests.isEmpty(), "GO must not route from the old pin while recenter is pending")
@@ -278,6 +286,30 @@ class Trip33FlowTest {
             allowResponse.complete(Unit)
             host.await("No trip fits these choices")
             assertEquals(host.planner.uiState.value.originPlace?.point, requests.single().origin.point)
+        }
+    }
+
+    @Test
+    fun choosingAPinDuringRecenterIgnoresTheLateFix() = runBlocking(Dispatchers.Main) {
+        val location = RecenterLocation()
+        Host(Trip33Sample.Normal, liveMap = true, providedLocation = location).use { host ->
+            host.render()
+            val old = Place("Manual pin", GeoPoint(45.5, -73.6))
+            val replacement = GeoPoint(45.52, -73.58)
+            host.planner.setOrigin(old)
+            host.render()
+            host.recenter()
+            host.render()
+            assertNotNull(host.mapData.onPick).invoke(replacement)
+            host.render()
+            assertTrue(host.mapData.pickerOpen)
+            location.complete(GeoPoint(45.51, -73.59))
+            host.render()
+            assertEquals(old, host.planner.uiState.value.originPlace)
+            assertEquals(0, host.mapData.recenterRequest)
+            host.click("Start here")
+            host.render()
+            assertEquals(replacement, host.planner.uiState.value.originPlace?.point)
         }
     }
 
@@ -462,6 +494,30 @@ class Trip33FlowTest {
     }
 
     @Test
+    fun currentLocationFieldOpensDockedChoicesBeforePinConfirmation() = runBlocking(Dispatchers.Main) {
+        val current = Place("Current location", GeoPoint(45.50, -73.58))
+        val pin = GeoPoint(45.52, -73.56)
+        Host(Trip33Sample.Normal, liveMap = true).use { host ->
+            host.render()
+            host.planner.setDefaultOrigin(current)
+            host.await("Current location")
+            host.click("Current location")
+            host.await("Choose a starting point")
+            assertTrue(host.has("Use my location"))
+            assertTrue(host.mapData.bottomInset > 0.dp)
+            assertEquals(current, host.planner.uiState.value.originPlace)
+
+            host.click("Choose a point on the map")
+            host.await("Start here")
+            assertNotNull(host.mapData.onPick).invoke(pin)
+            host.await("Pinned location")
+            host.click("Start here")
+            host.await("GO")
+            assertEquals(Place("Pinned location", pin), host.planner.uiState.value.originPlace)
+        }
+    }
+
+    @Test
     fun liveErrorPickerKeepsTheOldOriginOnBackAndShowsTheConfirmedPin() = runBlocking(Dispatchers.Main) {
         val oldOrigin = Place("Previous origin", GeoPoint(45.50, -73.58))
         val newPoint = GeoPoint(45.52, -73.56)
@@ -474,16 +530,18 @@ class Trip33FlowTest {
             host.click("GO")
             host.await("Check your trip settings")
 
-            host.click("Starting point")
+            host.click("Change starting point")
             host.render()
             assertTrue(host.mapData.pickerOpen)
             assertNotNull(host.mapData.onPick).invoke(newPoint)
             host.render()
             host.back()
-            assertTrue(host.has("Check your trip settings"))
+            host.await("GO")
             assertEquals(oldOrigin, host.planner.uiState.value.originPlace)
 
-            host.click("Starting point")
+            host.click("GO")
+            host.await("Check your trip settings")
+            host.click("Change starting point")
             host.render()
             assertNotNull(host.mapData.onPick).invoke(newPoint)
             host.render()
@@ -605,6 +663,8 @@ class Trip33FlowTest {
             host.render()
             host.back()
             assertEquals(previous, host.planner.uiState.value)
+            host.click("GO")
+            host.await("Location access is off")
             host.click("Choose a point on the map")
             host.render()
             host.tap(Offset(200f, 220f))

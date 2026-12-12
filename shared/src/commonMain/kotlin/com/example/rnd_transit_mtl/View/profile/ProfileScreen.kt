@@ -14,11 +14,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rnd_transit_mtl.ViewModels.Accounts.ProfileViewModel
+import com.example.rnd_transit_mtl.layout.scrollablePhoneTopPadding
 import com.example.rnd_transit_mtl.navigation.*
-import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.state.user.LocalNicknameSession
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_account_circle
@@ -37,18 +40,16 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
         WebAchievementOverlay { WebProfileContent(viewModel, state) }
         return
     }
-    Column(Modifier.fillMaxSize()) {
-        PageTitle(title = ProfileScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+    Column(Modifier.fillMaxSize().background(Color.White)) {
         Column(
-            Modifier.fillMaxWidth().weight(1f).background(Color(0xFFF8F8F8))
-                .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            Modifier.fillMaxWidth().weight(1f)
+                .verticalScroll(rememberScrollState())
+                .scrollablePhoneTopPadding()
+                .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)
         ) {
-            Text("Your profile", color = TransitComplementary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-
             Icon(painterResource(Res.drawable.ic_account_circle), contentDescription = null,
-                tint = TransitMain, modifier = Modifier.size(56.dp))
+                tint = TransitMain, modifier = Modifier.size(PhoneTouchTarget))
 
             Text(if (viewModel == null) "Guest" else when {
                     state?.account != null -> state.account.username
@@ -58,8 +59,6 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
                 color = TransitComplementary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
             ProfileAchievements(web = false)
-
-            Spacer(Modifier.height(2.dp))
 
             if (viewModel != null) {
 

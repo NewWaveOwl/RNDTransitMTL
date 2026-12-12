@@ -9,7 +9,11 @@ pluginManagement {
                 includeGroupAndSubgroups("com.google")
             }
         }
-        mavenCentral()
+        mavenCentral {
+            if (System.getenv("USE_MAVEN_CENTRAL_MIRROR") == "true") {
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            }
+        }
         gradlePluginPortal()
     }
 }
@@ -23,7 +27,11 @@ dependencyResolutionManagement {
                 includeGroupAndSubgroups("com.google")
             }
         }
-        mavenCentral()
+        mavenCentral {
+            if (System.getenv("USE_MAVEN_CENTRAL_MIRROR") == "true") {
+                url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+            }
+        }
     }
 }
 

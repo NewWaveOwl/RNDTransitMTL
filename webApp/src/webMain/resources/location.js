@@ -61,3 +61,58 @@ function rndRefreshLocation(onFix, onError) {
 function rndClearLocation(watch) {
     navigator.geolocation.clearWatch(watch);
 }
+
+let phoneBack;
+
+function rndInstallPhoneBack(onBack) {
+    let enabled = false;
+    let removing = false;
+    let active = true;
+    let marked = history.state?.rndTransitPhoneBack === true;
+
+    function sync() {
+        if (!active || removing) return;
+        if (enabled && !marked) {
+            // Keep one same-page entry while the app handles Back.
+            history.pushState({ ...history.state, rndTransitPhoneBack: true }, "");
+            marked = true;
+        } else if (!enabled && marked) {
+            removing = true;
+            history.back();
+        }
+    }
+
+    function onPop(event) {
+        const wasMarked = marked;
+        marked = event.state?.rndTransitPhoneBack === true;
+        const pressedBack = wasMarked && !marked && !removing;
+        removing = false;
+        if (pressedBack && enabled) {
+            onBack();
+            requestAnimationFrame(sync);
+        } else {
+            sync();
+        }
+    }
+
+    window.addEventListener("popstate", onPop);
+    phoneBack = {
+        setEnabled(next) {
+            enabled = next;
+            sync();
+        },
+        dispose() {
+            active = false;
+            window.removeEventListener("popstate", onPop);
+        },
+    };
+}
+
+function rndSetPhoneBackEnabled(enabled) {
+    phoneBack?.setEnabled(enabled);
+}
+
+function rndRemovePhoneBack() {
+    phoneBack?.dispose();
+    phoneBack = undefined;
+}

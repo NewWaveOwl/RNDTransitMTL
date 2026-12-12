@@ -3,20 +3,21 @@ package com.example.rnd_transit_mtl.View.main
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,12 +25,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,6 +55,7 @@ import com.example.rnd_transit_mtl.View.main.components.PlannerSheetDragHandle
 import com.example.rnd_transit_mtl.View.main.components.PlannerTripTypeBand
 import com.example.rnd_transit_mtl.data.generation.TripGenerationBounds
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.layout.LocalPlannerNavigation
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.ids.TransportId
 import com.example.rnd_transit_mtl.model.ids.ZoneId
@@ -67,11 +68,12 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.plannerTripBounds
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.validMapSourceSize
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.GO_TRIP_TRANSITION_MILLIS
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetMotion
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetNestedScrollConnection
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.map_sample
@@ -85,10 +87,10 @@ private const val PlannerReferenceWidth = 412f
 private const val PlannerMinimumScale = 0.7f
 private const val PlannerMaximumScale = 1.5f
 
-// Animation settings — sheet snap timing lives in PlannerSheetGeometry.kt; GO exit timing lives in TripTransition.kt.
+// Explicit sheet movement timing lives in PlannerSheetGeometry.kt; GO exit timing lives in TripTransition.kt.
 
 /**
- * Displays a pannable map and four draggable preference positions.
+ * Displays a pannable map and a preferences sheet with a short, bounded glide after a flick.
  *
  * GO follows the sheet and provides a larger area to drag the same preferences panel.
  * Expanded content scrolls after the sheet reaches its top stop.
@@ -134,6 +136,7 @@ private const val PlannerMaximumScale = 1.5f
  * @param onRoundTripChange Requests toggling between one-way and round-trip modes.
  * @param onRecenter Resolves and confirms a fresh live origin before moving the camera.
  * @param liveRecenterRequest Incremented when the live origin should be centered, even at the same point.
+ * @param recenterPending Whether a fresh location is already being requested.
  */
 @Composable
 internal fun MainPlannerContent(
@@ -177,6 +180,7 @@ internal fun MainPlannerContent(
     liveRecenterRequest: Int = 0,
     routeShape: Int = DEFAULT_ROUTE_SHAPE,
     onRouteShapeChange: ((Int) -> Unit)? = null,
+    recenterPending: Boolean = false,
 ) {
     if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
         WebPlannerContent(minutes,onMinutesChange,transportTypes,selectedTransportIds,onToggleTransport,inputsEnabled,
@@ -186,6 +190,7 @@ internal fun MainPlannerContent(
               originStatus = originStatus,
             roundTrip = roundTrip, onRoundTripChange = onRoundTripChange,
             selectedZones = selectedZonesByTransport, onToggleZone = onToggleZone,
+            liveRecenterRequest = liveRecenterRequest, recenterPending = recenterPending, onRecenter = onRecenter,
             preferences = {
                 var expandedMode by remember { mutableStateOf<TransportId?>(null) }
                 LazyColumn(Modifier.fillMaxWidth()) {
@@ -232,6 +237,8 @@ internal fun MainPlannerContent(
     val sourceSize = validMapSourceSize(painter.intrinsicSize)
     var viewport by remember { mutableStateOf(Size.Zero) }
     val density = LocalDensity.current
+    val phoneNavigation = LocalPlannerNavigation.current != null
+    val topInset = if (phoneNavigation) WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() else 0.dp
     val titleHeight = with(density) { PlannerMapTitleClearance.toPx() }
     val latestViewportReady by rememberUpdatedState(onMapViewportReady)
     LaunchedEffect(viewport, sourceSize, titleHeight) {
@@ -250,37 +257,57 @@ internal fun MainPlannerContent(
         val scale = (panelWidth.value / PlannerReferenceWidth).coerceIn(PlannerMinimumScale, PlannerMaximumScale)
         val heightPx = with(density) { maxHeight.toPx() }
         val unitPx = with(density) { scale.dp.toPx() }
+        val goHeightPx = with(density) { (GoBoxCompactHeight * scale).toPx() }
+        val maxGoTop = (heightPx - goHeightPx).coerceAtLeast(0f)
+        val safeTop = with(density) { topInset.toPx() }.coerceAtMost(maxGoTop)
         val dragStripHeight = PlannerDragStripHeight * scale
-        val geometry = plannerSheetGeometry(heightPx, unitPx)
-        val anchors = remember(geometry) {
-            DraggableAnchors {
-                PlannerSheetPosition.Collapsed at geometry.collapsed
-                PlannerSheetPosition.Main at geometry.main
-                PlannerSheetPosition.Routes at geometry.routes
-                PlannerSheetPosition.Preferences at geometry.preferences
-            }
+        val geometry = plannerSheetGeometry(heightPx, unitPx, safeTop)
+        var savedExpansion by rememberSaveable(saver = PlannerSheetExpansionSaver) {
+            mutableFloatStateOf(when (initialSheetPosition) {
+                PlannerSheetPosition.Preferences -> 1f
+                PlannerSheetPosition.Collapsed -> 0f
+                else -> Float.NaN
+            })
         }
-        val sheet = rememberSaveable(saver = AnchoredDraggableState.Saver()) {
-            AnchoredDraggableState(initialSheetPosition, anchors)
-        }
-        SideEffect { sheet.updateAnchors(anchors, sheet.targetValue) }
-        val sheetOffset = sheet.offset.takeIf { it.isFinite() } ?: geometry.main
-        val scope = rememberCoroutineScope()
+        val sheetRange = geometry.collapsed - geometry.preferences
+        val expansion = if (sheetRange <= 0f) 0f else savedExpansion.takeIf { it.isFinite() }
+            ?: ((geometry.collapsed - geometry.main) / sheetRange).coerceIn(0f, 1f)
+        val sheetOffset = geometry.collapsed - sheetRange * expansion
         val list = rememberLazyListState()
-        LaunchedEffect(sheet.settledValue) {
-            // Returning to a lower stop restores the transport overview, keeping draft choices.
-            if (sheet.settledValue != PlannerSheetPosition.Preferences) list.scrollToItem(0)
-        }
         val enabled = inputsEnabled && controlsVisible
-        val nestedScroll = rememberPlannerSheetNestedScroll(sheet, list, enabled)
+        val motion = rememberTripSheetMotion(enabled, sheetRange)
+        val resizeSheet: (Float) -> Float = { delta ->
+            if (enabled && sheetRange > 0f) {
+                motion.stop()
+                val previous = savedExpansion.takeIf { it.isFinite() } ?: expansion
+                savedExpansion = (previous - delta / sheetRange).coerceIn(0f, 1f)
+                (previous - savedExpansion) * sheetRange
+            } else 0f
+        }
+        val flingSheet: (Float) -> Unit = { velocity ->
+            val start = savedExpansion.takeIf { it.isFinite() } ?: expansion
+            motion.fling(start, velocity) { savedExpansion = it }
+        }
+        val drag = rememberDraggableState { resizeSheet(it) }
+        val sheetDrag = Modifier.draggable(
+            drag, Orientation.Vertical, enabled = enabled,
+            onDragStarted = { motion.stop() },
+            onDragStopped = { flingSheet(it) },
+        )
+        val nestedScroll = rememberTripSheetNestedScrollConnection(
+            { list.canScrollBackward }, enabled, expansion, resizeSheet, flingSheet,
+        )
+        LaunchedEffect(expansion == 0f) {
+            if (expansion == 0f) list.scrollToItem(0)
+        }
 
         val gapPx = geometry.goGap(sheetOffset)
-        val goHeightPx = with(density) { (GoBoxCompactHeight * scale).toPx() }
-        val goTop = (sheetOffset - goHeightPx - gapPx).coerceIn(0f, (heightPx - goHeightPx).coerceAtLeast(0f))
-        val showMapControls = controlsVisible && goTop >= 100f * unitPx
+        val goTop = (sheetOffset - goHeightPx - gapPx).coerceIn(safeTop, maxGoTop)
+        val roomForMapControls = goTop - safeTop >= 100f * unitPx
+        val showMapControls = controlsVisible && roomForMapControls
         var originFieldHeight by remember { mutableIntStateOf(0) }
         val visibleMapTop = if (showMapControls) {
-            (PlannerOriginFieldTopPadding * scale + with(density) { originFieldHeight.toDp() })
+            (plannerOriginOverlayTop(scale) + with(density) { originFieldHeight.toDp() })
                 .coerceAtMost(with(density) { goTop.toDp() })
         } else 0.dp
 
@@ -311,22 +338,24 @@ internal fun MainPlannerContent(
 
         Box(Modifier.width(panelWidth).fillMaxHeight()) {
             PlannerOriginOverlay(
-                visible = goTop >= 100f * unitPx,
+                visible = roomForMapControls,
                 scale = scale,
                 originValue = liveOrigin?.label ?: origin?.label ?: "Search a place or address",
                 originStatus = originStatus,
                 enabled = enabled && showMapControls,
                 onEditOrigin = onEditOrigin,
                 onMeasuredHeight = { originFieldHeight = it },
+                preferencesTop = if (controlsVisible) with(density) { (goTop - safeTop).toDp() } else null,
             )
 
             if (showMapControls) {
-                val fraction = ((sheetOffset - geometry.routes) / (geometry.main - geometry.routes)).coerceIn(0f, 1f)
-                // Figma: gap above GO is 15 dp in Main and 12 dp in Routes.
+                val range = (geometry.main - geometry.preferences).coerceAtLeast(1f)
+                val fraction = ((sheetOffset - geometry.preferences) / range).coerceIn(0f, 1f)
+                // The recenter control stays just above GO as the sheet moves.
                 val recenterGap = 12f + 3f * fraction
                 val recenterTop = (goTop - (48f + recenterGap) * unitPx).coerceAtLeast(0f)
                 FigmaRecenterButton(
-                    enabled = enabled && (origin != null || liveLocation != null),
+                    enabled = enabled && !recenterPending && (origin != null || liveLocation != null),
                     onClick = {
                         if (onRecenter != null) onRecenter()
                         else if (liveLocation != null) liveLocation.request()
@@ -354,15 +383,22 @@ internal fun MainPlannerContent(
                     .graphicsLayer { alpha = controlsOpacity.value }
                     .background(TransitMain)
                     .nestedScroll(nestedScroll)
-                    .anchoredDraggable(sheet, Orientation.Vertical, enabled = enabled),
+                    .then(sheetDrag),
             ) {
                 val moveSheet: (PlannerSheetPosition) -> Unit = { position ->
                     if (enabled) {
-                        scope.launch { sheet.animateTo(position, tween(PLANNER_SHEET_ANIMATION_DURATION_MILLIS)) }
+                        val target = if (position == PlannerSheetPosition.Preferences) 1f else 0f
+                        motion.moveTo(expansion, target, tween(PLANNER_SHEET_ANIMATION_DURATION_MILLIS)) {
+                            savedExpansion = it
+                        }
                     }
                 }
                 PlannerSheetDragHandle(
-                    currentTarget = sheet.targetValue,
+                    currentTarget = when (expansion) {
+                        0f -> PlannerSheetPosition.Collapsed
+                        1f -> PlannerSheetPosition.Preferences
+                        else -> PlannerSheetPosition.Main
+                    },
                     dragStripHeight = dragStripHeight,
                     scale = scale,
                     enabled = enabled,
@@ -428,8 +464,8 @@ internal fun MainPlannerContent(
                 .align(Alignment.TopCenter)
                 .offset { IntOffset(0, goTop.roundToInt()) }
                 .width(panelWidth)
-                // GO enlarges the teal panel's drag area; both use the same anchors and state.
-                .anchoredDraggable(sheet, Orientation.Vertical, enabled = enabled)
+                // GO and the sheet handle share the same drag and momentum.
+                .then(sheetDrag)
                 .padding(horizontal = PlannerGoBoxHorizontalPadding * scale)
                 .graphicsLayer { alpha = controlsOpacity.value },
         )

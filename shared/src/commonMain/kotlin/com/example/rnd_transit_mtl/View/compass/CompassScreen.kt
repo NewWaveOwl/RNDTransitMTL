@@ -62,16 +62,15 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 // Layout settings — dp padding, spacing, and maximum dial width for the compass presentation.
-private val CompassBodyHorizontalPadding = 28.dp
-private val CompassBodyVerticalPadding = 24.dp
 private val CompassDialMaximumWidth = 420.dp
-private val CompassControlsPadding = 20.dp
-private val CompassActionRowSpacing = 12.dp
 
 private val NoDeviceHeading = flowOf<CompassHeading?>(null)
 
@@ -179,20 +178,20 @@ internal fun CompassScreen(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = CompassBodyHorizontalPadding, vertical = CompassBodyVerticalPadding),
+                .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible) 1f else 0f),
+                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible || activeTrip != null) 1f else 0f),
             ) {
                 if (wild) WildModeLabel(28.sp)
                 else Text(
-                    if (activeTrip != null) "Find your next direction" else "Follow your curiosity",
-                    color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    activeTrip?.title ?: "Follow your curiosity",
+                    color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(PhoneSectionSpacing))
                 Text(
                     when {
                         wildWalkingPreference != null -> "Finding a mystery point"
@@ -205,10 +204,11 @@ internal fun CompassScreen(
                     },
                     color = TransitWhite,
                     fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
                 )
             }
             Box(
-                Modifier.weight(1f).fillMaxWidth().padding(vertical = CompassBodyVerticalPadding),
+                Modifier.weight(1f).fillMaxWidth().padding(vertical = PhoneSectionSpacing),
                 contentAlignment = Alignment.Center,
             ) {
                 CompassDial(
@@ -217,7 +217,7 @@ internal fun CompassScreen(
                     showIdleNeedle = plannerCompass,
                     modifier = Modifier
                         .widthIn(max = CompassDialMaximumWidth)
-                        .aspectRatio(1f)
+                        .aspectRatio(1f, matchHeightConstraintsFirst = true)
                         .alpha(if (plannerCompass || (activeTrip == null && controlsVisible)) 0.6f else 1f),
                 )
             }
@@ -228,7 +228,7 @@ internal fun CompassScreen(
                 }
             } else if (plannedMinutes != null && !searching) {
                 CompassPlannerActions(plannedMinutes, transportLabels, onGenerate, searchError, onSignIn)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(PhoneSectionSpacing))
             } else if (status != null && !searching) {
                 Text(status, color = TransitWhite, fontSize = 14.sp)
                 if (state == CompassState.PermissionRequired && browserPermissionHint != null && location != null) {
@@ -275,9 +275,9 @@ internal fun CompassScreen(
                 showWildModeLabel = false,
             )
         } else if (onEndWildMode != null) {
-            Column(Modifier.fillMaxWidth().padding(CompassControlsPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(PhonePageInset), verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
                 if (controlsVisible) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(CompassActionRowSpacing)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
                         CompassAction("Back to map", onOpenMap, Modifier.weight(1f))
                         if (onToggleSimulation != null) {
                             CompassAction(simulationActionLabel, onToggleSimulation, Modifier.weight(1f))
@@ -287,7 +287,7 @@ internal fun CompassScreen(
                 ProposalButton("End exploration", primary = false, onClick = onEndWildMode)
             }
         } else if (controlsVisible) {
-            Column(Modifier.fillMaxWidth().background(TransitMain).padding(CompassControlsPadding)) {
+            Column(Modifier.fillMaxWidth().background(TransitMain).padding(PhonePageInset)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -312,8 +312,8 @@ internal fun CompassScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(CompassActionRowSpacing)) {
+                Spacer(Modifier.height(PhoneSectionSpacing))
+                Row(horizontalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
                     CompassAction(
                         label = when {
                             activeTrip != null -> "Back to map"
@@ -388,7 +388,6 @@ private fun CompassPlannerActions(
             val canGenerate = onGenerate != null && transportLabels.isNotEmpty()
             Box(
                 Modifier
-                    .width(72.dp)
                     .heightIn(min = 48.dp)
                     .clip(shape)
                     .alpha(if (canGenerate) 1f else 0.6f)
@@ -398,10 +397,11 @@ private fun CompassPlannerActions(
                         onClickLabel = "Generate compass trip",
                         role = Role.Button,
                         onClick = { onGenerate?.invoke() },
-                    ),
+                    )
+                    .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("GO", color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("GO", color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -417,7 +417,7 @@ private fun CompassAction(
     Button(
         onClick = { action?.invoke() },
         enabled = action != null,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = PhoneTouchTarget),
         colors = ButtonDefaults.buttonColors(
             containerColor = TransitWhite,
             contentColor = TransitMain,
@@ -425,6 +425,6 @@ private fun CompassAction(
             disabledContentColor = TransitMain.copy(alpha = 0.5f),
         ),
     ) {
-        Text(label, fontSize = 12.sp)
+        Text(label, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }

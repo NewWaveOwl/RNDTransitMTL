@@ -187,23 +187,26 @@ class ActiveMapContentTest {
         fun handle() = nodes().first {
                 it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Trip panel handle") == true
         }
-        fun drag(distance: Float, fromBody: Boolean = false): Float {
+        fun drag(distance: Float, fromBody: Boolean = false, fastRelease: Boolean = false): Float {
             val start = if (fromBody) nodes().first {
                 it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text.startsWith("Current trip") } == true
             }.boundsInRoot.center else handle().boundsInRoot.center
             scene.sendPointerEvent(PointerEventType.Press, start, timeMillis = time / 1_000_000)
             for (step in 1..6) {
-                time += 20_000_000
+                time += if (fastRelease) 12_000_000L else 20_000_000L
                 scene.sendPointerEvent(PointerEventType.Move,
                     start.copy(y = start.y + distance * step / 6),
                     timeMillis = time / 1_000_000)
                 render(1)
             }
             val heightBeforeRelease = panel().boundsInRoot.height
+            if (!fastRelease) time += 100_000_000L
             scene.sendPointerEvent(PointerEventType.Release,
                 start.copy(y = start.y + distance), timeMillis = time / 1_000_000 + 1)
             render()
-            assertEquals(heightBeforeRelease, panel().boundsInRoot.height, 1f, "Releasing must preserve the dragged height")
+            if (!fastRelease) {
+                assertEquals(heightBeforeRelease, panel().boundsInRoot.height, 1f, "A slow release must preserve the dragged height")
+            }
             return heightBeforeRelease
         }
         try {
@@ -251,6 +254,11 @@ class ActiveMapContentTest {
             assertTrue(drag(-65f) > collapsedHeight, "The same handle must pull the panel back up")
             drag(-400f)
             assertEquals(expandedBounds.height, panel().boundsInRoot.height, 1f)
+
+            val beforeGlide = drag(70f, fastRelease = true)
+            assertTrue(panel().boundsInRoot.height < beforeGlide - 20f, "The panel should keep moving after a flick")
+            assertTrue(beforeGlide - panel().boundsInRoot.height <= 147f, "The glide should stay bounded")
+            drag(-400f)
             assertTrue(nodes().any {
                 it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Finish trip" } == true
             })
