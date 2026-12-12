@@ -92,6 +92,7 @@ class ProfileAchievementsTest {
             for (browser in listOf(false, true)) {
                 web = browser
                 render()
+                assertNotNull(label("achievements"))
                 val before = assertNotNull(label("10 trips")).boundsInRoot
                 assertEquals(before.top, assertNotNull(label("Night trip")).boundsInRoot.top, 1f)
                 val wild = assertNotNull(label("First Wild Mode trip"))

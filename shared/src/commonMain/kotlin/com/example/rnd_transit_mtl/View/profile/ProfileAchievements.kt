@@ -98,7 +98,7 @@ private fun AchievementCollection(
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (web) 16.dp else 8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Achievements", color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text("achievements", color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
             if (!web && summary != null) Text(summary, color = TransitMain, fontSize = 12.sp)
         }
         if (web && summary != null) Text(summary, color = TransitMain, fontWeight = FontWeight.Bold)
