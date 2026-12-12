@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -75,12 +76,12 @@ class ProfileAchievementsTest {
         fun label(s: String) = scene.semanticsOwners.flatMap { flatten(it.rootSemanticsNode) }.firstOrNull {
             it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == s } == true
         }
-        suspend fun tap(s: String) {
-            val point = assertNotNull(label(s)).boundsInRoot.center
+        suspend fun tapAt(point: Offset) {
             scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
             scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
             render()
         }
+        suspend fun tap(s: String) = tapAt(assertNotNull(label(s)).boundsInRoot.center)
         val detail = "97% of RND Transit users have earned this achievement"
         try {
             render()
@@ -100,7 +101,10 @@ class ProfileAchievementsTest {
                 })
                 assertEquals(assertNotNull(label("First trip")).boundsInRoot.top,
                     assertNotNull(label("100 kilometres")).boundsInRoot.top, 1f)
-                tap("First trip")
+                val badge = generateSequence(assertNotNull(label("First trip"))) { it.parent }.first {
+                    it.config.getOrNull(SemanticsProperties.StateDescription) == "Earned"
+                }.boundsInRoot
+                tapAt(Offset(badge.center.x, badge.top + if (browser) 50f else 32f))
                 assertNotNull(label(detail))
                 assertEquals(before, assertNotNull(label("10 trips")).boundsInRoot)
                 val name = if (browser) "web" else "android"

@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -18,7 +17,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -155,16 +153,10 @@ private fun AchievementBadge(
         else if (badge == Badge.WildMode) Spacer(Modifier.height(4.dp))
         Box(Modifier.onGloballyPositioned { labelBounds = it.boundsInWindow() }, contentAlignment = Alignment.Center) {
             val wildMobile = !web && badge == Badge.WildMode
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Text(badge.label, if (wildMobile) Modifier.requiredWidth(134.dp) else Modifier.weight(1f, fill = false),
-                    color = TransitComplementary,
-                    fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
-                    fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
-                if (!wildMobile) {
-                    Icon(painterResource(Res.drawable.rnd_distance_chevron), null, tint = TransitMain,
-                        modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
-                }
-            }
+            Text(badge.label, if (wildMobile) Modifier.requiredWidth(134.dp) else Modifier,
+                color = TransitComplementary,
+                fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
+                fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
             if (disclosure == null && expanded) DropdownMenu(expanded = true, onDismissRequest = onDismiss,
                 containerColor = TransitWhite, shape = RoundedCornerShape(12.dp)) {
                 Text(detail,
