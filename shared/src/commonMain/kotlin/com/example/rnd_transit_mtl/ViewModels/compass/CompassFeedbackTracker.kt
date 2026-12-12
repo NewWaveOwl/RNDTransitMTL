@@ -3,6 +3,7 @@ package com.example.rnd_transit_mtl.ViewModels.compass
 private const val AlignmentEnterDegrees = 10f
 private const val AlignmentExitDegrees = 15f
 private const val ApproachStepMeters = 30.0
+private const val ApproachRetreatMeters = 60.0
 
 internal enum class CompassFeedbackEvent {
     Aligned,
@@ -14,6 +15,7 @@ internal enum class CompassFeedbackEvent {
 internal class CompassFeedbackTracker {
     private var aligned = false
     private var approachBaseline: Double? = null
+    private var retreatPeak: Double? = null
     private var arrived = false
 
     fun update(state: CompassState): CompassFeedbackEvent? {
@@ -31,8 +33,16 @@ internal class CompassFeedbackTracker {
         }
 
         val baseline = approachBaseline
-        val gettingCloser = baseline != null && baseline - state.distanceMeters >= ApproachStepMeters
-        if (baseline == null || gettingCloser) approachBaseline = state.distanceMeters
+        val distance = state.distanceMeters
+        if (baseline != null && distance - baseline >= ApproachRetreatMeters) {
+            retreatPeak = maxOf(retreatPeak ?: distance, distance)
+        }
+        val reference = retreatPeak ?: baseline
+        val gettingCloser = reference != null && reference - distance >= ApproachStepMeters
+        if (baseline == null || gettingCloser) {
+            approachBaseline = distance
+            retreatPeak = null
+        }
 
         return when {
             aligned && !wasAligned -> CompassFeedbackEvent.Aligned

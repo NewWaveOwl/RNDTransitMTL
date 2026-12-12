@@ -7,6 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.View.compass.LocalBrowserCompassPermission
+import com.example.rnd_transit_mtl.View.compass.browserCompassHeadings
+import com.example.rnd_transit_mtl.View.compass.browserCompassPermissionRequest
 import com.example.rnd_transit_mtl.data.location.ForegroundPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
@@ -30,6 +34,8 @@ internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -
 @Composable
 fun BrowserApp(generationEndpoint: String) {
     val location = remember { BrowserLocation() }
+    val headings = remember { browserCompassHeadings() }
+    val compassPermission = remember { browserCompassPermissionRequest() }
     val phoneBrowser = remember { rndIsPhoneBrowser() }
     val permissionHint = remember {
         if (rndIsAppleMobileBrowser()) {
@@ -63,6 +69,8 @@ fun BrowserApp(generationEndpoint: String) {
         LocalBrowserPlatform provides true,
         LocalBrowserLayout provides !phoneBrowser,
         LocalPlannerLocation provides location.session,
+        LocalCompassHeadings provides headings,
+        LocalBrowserCompassPermission provides compassPermission,
         LocalBrowserLocationPermissionHint provides permissionHint,
         LocalTransitMap provides renderer,
     ) {

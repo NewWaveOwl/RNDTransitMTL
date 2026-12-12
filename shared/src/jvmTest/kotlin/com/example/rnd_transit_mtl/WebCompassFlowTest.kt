@@ -23,6 +23,13 @@ import com.example.rnd_transit_mtl.View.main.TransitOpeningScreen
 import com.example.rnd_transit_mtl.View.main.Trip33Sample
 import com.example.rnd_transit_mtl.View.main.rememberMainPlannerSession
 import com.example.rnd_transit_mtl.View.compass.WebCompassScreen
+import com.example.rnd_transit_mtl.View.compass.CompassFeedbackPresentation
+import com.example.rnd_transit_mtl.View.compass.LocalCompassFeedbackPresentation
+import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassFeedbackEvent
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassFeedbackTracker
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.layout.BrowserLayout
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
@@ -38,6 +45,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import kotlin.test.*
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPlace
@@ -58,6 +66,7 @@ import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Place
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
+import kotlin.time.Clock
 
 @OptIn(ExperimentalComposeUiApi::class)
 class WebCompassFlowTest {
@@ -74,6 +83,8 @@ class WebCompassFlowTest {
     ) : AutoCloseable {
         lateinit var browserActions: com.example.rnd_transit_mtl.layout.BrowserPlannerActions
         var outcome by mutableStateOf(initialOutcome)
+        val headings = MutableStateFlow<CompassHeading?>(null)
+        val compassFeedback = CompassFeedbackPresentation()
         var mapData = TransitMapData()
             private set
         private val location = object : PlannerLocation {
@@ -106,6 +117,8 @@ class WebCompassFlowTest {
                 LocalViewModelStoreOwner provides models,
                 com.example.rnd_transit_mtl.layout.LocalBrowserLayout provides true,
                 LocalBrowserPlatform provides true,
+                LocalCompassHeadings provides headings,
+                LocalCompassFeedbackPresentation provides compassFeedback,
                 LocalDebugModeState provides debugMode,
                 LocalTripsStore provides store,
                 LocalNavigator provides navigator,
@@ -255,6 +268,41 @@ class WebCompassFlowTest {
             assertTrue(host.has(trip.destination.label))
             assertTrue(host.has("Destination revealed"))
             assertFalse(host.has("You’re within 250 m"))
+        }
+    }
+
+    @Test fun turningTowardTheDestinationTriggersWebCompassAlignment() = runBlocking(Dispatchers.Main) {
+        val trip = guidanceTestTrip()
+        val location = object : PlannerLocation {
+            override val fix = LocationUpdate.Fix(trip.origin.point, 5.0, Clock.System.now().toEpochMilliseconds())
+            override val containsPoint: (GeoPoint) -> Boolean = { true }
+            override fun request(onResult: ((LocationUpdate.Fix?) -> Unit)?) { onResult?.invoke(fix) }
+        }
+        val tracker = CompassFeedbackTracker()
+        Host(Trip33Sample.Normal, liveMap = true, providedLocation = location, width = 393).use { host ->
+            host.render()
+            assertEquals(TripActionResult.Applied, host.store.start(trip))
+            host.navigator.open(CompassScreenKey)
+            host.await("North-up compass guidance") {
+                (host.compassFeedback.guidance as? CompassState.Direction)?.northUp == true
+            }
+            val fallback = assertIs<CompassState.Direction>(host.compassFeedback.guidance)
+            assertNull(tracker.update(fallback))
+
+            fun face(degrees: Double) {
+                host.headings.value = CompassHeading(degrees, Clock.System.now().toEpochMilliseconds(), reliable = true)
+            }
+            face((fallback.pointerDegrees + 90.0) % 360.0)
+            host.await("Device-relative compass guidance") {
+                (host.compassFeedback.guidance as? CompassState.Direction)?.northUp == false
+            }
+            assertNull(tracker.update(assertIs<CompassState.Direction>(host.compassFeedback.guidance)))
+
+            val previous = host.compassFeedback.guidance
+            face(fallback.pointerDegrees.toDouble())
+            host.await("Updated compass guidance") { host.compassFeedback.guidance != previous }
+            assertEquals(CompassFeedbackEvent.Aligned,
+                tracker.update(assertIs<CompassState.Direction>(host.compassFeedback.guidance)))
         }
     }
 

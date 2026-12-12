@@ -34,6 +34,19 @@ class CompassFeedbackTrackerTest {
     }
 
     @Test
+    fun approachResumesThirtyMetersAfterThePeakOfADetour() {
+        val tracker = CompassFeedbackTracker()
+        assertNull(tracker.update(direction(150.0)))
+        for (distance in listOf(180.0, 210.0, 240.0, 300.0, 271.0)) {
+            assertNull(tracker.update(direction(distance)))
+        }
+        assertEquals(CompassFeedbackEvent.GettingCloser, tracker.update(direction(270.0)))
+        assertNull(tracker.update(direction(270.0)))
+        assertEquals(CompassFeedbackEvent.GettingCloser, tracker.update(direction(240.0)))
+        assertEquals(CompassFeedbackEvent.GettingCloser, tracker.update(direction(150.0)))
+    }
+
+    @Test
     fun arrivalEmitsOnceAndEndsFeedbackForTheTrip() {
         val tracker = CompassFeedbackTracker()
         assertNull(tracker.update(direction(60.0)))

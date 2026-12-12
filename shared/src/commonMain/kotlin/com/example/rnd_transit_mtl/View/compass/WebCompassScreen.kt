@@ -16,18 +16,25 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripLocationTrackingEffect
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
+import com.example.rnd_transit_mtl.ViewModels.compass.compassFreshnessTicks
+import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
 import com.example.rnd_transit_mtl.ViewModels.current_trip.CurrentTripLocationViewModel
 import com.example.rnd_transit_mtl.ViewModels.current_trip.TripLocationAvailability
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
 import com.example.rnd_transit_mtl.data.location.TRIP_ARRIVAL_TOLERANCE_METERS
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.geo.normalizeBearing
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.theme.*
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
+import kotlinx.coroutines.flow.combine
 import kotlin.math.*
+import kotlin.time.Clock
+
+internal val LocalBrowserCompassPermission = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 internal fun compassBearing(from: GeoPoint, to: GeoPoint): Float {
     val a = from.latitude * PI / 180
@@ -100,10 +107,23 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
     val fresh = simulated || state.availability == TripLocationAvailability.Available
     val guidance = webCompassGuidance(trip, position, fresh)
     val distance = position?.takeIf { fresh }?.distanceMetersTo(trip.destination.point)
+    val headings = LocalCompassHeadings.current
+    val freshHeadings = remember(headings) {
+        combine(headings, compassFreshnessTicks()) { heading, _ ->
+            heading.freshDegrees(Clock.System.now().toEpochMilliseconds())
+        }
+    }
+    val heading by freshHeadings.collectAsStateWithLifecycle(initialValue = null)
+    val requestCompassPermission = LocalBrowserCompassPermission.current
+    var compassPermissionRequested by rememberSaveable { mutableStateOf(false) }
     ReportCompassFeedbackState(when {
         distance == null -> CompassState.WaitingForLocation
         distance <= TRIP_ARRIVAL_TOLERANCE_METERS -> CompassState.Arrived(distance)
-        else -> CompassState.Direction(distance, guidance.bearing, northUp = true)
+        else -> CompassState.Direction(
+            distance,
+            normalizeBearing(guidance.bearing - (heading ?: 0.0)).toFloat(),
+            northUp = heading == null,
+        )
     })
     val browserActions = LocalBrowserPlannerActions.current
     val revealed = guidance.withinRevealDistance || trip.id.value in browserActions.revealedTripIds
@@ -125,6 +145,12 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
                     "Approximate location · Low accuracy"
                 } else guidance.sourceLabel
                 Text(sourceLabel, color = TransitWhite)
+                if (heading == null && requestCompassPermission != null && !compassPermissionRequested) {
+                    OutlinedButton(onClick = {
+                        requestCompassPermission()
+                        compassPermissionRequested = true
+                    }) { Text("Enable device heading") }
+                }
                 playback?.onToggle?.let { toggle ->
                     Button(onClick = toggle) { Text(playback.actionLabel) }
                 }
