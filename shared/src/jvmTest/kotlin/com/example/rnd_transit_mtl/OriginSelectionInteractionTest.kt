@@ -1,6 +1,8 @@
 package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.model.ids.TransportId
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -18,11 +20,13 @@ import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
 import com.example.rnd_transit_mtl.View.main.FigmaOriginMap
 import com.example.rnd_transit_mtl.View.main.OriginSelectionContent
 import com.example.rnd_transit_mtl.View.main.MainPlannerContent
+import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.TripPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.bundledMapSize
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.mapImageRect
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetMinimumHeight
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -133,6 +137,104 @@ class OriginSelectionInteractionTest {
             recenter++
             assertContentEquals(initial, snapshot())
             assertEquals(TripPoint("Saved starting point", 0.5f, 0.35f), origin)
+        } finally { scene.close() }
+    }
+
+    @Test
+    fun pinnedLocationSheetDragsWithoutBlockingMapSelectionOrItsActions() = runBlocking(Dispatchers.Main) {
+        val replacement = GeoPoint(45.51, -73.61)
+        var pin by mutableStateOf(GeoPoint(45.50, -73.60))
+        var mapData = TransitMapData()
+        var confirmed: GeoPoint? = null
+        var cancelled = false
+        val scene = ImageComposeScene(412, 720) {
+            val dispatcher = rememberNavigationEventDispatcherOwner(parent = null)
+            CompositionLocalProvider(
+                LocalNavigationEventDispatcherOwner provides dispatcher,
+                LocalTransitMap provides { data, modifier ->
+                    SideEffect { mapData = data }
+                    Box(modifier.clickable { data.onPick?.invoke(replacement) })
+                },
+            ) {
+                RNDTransitTheme {
+                    OriginSelectionContent(
+                        origin = null,
+                        minutes = 30,
+                        locationAccessOff = false,
+                        picking = true,
+                        enabled = true,
+                        message = null,
+                        onPick = {},
+                        onChooseMap = {},
+                        onConfirm = { confirmed = pin },
+                        onSearch = {},
+                        onRetryLocation = {},
+                        onBack = { cancelled = true },
+                        liveMapData = TransitMapData(pin = pin, pickerOpen = true, browsing = true, onPick = { pin = it }),
+                        draftLabel = "Pinned location",
+                    )
+                }
+            }
+        }
+        var time = 0L
+        suspend fun render(frames: Int = 6) {
+            repeat(frames) { yield(); time += 16_000_000L; scene.render(time).close() }
+        }
+        fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+        fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+        fun handle() = nodes().first {
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Trip panel handle") == true
+        }
+        fun text(label: String) = nodes().firstOrNull {
+            it.config.getOrNull(SemanticsProperties.Text)?.any { value -> value.text == label } == true
+        }
+        fun press(point: Offset) {
+            scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
+        }
+        fun release(point: Offset) {
+            scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
+        }
+        suspend fun dragHandle(distance: Float) {
+            val start = handle().boundsInRoot.center
+            press(start)
+            repeat(6) { step ->
+                time += 20_000_000L
+                val point = start.copy(y = start.y + distance * (step + 1) / 6)
+                scene.sendPointerEvent(PointerEventType.Move, point, timeMillis = time / 1_000_000)
+                render(1)
+            }
+            time += 100_000_000L
+            release(start.copy(y = start.y + distance))
+            render()
+        }
+
+        try {
+            render()
+            assertNotNull(text("Pinned location"))
+            assertTrue(mapData.interactive && mapData.pickerOpen)
+            val initialInset = mapData.bottomInset
+
+            dragHandle(350f)
+            assertEquals(TripSheetMinimumHeight, mapData.bottomInset)
+            assertEquals(720f, handle().boundsInRoot.bottom, 1f)
+            assertNull(text("Start here"))
+            val mapPoint = Offset(150f, 150f)
+            press(mapPoint)
+            release(mapPoint)
+            render()
+            assertEquals(replacement, pin)
+            assertEquals(replacement, mapData.pin)
+
+            dragHandle(-350f)
+            assertEquals(initialInset, mapData.bottomInset)
+            val confirmPoint = assertNotNull(text("Start here")).boundsInRoot.center
+            press(confirmPoint)
+            release(confirmPoint)
+            assertEquals(replacement, confirmed)
+            val cancelPoint = assertNotNull(text("Cancel")).boundsInRoot.center
+            press(cancelPoint)
+            release(cancelPoint)
+            assertTrue(cancelled)
         } finally { scene.close() }
     }
 
