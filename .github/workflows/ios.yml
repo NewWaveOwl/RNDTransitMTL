@@ -23,27 +23,31 @@ jobs:
   simulator:
     name: Build and launch on iPhone Simulator
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
-      - name: Select and boot a simulator
+        with:
+          cache-read-only: false
+      - name: Link the shared Kotlin framework
         run: |
+          set -o pipefail
           xcodebuild -version
-          device=$(xcrun simctl list devices booted -j | python3 -c '
-          import json, sys
-          for devices in json.load(sys.stdin)["devices"].values():
-              for device in devices:
-                  if device["name"].startswith("iPhone") and device["isAvailable"]:
-                      print(device["udid"])
-                      sys.exit(0)
-          ')
-          if [[ -z "$device" ]]; then
-            device=$(xcrun simctl list devices available -j | python3 -c '
+          ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 --console=plain --max-workers=2 | tee ios-framework.log
+      - name: Build the simulator app
+        run: |
+          set -o pipefail
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath iosApp/build CODE_SIGNING_ALLOWED=NO build | tee ios-build.log
+      - name: Launch the app and capture the first screen
+        run: |
+          set -o pipefail
+          SIMULATOR_ID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
           for runtime, devices in sorted(json.load(sys.stdin)["devices"].items(), reverse=True):
               if "SimRuntime.iOS-" in runtime:
@@ -53,17 +57,6 @@ jobs:
                           sys.exit(0)
           sys.exit("No iPhone Simulator is installed")
           ')
-            xcrun simctl boot "$device"
-          fi
-          echo "SIMULATOR_ID=$device" >> "$GITHUB_ENV"
-      - name: Build the simulator app
-        run: |
-          set -o pipefail
-          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
-            -configuration Debug -destination "id=$SIMULATOR_ID" \
-            -derivedDataPath iosApp/build CODE_SIGNING_ALLOWED=NO build | tee ios-build.log
-      - name: Launch the app and capture the first screen
-        run: |
           xcrun simctl bootstatus "$SIMULATOR_ID" -b
           xcrun simctl status_bar "$SIMULATOR_ID" override --time "9:41" --batteryState unplugged --batteryLevel 100
           app="iosApp/build/Build/Products/Debug-iphonesimulator/RND_Transit_MTL.app"
