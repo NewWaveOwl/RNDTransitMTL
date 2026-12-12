@@ -89,7 +89,7 @@ fun TripDetailsContent(
             } else {
                 Text(text = trip.title, style = MaterialTheme.typography.headlineSmall, color = TransitMain)
                 Text(
-                    text = "${trip.origin.label} to ${trip.destination.label}",
+                    text = stringResource(Res.string.history_origin_to_destination, trip.origin.label, trip.destination.label),
                     style = MaterialTheme.typography.titleMedium,
                     color = TransitMain,
                 )
@@ -181,7 +181,7 @@ private fun TripDetailsMetadataCard(trip: Trip) {
     ) {
         Text(text = stringResource(Res.string.details_completed_trip), style = MaterialTheme.typography.titleMedium, color = TransitWhite)
         Text(
-            text = "${formatDemoDistanceKm(trip.distanceKm)} km total demo distance",
+            text = stringResource(Res.string.details_total_demo, formatDemoDistanceKm(trip.distanceKm)),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitWhite,
         )

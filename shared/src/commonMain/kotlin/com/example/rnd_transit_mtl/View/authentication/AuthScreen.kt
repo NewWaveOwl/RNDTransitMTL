@@ -61,6 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rnd_transit_mtl.ViewModels.authentication.AuthViewModel
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLogoClick
 import com.example.rnd_transit_mtl.ui.language.translatedMessage
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 @Composable
 internal fun AuthScreen(
@@ -77,12 +79,15 @@ internal fun AuthScreen(
     var validation by remember { mutableStateOf<String?>(null) }
     val web = LocalBrowserLayout.current
     val focus = LocalFocusManager.current
+    val textInvalidEmail = stringResource(Res.string.auth_invalid_email)
+    val textShortPassword = stringResource(Res.string.auth_short_password)
+    val textPasswordMismatch = stringResource(Res.string.auth_password_mismatch)
     fun submit() {
         if (state.submitting) return
         validation = when {
-            !email.contains("@") -> "Enter a valid email address."
-            password.length < 6 -> "Password must be at least 6 characters."
-            registering && password != confirmation -> "Passwords do not match."
+            !email.contains("@") -> textInvalidEmail
+            password.length < 6 -> textShortPassword
+            registering && password != confirmation -> textPasswordMismatch
             else -> null
         }
         if (validation == null) {
@@ -93,9 +98,9 @@ internal fun AuthScreen(
 
     AuthFormLayout(web) {
         if (state.confirmationEmail != null) {
-            Text("Check your email", color = TransitComplementary,
+            Text(stringResource(Res.string.auth_check_email), color = TransitComplementary,
                 fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("We sent a confirmation link to ${state.confirmationEmail}. Confirm your address, then sign in.",
+            Text(stringResource(Res.string.auth_sent_link, state.confirmationEmail.orEmpty()),
                 color = TransitComplementary)
             OutlinedButton(onClick = {
                 viewModel.dismissCheckEmail()
@@ -103,16 +108,15 @@ internal fun AuthScreen(
                 password = ""
                 confirmation = ""
             }, modifier = Modifier.fillMaxWidth()) {
-                Text("Back to sign in")
+                Text(stringResource(Res.string.auth_back_to_sign_in))
             }
             return@AuthFormLayout
         }
-        Text(if (registering) "Create your account" else "Welcome back",
+        Text(stringResource(if (registering) Res.string.auth_create_title else Res.string.auth_welcome_back),
             modifier = Modifier.semantics { heading() }, color = TransitComplementary,
             fontSize = if (web) 36.sp else 22.sp, lineHeight = if (web) 42.sp else 28.sp,
             fontWeight = FontWeight.Bold)
-        Text(if (registering) "Enter your details to start planning trips."
-            else "Sign in to continue planning your trips.",
+        Text(stringResource(if (registering) Res.string.auth_register_body else Res.string.auth_sign_in_body),
             color = TransitComplementary, style = MaterialTheme.typography.bodyMedium)
         if (!web && !registering) {
             Spacer(Modifier.height(8.dp))
@@ -120,15 +124,15 @@ internal fun AuthScreen(
                 .clickable(onClick = rememberDebugLogoClick()),
                 contentAlignment = Alignment.Center) {
                 Image(painterResource(Res.drawable.rnd_logo_on_blue),
-                    contentDescription = "RND Transit logo", modifier = Modifier.size(56.dp))
+                    contentDescription = stringResource(Res.string.nav_rnd_transit_logo), modifier = Modifier.size(56.dp))
             }
             Spacer(Modifier.height(8.dp))
         }
         OutlinedTextField(
             value = email,
             onValueChange = { email = it; validation = null },
-            label = { Text("Email") },
-            placeholder = { Text("you@example.com") },
+            label = { Text(stringResource(Res.string.auth_email)) },
+            placeholder = { Text(stringResource(Res.string.auth_email_placeholder)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             singleLine = true,
             enabled = !state.submitting,
@@ -138,15 +142,15 @@ internal fun AuthScreen(
         OutlinedTextField(
             value = password,
             onValueChange = { password = it; validation = null },
-            label = { Text("Password") },
-            placeholder = { Text("Enter your password") },
+            label = { Text(stringResource(Res.string.auth_password)) },
+            placeholder = { Text(stringResource(Res.string.auth_password_placeholder)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password,
                 imeAction = if (registering) ImeAction.Next else ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
             visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = if (web) {
                 { TextButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Text(if (passwordVisible) "Hide" else "Show")
+                    Text(stringResource(if (passwordVisible) Res.string.auth_hide else Res.string.auth_show))
                 } }
             } else null,
             singleLine = true,
@@ -156,8 +160,8 @@ internal fun AuthScreen(
         )
         if (registering) OutlinedTextField(
             value = confirmation, onValueChange = { confirmation = it; validation = null },
-            label = { Text("Confirm password") },
-            placeholder = { Text("Enter your password again") },
+            label = { Text(stringResource(Res.string.auth_confirm_password)) },
+            placeholder = { Text(stringResource(Res.string.auth_password_again)) },
             visualTransformation = PasswordVisualTransformation(), singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { submit() }),
@@ -172,12 +176,12 @@ internal fun AuthScreen(
             shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(containerColor = TransitMain),
         ) {
-            Text(if (state.submitting) "Please wait…" else if (registering) "Create account" else "Sign in")
+            Text(stringResource(if (state.submitting) Res.string.auth_please_wait else if (registering) Res.string.auth_create_account else Res.string.settings_sign_in))
         }
         OutlinedButton(onClick = { registering = !registering; validation = null }, enabled = !state.submitting,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp)) {
-            Text(if (registering) "Already registered? Sign in" else "Create an account", color = TransitMain)
+            Text(stringResource(if (registering) Res.string.auth_already_registered else Res.string.auth_create_an_account), color = TransitMain)
         }
         if (!registering && onContinueAsGuest != null) {
             OutlinedButton(
@@ -187,11 +191,10 @@ internal fun AuthScreen(
                 shape = RoundedCornerShape(18.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = TransitMain),
             ) {
-                Text("Continue as guest")
+                Text(stringResource(Res.string.auth_continue_guest))
             }
         }
-        if (!web || registering) Text(if (registering) "You may need to confirm your email before signing in."
-            else "Guests can generate basic trips. Groups and account changes require sign-in.",
+        if (!web || registering) Text(stringResource(if (registering) Res.string.auth_confirm_note else Res.string.auth_guest_note),
             style = MaterialTheme.typography.bodySmall, color = TransitComplementary)
     }
 }

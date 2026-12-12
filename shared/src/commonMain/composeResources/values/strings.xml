@@ -217,6 +217,7 @@
     <string name="recenter_on_start">Recenter map on starting point</string>
     <string name="transport_panel_title">Types Of Transport</string>
     <string name="transport_routes">%1$s routes</string>
+    <string name="main_transport_failed">Unable to load transport data.</string>
     <!-- Planner choices -->
     <string name="pace_amble">Amble</string>
     <string name="pace_walk">Walk</string>
@@ -468,6 +469,7 @@
     <string name="unavailable_body">This trip was cancelled, removed, or was not restored in the current session. Return to the planner to continue.</string>
     <string name="unavailable_return">Return to planner</string>
 
+    <string name="progress_remaining">%1$s demo distance remaining</string>
     <!-- Directions -->
     <string name="guide_section">Section %1$s of %2$s: %3$s</string>
     <string name="guide_destination_reached">Destination reached</string>
@@ -564,6 +566,7 @@
     <string name="review_overall">Overall experience</string>
     <string name="history_details">Details</string>
 
+    <string name="history_origin_to_destination">%1$s to %2$s</string>
     <!-- Trip details and review -->
     <string name="details_trip_settings">Trip settings</string>
     <string name="details_delete_review_title">Delete this review?</string>
@@ -630,6 +633,7 @@
     <string name="review_comment">Optional comment</string>
     <string name="review_image_link">Image link (optional)</string>
 
+    <string name="details_total_demo">%1$s km total demo distance</string>
     <!-- Shared UI -->
     <string name="details_collapse_info">Collapse trip information</string>
     <string name="details_expand_info">Expand trip information</string>
@@ -823,4 +827,98 @@
     <string name="member_host">Host</string>
     <string name="join_code_label">6-character code</string>
     <string name="join_group">Join group</string>
+
+    <!-- Account -->
+    <string name="auth_invalid_email">Enter a valid email address.</string>
+    <string name="auth_short_password">Password must be at least 6 characters.</string>
+    <string name="auth_password_mismatch">Passwords do not match.</string>
+    <string name="auth_create_title">Create your account</string>
+    <string name="auth_welcome_back">Welcome back</string>
+    <string name="auth_register_body">Enter your details to start planning trips.</string>
+    <string name="auth_sign_in_body">Sign in to continue planning your trips.</string>
+    <string name="auth_hide">Hide</string>
+    <string name="auth_show">Show</string>
+    <string name="auth_please_wait">Please wait…</string>
+    <string name="auth_create_account">Create account</string>
+    <string name="auth_already_registered">Already registered? Sign in</string>
+    <string name="auth_create_an_account">Create an account</string>
+    <string name="auth_confirm_note">You may need to confirm your email before signing in.</string>
+    <string name="auth_guest_note">Guests can generate basic trips. Groups and account changes require sign-in.</string>
+    <string name="auth_sent_link">We sent a confirmation link to %1$s. Confirm your address, then sign in.</string>
+    <string name="auth_check_email">Check your email</string>
+    <string name="auth_back_to_sign_in">Back to sign in</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_email_placeholder">you@example.com</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_password_placeholder">Enter your password</string>
+    <string name="auth_confirm_password">Confirm password</string>
+    <string name="auth_password_again">Enter your password again</string>
+    <string name="auth_continue_guest">Continue as guest</string>
+    <string name="profile_load_failed">Couldn’t load profile</string>
+    <string name="profile_loading">Loading…</string>
+    <string name="profile_guest">Guest</string>
+    <string name="profile_signing_out">Signing out…</string>
+    <string name="profile_sign_out">Sign out</string>
+    <string name="profile_page_title">Profile</string>
+    <string name="profile_account_settings">Account settings</string>
+    <string name="badge_first_trip">First trip</string>
+    <string name="badge_first_km">First kilometre</string>
+    <string name="badge_hundred_km">100 kilometres</string>
+    <string name="badge_group">First group trip</string>
+    <string name="badge_ten_trips">10 trips</string>
+    <string name="badge_night">Night trip</string>
+    <string name="badge_wild_mode">First Wild Mode trip</string>
+    <string name="badge_earned_share">%1$s% of RND Transit users have earned this achievement</string>
+    <string name="badge_stats_unavailable">Achievement stats are currently unavailable</string>
+    <string name="achievements_title">Achievements</string>
+    <string name="achievements_load_failed">Couldn’t load achievements</string>
+    <string name="achievements_refresh_failed">Couldn’t refresh achievements</string>
+    <string name="achievements_loading">Loading achievements…</string>
+    <string name="badge_earned">Earned</string>
+    <string name="badge_locked">Locked</string>
+    <string name="profile_title">Your profile</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_trip_history">Your trip history</string>
+    <string name="profile_about">About RND Transit</string>
+    <string name="profile_sign_out_failed">Couldn’t sign out. Check your connection and try again.</string>
+    <string name="profile_sign_out_retry">Couldn’t sign out. Try again.</string>
+    <string name="profile_totals_failed">Couldn’t load trip totals. Retry</string>
+    <string name="profile_totals_loading">Loading trip totals…</string>
+    <string name="achievement_close_detail">Close achievement detail</string>
+
+    <plurals name="profile_totals">
+        <item quantity="one">%1$d completed trip · %2$s km</item>
+        <item quantity="other">%1$d completed trips · %2$s km</item>
+    </plurals>
+    <!-- Landing -->
+    <string name="landing_enter_nickname">Enter a nickname.</string>
+    <string name="landing_any_nickname">Any nickname is welcome.</string>
+    <string name="landing_explore">Explore</string>
+    <string name="landing_map_guide">See the route before you set out.</string>
+    <string name="landing_compass_guide">Follow the arrow to discover where you’re going.</string>
+    <string name="landing_welcome">Welcome</string>
+    <string name="landing_choose_nickname">Choose a nickname to get started. It will appear in your Profile.</string>
+    <string name="landing_nickname">Nickname</string>
+    <string name="landing_continue_go">Continue to GO</string>
+    <string name="landing_demo_access">Demo access — no password or account required.</string>
+    <string name="landing_pitch">Choose how much time you have and how you want to travel. We’ll find you a surprise destination.</string>
+    <string name="landing_illustrative">Montréal · Illustrative route</string>
+    <string name="about_team">RND Transit team</string>
+
+    <!-- App -->
+    <string name="app_transferring">Transferring your guest trips and reviews…</string>
+    <string name="app_transfer_retry">Your guest saves are on this device. Transfer will retry automatically.</string>
+    <string name="app_sync_failed">Trip saved on this device. Cloud sync failed.</string>
+    <string name="about_member_description">%1$s, RND Transit team member</string>
+
+    <!-- Android -->
+    <string name="notify_channel">Group trip location</string>
+    <string name="notify_channel_description">Shown while your location is shared with your group.</string>
+    <string name="notify_title">Sharing your location with your group</string>
+    <string name="notify_text">Open the app to stop sharing.</string>
+    <string name="map_offline_retry">Offline map · Retry</string>
+    <string name="map_still_offline">Still offline</string>
+    <string name="map_attribution">© OpenStreetMap contributors</string>
+    <string name="map_load_failed">Couldn’t load the map</string>
+    <string name="map_loading">Loading map</string>
 </resources>

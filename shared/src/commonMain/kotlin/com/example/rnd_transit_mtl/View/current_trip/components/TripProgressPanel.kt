@@ -115,7 +115,7 @@ fun TripProgressPanel(
             )
 
             Text(
-                text = "$remainingText demo distance remaining",
+                text = stringResource(Res.string.progress_remaining, remainingText),
                 style = MaterialTheme.typography.titleMedium,
                 color = TransitWhite
             )

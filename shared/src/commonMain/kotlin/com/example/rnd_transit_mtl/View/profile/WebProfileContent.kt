@@ -20,6 +20,8 @@ import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
 
 @Composable
 internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) {
@@ -42,7 +44,7 @@ internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) 
         cloudTotals
     }
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle("Profile",1f,false)
+        PageTitle(stringResource(Res.string.profile_page_title),1f,false)
         BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             val wide = maxWidth >= 800.dp
             val account: @Composable () -> Unit = {
@@ -50,27 +52,27 @@ internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) 
                     Surface(color = TransitSelected,shape = RoundedCornerShape(39.dp)) {
                         Icon(painterResource(Res.drawable.web_vector_profile),null,tint = TransitComplementary,modifier = Modifier.padding(14.dp).size(50.dp))
                     }
-                    Text(if(model == null) "Guest" else state?.account?.username ?: if(state?.accountLoadFailed == true) "Couldn’t load profile" else "Loading…",fontSize = 32.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
+                    Text(if(model == null) stringResource(Res.string.profile_guest) else state?.account?.username ?: stringResource(if(state?.accountLoadFailed == true) Res.string.profile_load_failed else Res.string.profile_loading),fontSize = 32.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
                     session?.email?.let { Text(it,color = TransitWhite) }
-                    Button(onClick = { nav.navigate(if(model == null) AuthScreenKey() else SettingsScreenKey) }) { Text(if(model == null) "Sign in" else "Account settings") }
-                    if(model == null) OutlinedButton(onClick = { nav.navigate(AuthScreenKey(register = true)) }) { Text("Create an account",color = TransitWhite) }
-                    Button(onClick = { nav.navigate(HistoryScreenKey) }) { Text("Your trip history") }
-                    if(model != null) Button(onClick = model::signOut,enabled = state?.signingOut != true) { Text(if(state?.signingOut == true) "Signing out…" else "Sign out") }
-                    if(state?.signOutError == true) Text("Couldn’t sign out. Try again.",color = TransitWhite)
+                    Button(onClick = { nav.navigate(if(model == null) AuthScreenKey() else SettingsScreenKey) }) { Text(stringResource(if(model == null) Res.string.settings_sign_in else Res.string.profile_account_settings)) }
+                    if(model == null) OutlinedButton(onClick = { nav.navigate(AuthScreenKey(register = true)) }) { Text(stringResource(Res.string.auth_create_an_account),color = TransitWhite) }
+                    Button(onClick = { nav.navigate(HistoryScreenKey) }) { Text(stringResource(Res.string.profile_trip_history)) }
+                    if(model != null) Button(onClick = model::signOut,enabled = state?.signingOut != true) { Text(stringResource(if(state?.signingOut == true) Res.string.profile_signing_out else Res.string.profile_sign_out)) }
+                    if(state?.signOutError == true) Text(stringResource(Res.string.profile_sign_out_retry),color = TransitWhite)
                 }
             }
             val achievements: @Composable () -> Unit = {
                 Column(Modifier.padding(24.dp),verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     ProfileAchievements(web = true)
                     if (totals != null) {
-                        Text("${totals.completedTrips} completed trips · ${(totals.distanceKm * 10).toLong() / 10.0} km")
+                        Text(pluralStringResource(Res.plurals.profile_totals, totals.completedTrips.toInt(), totals.completedTrips, "${(totals.distanceKm * 10).toLong() / 10.0}"))
                     }
                     if (totalsFailed) {
-                        TextButton(onClick = { retryTotals++ }) { Text("Couldn’t load trip totals. Retry") }
+                        TextButton(onClick = { retryTotals++ }) { Text(stringResource(Res.string.profile_totals_failed)) }
                     } else if (totals == null && cloud != null) {
-                        Text("Loading trip totals…")
+                        Text(stringResource(Res.string.profile_totals_loading))
                     }
-                    TextButton(onClick = { nav.navigate(AboutScreenKey) }) { Text("About RND Transit") }
+                    TextButton(onClick = { nav.navigate(AboutScreenKey) }) { Text(stringResource(Res.string.profile_about)) }
                 }
             }
             if(wide) Row { Box(Modifier.weight(0.3f)) { account() }; Box(Modifier.weight(0.7f)) { achievements() } }

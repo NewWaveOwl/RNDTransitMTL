@@ -217,6 +217,7 @@
     <string name="recenter_on_start">Recentrer la carte sur le point de départ</string>
     <string name="transport_panel_title">Types de transport</string>
     <string name="transport_routes">Lignes %1$s</string>
+    <string name="main_transport_failed">Impossible de charger les données de transport.</string>
     <!-- Planner choices -->
     <string name="pace_amble">Flâner</string>
     <string name="pace_walk">Marcher</string>
@@ -468,6 +469,7 @@
     <string name="unavailable_body">Ce trajet a été annulé, supprimé ou n’a pas été restauré dans cette session. Revenez au planificateur pour continuer.</string>
     <string name="unavailable_return">Retour au planificateur</string>
 
+    <string name="progress_remaining">%1$s de distance de démo restante</string>
     <!-- Directions -->
     <string name="guide_section">Section %1$s sur %2$s : %3$s</string>
     <string name="guide_destination_reached">Destination atteinte</string>
@@ -564,6 +566,7 @@
     <string name="review_overall">Expérience globale</string>
     <string name="history_details">Détails</string>
 
+    <string name="history_origin_to_destination">%1$s à %2$s</string>
     <!-- Trip details and review -->
     <string name="details_trip_settings">Réglages du trajet</string>
     <string name="details_delete_review_title">Supprimer cette évaluation?</string>
@@ -630,6 +633,7 @@
     <string name="review_comment">Commentaire facultatif</string>
     <string name="review_image_link">Lien d’image (facultatif)</string>
 
+    <string name="details_total_demo">%1$s km de distance de démo au total</string>
     <!-- Shared UI -->
     <string name="details_collapse_info">Masquer les informations du trajet</string>
     <string name="details_expand_info">Afficher les informations du trajet</string>
@@ -823,4 +827,98 @@
     <string name="member_host">Hôte</string>
     <string name="join_code_label">Code de 6 caractères</string>
     <string name="join_group">Rejoindre le groupe</string>
+
+    <!-- Account -->
+    <string name="auth_invalid_email">Entrez une adresse courriel valide.</string>
+    <string name="auth_short_password">Le mot de passe doit contenir au moins 6 caractères.</string>
+    <string name="auth_password_mismatch">Les mots de passe ne correspondent pas.</string>
+    <string name="auth_create_title">Créez votre compte</string>
+    <string name="auth_welcome_back">Bon retour</string>
+    <string name="auth_register_body">Entrez vos informations pour commencer à planifier des trajets.</string>
+    <string name="auth_sign_in_body">Connectez-vous pour continuer à planifier vos trajets.</string>
+    <string name="auth_hide">Masquer</string>
+    <string name="auth_show">Afficher</string>
+    <string name="auth_please_wait">Veuillez patienter…</string>
+    <string name="auth_create_account">Créer le compte</string>
+    <string name="auth_already_registered">Déjà inscrit? Connectez-vous</string>
+    <string name="auth_create_an_account">Créer un compte</string>
+    <string name="auth_confirm_note">Vous devrez peut-être confirmer votre courriel avant de vous connecter.</string>
+    <string name="auth_guest_note">Les invités peuvent générer des trajets de base. Les groupes et les changements de compte demandent une connexion.</string>
+    <string name="auth_sent_link">Nous avons envoyé un lien de confirmation à %1$s. Confirmez votre adresse, puis connectez-vous.</string>
+    <string name="auth_check_email">Vérifiez vos courriels</string>
+    <string name="auth_back_to_sign_in">Retour à la connexion</string>
+    <string name="auth_email">Courriel</string>
+    <string name="auth_email_placeholder">vous@exemple.com</string>
+    <string name="auth_password">Mot de passe</string>
+    <string name="auth_password_placeholder">Entrez votre mot de passe</string>
+    <string name="auth_confirm_password">Confirmer le mot de passe</string>
+    <string name="auth_password_again">Entrez de nouveau votre mot de passe</string>
+    <string name="auth_continue_guest">Continuer en invité</string>
+    <string name="profile_load_failed">Impossible de charger le profil</string>
+    <string name="profile_loading">Chargement…</string>
+    <string name="profile_guest">Invité</string>
+    <string name="profile_signing_out">Déconnexion…</string>
+    <string name="profile_sign_out">Se déconnecter</string>
+    <string name="profile_page_title">Profil</string>
+    <string name="profile_account_settings">Réglages du compte</string>
+    <string name="badge_first_trip">Premier trajet</string>
+    <string name="badge_first_km">Premier kilomètre</string>
+    <string name="badge_hundred_km">100 kilomètres</string>
+    <string name="badge_group">Premier trajet de groupe</string>
+    <string name="badge_ten_trips">10 trajets</string>
+    <string name="badge_night">Trajet de nuit</string>
+    <string name="badge_wild_mode">Premier trajet en mode sauvage</string>
+    <string name="badge_earned_share">%1$s % des utilisateurs de RND Transit ont obtenu ce succès</string>
+    <string name="badge_stats_unavailable">Les statistiques des succès sont indisponibles pour le moment</string>
+    <string name="achievements_title">Succès</string>
+    <string name="achievements_load_failed">Impossible de charger les succès</string>
+    <string name="achievements_refresh_failed">Impossible d’actualiser les succès</string>
+    <string name="achievements_loading">Chargement des succès…</string>
+    <string name="badge_earned">Obtenu</string>
+    <string name="badge_locked">Verrouillé</string>
+    <string name="profile_title">Votre profil</string>
+    <string name="profile_edit">Modifier le profil</string>
+    <string name="profile_trip_history">Votre historique de trajets</string>
+    <string name="profile_about">À propos de RND Transit</string>
+    <string name="profile_sign_out_failed">Déconnexion impossible. Vérifiez votre connexion et réessayez.</string>
+    <string name="profile_sign_out_retry">Déconnexion impossible. Réessayez.</string>
+    <string name="profile_totals_failed">Impossible de charger les totaux. Réessayer</string>
+    <string name="profile_totals_loading">Chargement des totaux…</string>
+    <string name="achievement_close_detail">Fermer le détail du succès</string>
+
+    <plurals name="profile_totals">
+        <item quantity="one">%1$d trajet terminé · %2$s km</item>
+        <item quantity="other">%1$d trajets terminés · %2$s km</item>
+    </plurals>
+    <!-- Landing -->
+    <string name="landing_enter_nickname">Entrez un surnom.</string>
+    <string name="landing_any_nickname">Tous les surnoms sont les bienvenus.</string>
+    <string name="landing_explore">Explorez</string>
+    <string name="landing_map_guide">Voyez l’itinéraire avant de partir.</string>
+    <string name="landing_compass_guide">Suivez la flèche pour découvrir où vous allez.</string>
+    <string name="landing_welcome">Bienvenue</string>
+    <string name="landing_choose_nickname">Choisissez un surnom pour commencer. Il apparaîtra dans votre profil.</string>
+    <string name="landing_nickname">Surnom</string>
+    <string name="landing_continue_go">Continuer vers GO</string>
+    <string name="landing_demo_access">Accès démo — aucun mot de passe ni compte requis.</string>
+    <string name="landing_pitch">Choisissez combien de temps vous avez et comment vous voulez voyager. Nous vous trouverons une destination surprise.</string>
+    <string name="landing_illustrative">Montréal · Itinéraire illustratif</string>
+    <string name="about_team">Équipe RND Transit</string>
+
+    <!-- App -->
+    <string name="app_transferring">Transfert de vos trajets et évaluations d’invité…</string>
+    <string name="app_transfer_retry">Vos sauvegardes d’invité sont sur cet appareil. Le transfert sera réessayé automatiquement.</string>
+    <string name="app_sync_failed">Trajet enregistré sur cet appareil. La synchronisation en ligne a échoué.</string>
+    <string name="about_member_description">%1$s, membre de l’équipe RND Transit</string>
+
+    <!-- Android -->
+    <string name="notify_channel">Position du trajet de groupe</string>
+    <string name="notify_channel_description">Affichée pendant que votre position est partagée avec votre groupe.</string>
+    <string name="notify_title">Partage de votre position avec votre groupe</string>
+    <string name="notify_text">Ouvrez l’app pour arrêter le partage.</string>
+    <string name="map_offline_retry">Carte hors ligne · Réessayer</string>
+    <string name="map_still_offline">Toujours hors ligne</string>
+    <string name="map_attribution">© contributeurs OpenStreetMap</string>
+    <string name="map_load_failed">Impossible de charger la carte</string>
+    <string name="map_loading">Chargement de la carte</string>
 </resources>

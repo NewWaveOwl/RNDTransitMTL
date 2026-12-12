@@ -247,7 +247,7 @@ private fun HistoryCardSummaryRow(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = "${trip.origin.label} to ${trip.destination.label}",
+                text = stringResource(Res.string.history_origin_to_destination, trip.origin.label, trip.destination.label),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

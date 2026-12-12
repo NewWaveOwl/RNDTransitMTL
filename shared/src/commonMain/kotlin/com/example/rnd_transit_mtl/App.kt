@@ -98,6 +98,9 @@ import com.example.rnd_transit_mtl.data.accounts.AccountRepository
 import com.example.rnd_transit_mtl.data.accounts.LocalAccountRepository
 import com.example.rnd_transit_mtl.state.refresh.rememberInactivityRefresh
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.refresh.InactivityRefreshFeedback
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
 
 private data class TransportData(
     val types: List<TransportType>,
@@ -338,7 +341,7 @@ internal fun App(
                         trips.completedTrips.map { it.id } + trips.cancelledTrips.map { it.id }
                 }.collect { viewModel.onTripsChanged() }
             }
-            var transferStatus by remember(owner) { mutableStateOf<String?>(null) }
+            var transferStatus by remember(owner) { mutableStateOf<StringResource?>(null) }
             var transferRetry by remember(owner) { mutableStateOf(0) }
             val signedIn = accountSession.value as? AccountSession.SignedIn
             LaunchedEffect(signedIn, cloudTrips, transferRetry) {
@@ -347,7 +350,7 @@ internal fun App(
                 while (true) {
                     val transferred = tryCloudAction {
                         val pending = guestTransfers.forAccount(signedIn, guestStore)
-                        if (pending.isNotEmpty()) transferStatus = "Transferring your guest trips and reviews…"
+                        if (pending.isNotEmpty()) transferStatus = Res.string.app_transferring
                         for (transfer in pending) {
                             cloudTrips.importGuestTrips(transfer)
                             guestTransfers.acknowledge(transfer)
@@ -357,7 +360,7 @@ internal fun App(
                         transferStatus = null
                         break
                     }
-                    transferStatus = "Your guest saves are on this device. Transfer will retry automatically."
+                    transferStatus = Res.string.app_transfer_retry
                     delay(retryDelay)
                     retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
                 }
@@ -488,19 +491,19 @@ internal fun App(
                                 Snackbar(
                                     modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
-                                        TextButton(onClick = { transferRetry++ }) { Text("Retry") }
+                                        TextButton(onClick = { transferRetry++ }) { Text(stringResource(Res.string.action_retry)) }
                                     }
                                 ) {
-                                    Text(guestStatus)
+                                    Text(stringResource(guestStatus))
                                 }
                             } else if (cloudTrips != null && pending.isNotEmpty() && saveFailed) {
                                 Snackbar(
                                     modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
-                                        TextButton(onClick = { retry++ }) { Text("Retry") }
+                                        TextButton(onClick = { retry++ }) { Text(stringResource(Res.string.action_retry)) }
                                     }
                                 ) {
-                                    Text("Trip saved on this device. Cloud sync failed.")
+                                    Text(stringResource(Res.string.app_sync_failed))
                                 }
                             }
                         }
@@ -534,7 +537,7 @@ private fun AppSessionGate(
                     if (showLogin) {
                         val authState by authViewModel.state.collectAsStateWithLifecycle()
                         Column(Modifier.fillMaxSize()) {
-                            WebEntryHeader("Back", onAction = { showLogin = false }, enabled = !authState.submitting)
+                            WebEntryHeader(stringResource(Res.string.nav_back), onAction = { showLogin = false }, enabled = !authState.submitting)
                             Box(Modifier.fillMaxWidth().weight(1f)) {
                                 AuthScreen(authViewModel, onContinueAsGuest = onContinueAsGuest)
                             }

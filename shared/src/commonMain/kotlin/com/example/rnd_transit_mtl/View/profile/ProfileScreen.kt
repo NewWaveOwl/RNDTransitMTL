@@ -46,16 +46,16 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
                 .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Your profile", color = TransitComplementary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.profile_title), color = TransitComplementary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
 
             Icon(painterResource(Res.drawable.ic_account_circle), contentDescription = null,
                 tint = TransitMain, modifier = Modifier.size(56.dp))
 
-            Text(if (viewModel == null) "Guest" else when {
+            Text(if (viewModel == null) stringResource(Res.string.profile_guest) else when {
                     state?.account != null -> state.account.username
-                    state?.accountLoadFailed == true -> "Couldn’t load profile"
-                    else -> "Loading…"
+                    state?.accountLoadFailed == true -> stringResource(Res.string.profile_load_failed)
+                    else -> stringResource(Res.string.profile_loading)
                 },
                 color = TransitComplementary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
@@ -66,7 +66,7 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
             if (viewModel != null) {
 
                 TransitOutlineButton(
-                    "Edit profile",
+                    stringResource(Res.string.profile_edit),
                     onClick = {
                         navigator.navigate(SettingsScreenKey)
                     },
@@ -79,15 +79,15 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
 
 
             if (viewModel == null) {
-                TransitOutlineButton("Sign in", onClick = { navigator.navigate(AuthScreenKey()) })
-                TransitOutlineButton("Create an account", onClick = { navigator.navigate(AuthScreenKey(register = true)) })
+                TransitOutlineButton(stringResource(Res.string.settings_sign_in), onClick = { navigator.navigate(AuthScreenKey()) })
+                TransitOutlineButton(stringResource(Res.string.auth_create_an_account), onClick = { navigator.navigate(AuthScreenKey(register = true)) })
             }
-            TransitFilledButton("Your trip history", onClick = { navigator.navigate(HistoryScreenKey) })
-            TransitOutlineButton("About RND Transit", onClick = { navigator.navigate(AboutScreenKey) })
+            TransitFilledButton(stringResource(Res.string.profile_trip_history), onClick = { navigator.navigate(HistoryScreenKey) })
+            TransitOutlineButton(stringResource(Res.string.profile_about), onClick = { navigator.navigate(AboutScreenKey) })
             if (viewModel != null && state != null) {
-                if (state.signOutError) Text("Couldn’t sign out. Check your connection and try again.",
+                if (state.signOutError) Text(stringResource(Res.string.profile_sign_out_failed),
                     color = MaterialTheme.colorScheme.error)
-                TransitOutlineButton(if (state.signingOut) "Signing out…" else "Sign out",
+                TransitOutlineButton(stringResource(if (state.signingOut) Res.string.profile_signing_out else Res.string.profile_sign_out),
                     onClick = viewModel::signOut)
             }
         }
