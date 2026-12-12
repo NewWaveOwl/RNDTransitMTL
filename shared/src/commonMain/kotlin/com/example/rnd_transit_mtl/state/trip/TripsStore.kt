@@ -58,7 +58,11 @@ class TripsStore private constructor(
 
     internal var onPendingFinalTripsChanged: ((List<Trip>) -> Unit)? = null
     internal var onReviewDraftsChanged: (() -> Unit)? = null
+    internal var onGuestAchievementsEarned: ((Set<String>) -> Unit)? = null
+    private val liveCompletions = mutableSetOf<TripId>()
     internal val queueFinalTrips: Boolean get() = onPendingFinalTripsChanged != null
+
+    internal fun completedInSession(id: TripId): Boolean = id in liveCompletions
 
     internal fun restorePendingFinalTrips(trips: List<Trip>) {
         for (trip in trips) {
@@ -111,7 +115,10 @@ class TripsStore private constructor(
                 listOf(trip).filter { it.status == TripStatus.Cancelled },
             pendingFinalTripIds = current.pendingFinalTripIds - id
         )
-        if (acknowledgeWrite) onPendingFinalTripsChanged?.invoke(pendingFinalTrips())
+        if (acknowledgeWrite) {
+            liveCompletions.remove(id)
+            onPendingFinalTripsChanged?.invoke(pendingFinalTrips())
+        }
     }
 
     internal fun pendingFinalTrips(): List<Trip> =
@@ -636,6 +643,7 @@ class TripsStore private constructor(
             pendingFinalTripIds = current.pendingFinalTripIds - tripId
         )
 
+        liveCompletions.remove(tripId)
         onPendingFinalTripsChanged?.invoke(pendingFinalTrips())
 
         return TripActionResult.Applied
@@ -714,16 +722,22 @@ class TripsStore private constructor(
          * One observable assignment publishes the complete transition:
          * final record added, active state cleared, pending review set.
          */
+        val updatedProgress = current.guestAchievements?.record(completedTrip)
+        if (queueFinalTrips) liveCompletions.add(completedTrip.id)
         mutableState.value = current.copy(
             activeTrip = null,
             completedTrips = current.completedTrips + completedTrip,
-            guestAchievements = current.guestAchievements?.record(completedTrip),
+            guestAchievements = updatedProgress,
             pendingReviewTripId = completedTrip.id,
             pendingFinalTripIds = if (queueFinalTrips) current.pendingFinalTripIds + completedTrip.id
                 else current.pendingFinalTripIds
         )
 
         onPendingFinalTripsChanged?.invoke(pendingFinalTrips())
+        onGuestAchievementsEarned?.let { notify ->
+            val earned = updatedProgress?.earnedBadges().orEmpty() - current.guestAchievements?.earnedBadges().orEmpty()
+            if (earned.isNotEmpty()) notify(earned)
+        }
         return TripActionResult.Applied
     }
 

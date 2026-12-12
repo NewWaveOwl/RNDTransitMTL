@@ -15,9 +15,12 @@ internal data class ProfileAchievement(
     @SerialName("total_users") val totalUsers: Long,
     val percentage: Double?,
 ) {
+    fun earnedPercentage(): String? = percentage
+        ?.takeIf { totalUsers > 0 && it in 0.0..100.0 }
+        ?.toString()?.removeSuffix(".0")
+
     fun detail(): String {
-        if (totalUsers <= 0 || percentage == null) return Unavailable
-        val number = percentage.toString().removeSuffix(".0")
+        val number = earnedPercentage() ?: return Unavailable
         return "$number% of RND Transit users have earned this achievement"
     }
 
