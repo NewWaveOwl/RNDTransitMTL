@@ -34,8 +34,6 @@ import kotlinx.coroutines.flow.combine
 import kotlin.math.*
 import kotlin.time.Clock
 
-internal val LocalBrowserCompassPermission = staticCompositionLocalOf<(() -> Unit)?> { null }
-
 internal fun compassBearing(from: GeoPoint, to: GeoPoint): Float {
     val a = from.latitude * PI / 180
     val b = to.latitude * PI / 180
@@ -114,8 +112,6 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
         }
     }
     val heading by freshHeadings.collectAsStateWithLifecycle(initialValue = null)
-    val requestCompassPermission = LocalBrowserCompassPermission.current
-    var compassPermissionRequested by rememberSaveable { mutableStateOf(false) }
     ReportCompassFeedbackState(when {
         distance == null -> CompassState.WaitingForLocation
         distance <= TRIP_ARRIVAL_TOLERANCE_METERS -> CompassState.Arrived(distance)
@@ -145,12 +141,7 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
                     "Approximate location · Low accuracy"
                 } else guidance.sourceLabel
                 Text(sourceLabel, color = TransitWhite)
-                if (heading == null && requestCompassPermission != null && !compassPermissionRequested) {
-                    OutlinedButton(onClick = {
-                        requestCompassPermission()
-                        compassPermissionRequested = true
-                    }) { Text("Enable device heading") }
-                }
+                BrowserCompassPermissionButton(visible = heading == null)
                 playback?.onToggle?.let { toggle ->
                     Button(onClick = toggle) { Text(playback.actionLabel) }
                 }

@@ -23,15 +23,17 @@ import com.example.rnd_transit_mtl.View.main.TransitOpeningScreen
 import com.example.rnd_transit_mtl.View.main.Trip33Sample
 import com.example.rnd_transit_mtl.View.main.rememberMainPlannerSession
 import com.example.rnd_transit_mtl.View.compass.WebCompassScreen
-import com.example.rnd_transit_mtl.View.compass.CompassFeedbackPresentation
-import com.example.rnd_transit_mtl.View.compass.LocalCompassFeedbackPresentation
+import com.example.rnd_transit_mtl.View.compass.CompassSoundPreference
+import com.example.rnd_transit_mtl.View.compass.CompassTripFeedback
+import com.example.rnd_transit_mtl.View.compass.LocalBrowserCompassPermission
 import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassFeedbackEvent
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassFeedbackTracker
+import com.example.rnd_transit_mtl.View.compass.LocalCompassSound
+import com.example.rnd_transit_mtl.View.compass.LocalCompassSoundPreference
+import com.example.rnd_transit_mtl.View.compass.LocalCompassTripFeedback
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.layout.BrowserLayout
+import com.example.rnd_transit_mtl.layout.MainLayout
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import com.example.rnd_transit_mtl.model.transport.TransportType
@@ -67,6 +69,8 @@ import com.example.rnd_transit_mtl.model.trip.Place
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import kotlin.time.Clock
+import com.russhwolf.settings.PropertiesSettings
+import java.util.Properties
 
 @OptIn(ExperimentalComposeUiApi::class)
 class WebCompassFlowTest {
@@ -80,11 +84,15 @@ class WebCompassFlowTest {
         backend: BackendTripGenerator? = null,
         providedLocation: PlannerLocation? = null,
         width: Int = 1280,
+        phoneBrowser: Boolean = false,
     ) : AutoCloseable {
         lateinit var browserActions: com.example.rnd_transit_mtl.layout.BrowserPlannerActions
         var outcome by mutableStateOf(initialOutcome)
         val headings = MutableStateFlow<CompassHeading?>(null)
-        val compassFeedback = CompassFeedbackPresentation()
+        var headingPermissionRequests = 0
+            private set
+        var compassSounds = 0
+            private set
         var mapData = TransitMapData()
             private set
         private val location = object : PlannerLocation {
@@ -102,9 +110,11 @@ class WebCompassFlowTest {
         private val models = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
         val debugMode = DebugModeState()
         val store = TripsStore(nowEpochMillis = { 2_000L })
-        val navigator = Navigator(NavBackStack<NavKey>(MainScreenKey))
+        private val backStack = NavBackStack<NavKey>(MainScreenKey)
+        val navigator = Navigator(backStack)
         val navigation = TripNavigation(navigator, store)
         private val input = BackInput()
+        private val soundPreference = CompassSoundPreference(PropertiesSettings(Properties()))
         private val scene = ImageComposeScene(width, 780) {
             val dispatcher = rememberNavigationEventDispatcherOwner(parent = null)
             DisposableEffect(dispatcher) {
@@ -115,10 +125,12 @@ class WebCompassFlowTest {
                 LocalNavigationEventDispatcherOwner provides dispatcher,
                 LocalLifecycleOwner provides lifecycleOwner,
                 LocalViewModelStoreOwner provides models,
-                com.example.rnd_transit_mtl.layout.LocalBrowserLayout provides true,
+                com.example.rnd_transit_mtl.layout.LocalBrowserLayout provides !phoneBrowser,
                 LocalBrowserPlatform provides true,
                 LocalCompassHeadings provides headings,
-                LocalCompassFeedbackPresentation provides compassFeedback,
+                LocalBrowserCompassPermission provides if (phoneBrowser) ({ headingPermissionRequests++ }) else null,
+                LocalCompassSoundPreference provides soundPreference,
+                LocalCompassSound provides { compassSounds++ },
                 LocalDebugModeState provides debugMode,
                 LocalTripsStore provides store,
                 LocalNavigator provides navigator,
@@ -128,13 +140,21 @@ class WebCompassFlowTest {
                 LocalTransitMap provides if (liveMap) ({ data, _ -> SideEffect { mapData = data } }) else null
             ) {
                 RNDTransitTheme {
-                    val plannerSession = rememberMainPlannerSession()
                     val transports = listOf(
                         TransportType(TransportId("walk"), "Walk", false),
                         TransportType(TransportId("bus"), "Bus", true),
                         TransportType(TransportId("metro"), "Metro", true),
                     )
-                    BrowserLayout {
+                    if (phoneBrowser) {
+                        val tripId = store.activeTrip?.id
+                        val feedback = remember(tripId) { tripId?.let(::CompassTripFeedback) }
+                        CompositionLocalProvider(LocalCompassTripFeedback provides feedback) {
+                            MainLayout(showTopBar = false, contentHandlesBarPadding = true) {
+                                Router(backStack, transports, emptyList(), false, false, {})
+                            }
+                        }
+                    } else BrowserLayout {
+                        val plannerSession = rememberMainPlannerSession()
                         browserActions = LocalBrowserPlannerActions.current
                         when (navigator.current) {
                             MainScreenKey -> TransitOpeningScreen(
@@ -271,38 +291,41 @@ class WebCompassFlowTest {
         }
     }
 
-    @Test fun turningTowardTheDestinationTriggersWebCompassAlignment() = runBlocking(Dispatchers.Main) {
+    @Test fun phoneBrowserCompassRequestsHeadingAndPlaysAlignmentCue() = runBlocking(Dispatchers.Main) {
         val trip = guidanceTestTrip()
         val location = object : PlannerLocation {
             override val fix = LocationUpdate.Fix(trip.origin.point, 5.0, Clock.System.now().toEpochMilliseconds())
             override val containsPoint: (GeoPoint) -> Boolean = { true }
             override fun request(onResult: ((LocationUpdate.Fix?) -> Unit)?) { onResult?.invoke(fix) }
         }
-        val tracker = CompassFeedbackTracker()
-        Host(Trip33Sample.Normal, liveMap = true, providedLocation = location, width = 393).use { host ->
+        Host(Trip33Sample.Normal, liveMap = true, providedLocation = location, width = 393, phoneBrowser = true).use { host ->
             host.render()
             assertEquals(TripActionResult.Applied, host.store.start(trip))
-            host.navigator.open(CompassScreenKey)
-            host.await("North-up compass guidance") {
-                (host.compassFeedback.guidance as? CompassState.Direction)?.northUp == true
-            }
-            val fallback = assertIs<CompassState.Direction>(host.compassFeedback.guidance)
-            assertNull(tracker.update(fallback))
+            host.click("Compass")
+            assertEquals(CompassScreenKey, host.navigator.current)
+            host.await("Device heading unavailable")
+            host.render(40)
+            val permissionLabel = "Enable device heading"
+            assertTrue(host.has(permissionLabel))
+            assertTrue(host.has("Show controls"))
+            assertEquals(0, host.headingPermissionRequests)
+            host.click(permissionLabel)
+            assertEquals(1, host.headingPermissionRequests)
+            host.render()
+            assertFalse(host.has(permissionLabel))
+            assertEquals(0, host.compassSounds)
 
+            val bearing = trip.origin.point.initialBearingDegreesTo(trip.destination.point)
             fun face(degrees: Double) {
                 host.headings.value = CompassHeading(degrees, Clock.System.now().toEpochMilliseconds(), reliable = true)
             }
-            face((fallback.pointerDegrees + 90.0) % 360.0)
+            face((bearing + 90.0) % 360.0)
             host.await("Device-relative compass guidance") {
-                (host.compassFeedback.guidance as? CompassState.Direction)?.northUp == false
+                !host.has("Device heading unavailable")
             }
-            assertNull(tracker.update(assertIs<CompassState.Direction>(host.compassFeedback.guidance)))
-
-            val previous = host.compassFeedback.guidance
-            face(fallback.pointerDegrees.toDouble())
-            host.await("Updated compass guidance") { host.compassFeedback.guidance != previous }
-            assertEquals(CompassFeedbackEvent.Aligned,
-                tracker.update(assertIs<CompassState.Direction>(host.compassFeedback.guidance)))
+            assertEquals(0, host.compassSounds)
+            face(bearing)
+            host.await("Alignment sound") { host.compassSounds == 1 }
         }
     }
 
