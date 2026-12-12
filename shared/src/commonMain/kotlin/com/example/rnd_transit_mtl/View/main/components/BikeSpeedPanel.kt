@@ -20,6 +20,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — horizontal padding controls the responsive slider width.
 private val BikePanelHorizontalPadding = 24.dp
@@ -44,7 +46,7 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
     Column(Modifier.fillMaxWidth().background(TransitComplementary)
         .padding(horizontal = BikePanelHorizontalPadding * scale, vertical = BikePanelVerticalPadding * scale),
         verticalArrangement = Arrangement.spacedBy(BikePanelContentSpacing * scale)) {
-        Text("Biking speed", color = TransitWhite, fontSize = 20.sp * scale,
+        Text(stringResource(Res.string.bike_speed), color = TransitWhite, fontSize = 20.sp * scale,
             lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold)
         Box(Modifier.fillMaxWidth().height(BikeSliderWithPaceHeight * scale)) {
             // Draw the badge first: the slider covers its upper portion, as in PROPER_BIKE_BOXSLIDER.
@@ -54,7 +56,12 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
                 .background(Brush.horizontalGradient(listOf(TransitMain, TransitSelected))),
                 contentAlignment = Alignment.BottomCenter) {
                 val pace = MainPlannerViewModel.bikePaceLabel(speedKmh)
-                Text(if (pace == "Fast") "speedy" else pace.lowercase(), color = TransitWhite,
+                Text(stringResource(when (pace) {
+                    "Slow" -> Res.string.bike_pace_slow
+                    "Steady" -> Res.string.bike_pace_steady
+                    "Fast" -> Res.string.bike_pace_speedy
+                    else -> Res.string.bike_pace_normal
+                }), color = TransitWhite,
                     fontSize = 20.sp * scale, lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = BikePaceBadgeTextBottomPadding * scale))
@@ -62,12 +69,12 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
             IntensitySlider(scale, speedKmh.toFloat(), { if (it.isFinite()) onSpeedChange(it.roundToInt()) },
                 modifier = Modifier.fillMaxWidth().height(BikeSpeedSliderHeight * scale),
                 valueRange = MainPlannerViewModel.MIN_BIKE_SPEED_KMH.toFloat()..MainPlannerViewModel.MAX_BIKE_SPEED_KMH.toFloat(),
-                label = "Biking speed in kilometres per hour", valueText = speedKmh.toString(), enabled = enabled,
+                label = stringResource(Res.string.bike_speed_slider), valueText = speedKmh.toString(), enabled = enabled,
                 valueFontSizeSp = 26f, roundFilledEnd = true, trackColor = TransitWhite)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Slow · 8 km/h", color = TransitWhite, fontSize = 13.sp * scale)
-            Text("Fast · 32 km/h", color = TransitWhite, fontSize = 13.sp * scale)
+            Text(stringResource(Res.string.bike_slow_range), color = TransitWhite, fontSize = 13.sp * scale)
+            Text(stringResource(Res.string.bike_fast_range), color = TransitWhite, fontSize = 13.sp * scale)
         }
     }
 }

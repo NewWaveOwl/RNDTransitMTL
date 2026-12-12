@@ -183,6 +183,40 @@
     <string name="loading_checking_routes">Checking routes for %1$s with %2$s. Your choices stay saved.</string>
     <string name="loading_wild_pace">%1$d min · %2$s pace</string>
     <string name="loading_cancel_search">Cancel search</string>
+    <string name="route_shape">Route shape</string>
+    <string name="route_shape_body">Choose how direct or winding your route feels.</string>
+    <string name="route_shape_toward_straight">%1$d of 100, toward Straight</string>
+    <string name="route_shape_toward_puzzled">%1$d of 100, toward Puzzled</string>
+    <string name="route_shape_default">Default</string>
+    <string name="route_shape_straight">Straight</string>
+    <string name="route_shape_puzzled">Puzzled</string>
+    <string name="proposal_minutes_km">%1$d min · %2$s km</string>
+    <string name="proposal_sample_route">Sample route · straight-line preview</string>
+    <string name="proposal_generated_route">Generated route</string>
+    <string name="sample_map_picking">Choose a sample starting point. Tap the map, or focus it and use the arrow keys.</string>
+    <string name="sample_map_browsing">Sample map. Tap to choose a starting point. Arrow keys move the map. Home recenters on the starting point.</string>
+    <string name="minutes_increase">Increase planned time by one minute</string>
+    <string name="minutes_decrease">Decrease planned time by one minute</string>
+    <string name="minutes_description">Planned time: %1$s. Drag up to increase or down to decrease.</string>
+    <string name="bike_speed">Biking speed</string>
+    <string name="bike_pace_slow">slow</string>
+    <string name="bike_pace_normal">normal</string>
+    <string name="bike_pace_steady">steady</string>
+    <string name="bike_pace_speedy">speedy</string>
+    <string name="bike_speed_slider">Biking speed in kilometres per hour</string>
+    <string name="bike_slow_range">Slow · 8 km/h</string>
+    <string name="bike_fast_range">Fast · 32 km/h</string>
+    <string name="attraction_intensity">Attraction intensity</string>
+    <string name="sheet_toggle">Expand or collapse preferences</string>
+    <string name="sheet_expand">Expand preferences</string>
+    <string name="sheet_collapse">Collapse preferences</string>
+    <string name="sheet_state_main">Main</string>
+    <string name="sheet_state_routes">Routes</string>
+    <string name="sheet_state_preferences">Preferences</string>
+    <string name="sheet_state_collapsed">Collapsed</string>
+    <string name="recenter_on_start">Recenter map on starting point</string>
+    <string name="transport_panel_title">Types Of Transport</string>
+    <string name="transport_routes">%1$s routes</string>
     <!-- Planner choices -->
     <string name="pace_amble">Amble</string>
     <string name="pace_walk">Walk</string>
@@ -223,4 +257,14 @@
     <string name="fallback_adjust">Adjust time or modes</string>
     <string name="fallback_edit_settings">Edit trip settings</string>
     <string name="fallback_try_another">Try another search</string>
+
+    <!-- Wild mode -->
+    <string name="wild_mode">WILD MODE</string>
+    <string name="wild_choose_new_start">Choose a new start</string>
+    <string name="wild_use_compass">Use the compass to explore toward a mystery point. Follow marked trails.</string>
+    <string name="wild_distance_from_start">%1$d m straight-line distance from start</string>
+    <string name="wild_arrived">Arrived</string>
+    <string name="wild_distance_remaining">%1$d m straight-line distance remaining</string>
+    <string name="wild_direction_only">Direction only. Follow marked trails.</string>
+    <string name="wild_end_exploration">End exploration</string>
 </resources>

@@ -30,6 +30,8 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_field_chevron
 import rnd_transit_mtl.shared.generated.resources.rnd_field_location
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp dimensions shared across the proposal and loading screens.
 internal val ProposalPanelMaxWidth = 620.dp
@@ -161,7 +163,7 @@ internal fun ProposalButton(
 @Composable
 internal fun SampleMapAttribution(modifier: Modifier = Modifier) {
     Text(
-        text = "© OpenStreetMap contributors · Sample map",
+        text = stringResource(Res.string.map_attribution_sample),
         color = TransitComplementary,
         fontSize = 10.sp,
         modifier = modifier

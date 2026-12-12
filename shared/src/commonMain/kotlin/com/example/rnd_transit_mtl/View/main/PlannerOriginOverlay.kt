@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.location.LocationAccuracyNotice
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — reference dp insets scaled by the planner's responsive factor.
 internal val PlannerOriginFieldTopPadding = 16.dp
@@ -71,13 +73,13 @@ internal fun PlannerOriginOverlay(
     ) {
         Column(Modifier.onSizeChanged { onMeasuredHeight(it.height) }) {
             TripLabelValueField(
-                label = "Starting point",
+                label = stringResource(Res.string.label_starting_point),
                 value = originValue,
                 showLocationIcon = true,
                 modifier = Modifier.clickable(
                     enabled = enabled,
                     role = Role.Button,
-                    onClickLabel = "Choose starting point",
+                    onClickLabel = stringResource(Res.string.planner_choose_start),
                     onClick = onEditOrigin,
                 ),
             )

@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.View.main.PlannerSheetPosition
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — reference dp dimensions scaled by the planner sheet's responsive factor.
 internal val PlannerDragStripHeight = 16.dp
@@ -50,6 +52,18 @@ internal fun PlannerSheetDragHandle(
     enabled: Boolean,
     onMoveSheet: (PlannerSheetPosition) -> Unit,
 ) {
+    val textToggle = stringResource(Res.string.sheet_toggle)
+    val textPreferences = stringResource(Res.string.web_trip_preferences)
+    val textExpand = stringResource(Res.string.sheet_expand)
+    val textCollapse = stringResource(Res.string.sheet_collapse)
+    val textState = stringResource(
+        when (currentTarget) {
+            PlannerSheetPosition.Main -> Res.string.sheet_state_main
+            PlannerSheetPosition.Routes -> Res.string.sheet_state_routes
+            PlannerSheetPosition.Preferences -> Res.string.sheet_state_preferences
+            PlannerSheetPosition.Collapsed -> Res.string.sheet_state_collapsed
+        }
+    )
     fun expandSheet() {
         onMoveSheet(
             when (currentTarget) {
@@ -89,7 +103,7 @@ internal fun PlannerSheetDragHandle(
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
-                onClickLabel = "Expand or collapse preferences",
+                onClickLabel = textToggle,
             ) {
                 onMoveSheet(
                     when (currentTarget) {
@@ -101,14 +115,14 @@ internal fun PlannerSheetDragHandle(
                 )
             }
             .semantics {
-                contentDescription = "Trip preferences"
-                stateDescription = currentTarget.name
+                contentDescription = textPreferences
+                stateDescription = textState
                 customActions = listOf(
-                    CustomAccessibilityAction("Expand preferences") {
+                    CustomAccessibilityAction(textExpand) {
                         if (enabled) expandSheet()
                         enabled
                     },
-                    CustomAccessibilityAction("Collapse preferences") {
+                    CustomAccessibilityAction(textCollapse) {
                         if (enabled) collapseSheet()
                         enabled
                     },

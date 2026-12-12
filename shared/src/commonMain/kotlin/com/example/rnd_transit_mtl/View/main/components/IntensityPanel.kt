@@ -31,6 +31,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dimensions use reference dp multiplied by layoutScale.
 private val IntensityHorizontalPadding = 24.dp
@@ -77,8 +79,9 @@ internal fun IntensityPanel(
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        val textIntensity = stringResource(Res.string.attraction_intensity)
         Text(
-            text = "Attraction intensity",
+            text = textIntensity,
             color = TransitWhite,
             fontSize = IntensityTitleFontSize * scale,
             fontWeight = FontWeight.Bold,
@@ -109,7 +112,7 @@ internal fun IntensityPanel(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(IntensityTrackHeight * scale)
-                .semantics { contentDescription = "Attraction intensity" },
+                .semantics { contentDescription = textIntensity },
         )
 
         if (validationMessage.isNotBlank()) {

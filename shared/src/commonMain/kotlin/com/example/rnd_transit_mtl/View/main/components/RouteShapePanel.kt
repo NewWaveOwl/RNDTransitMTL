@@ -27,6 +27,8 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.route_shape_puzzled
 import rnd_transit_mtl.shared.generated.resources.route_shape_straight
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 @Composable
 internal fun RouteShapePanel(value: Int, onChange: (Int) -> Unit, enabled: Boolean, scale: Float) {
@@ -35,23 +37,24 @@ internal fun RouteShapePanel(value: Int, onChange: (Int) -> Unit, enabled: Boole
             .padding(start = 24.dp * scale, top = 24.dp * scale, end = 24.dp * scale, bottom = 13.dp * scale),
         verticalArrangement = Arrangement.spacedBy(12.dp * scale),
     ) {
-        Text("Route shape", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 20.sp * scale, lineHeight = 28.sp * scale, letterSpacing = 0.sp)
-        Text("Choose how direct or winding your route feels.", color = TransitWhite, fontSize = 15.sp * scale, lineHeight = 21.sp * scale, letterSpacing = 0.sp)
+        Text(stringResource(Res.string.route_shape), color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 20.sp * scale, lineHeight = 28.sp * scale, letterSpacing = 0.sp)
+        Text(stringResource(Res.string.route_shape_body), color = TransitWhite, fontSize = 15.sp * scale, lineHeight = 21.sp * scale, letterSpacing = 0.sp)
+        val shapeState = when {
+            value < DEFAULT_ROUTE_SHAPE -> stringResource(Res.string.route_shape_toward_straight, value)
+            value > DEFAULT_ROUTE_SHAPE -> stringResource(Res.string.route_shape_toward_puzzled, value)
+            else -> stringResource(Res.string.route_shape_default)
+        }
         IntensitySlider(
             layoutScale = scale,
             intensity = value.toFloat(),
             onIntensityChange = { onChange(it.roundToInt()) },
-            label = "Route shape",
+            label = stringResource(Res.string.route_shape),
             enabled = enabled,
             roundFilledEnd = true,
             trackColor = TransitWhite,
             minimumFillWidth = 24.dp * scale,
             modifier = Modifier.fillMaxWidth().height(64.dp * scale).alpha(if (enabled) 1f else 0.45f).semantics {
-                stateDescription = when {
-                    value < DEFAULT_ROUTE_SHAPE -> "$value of 100, toward Straight"
-                    value > DEFAULT_ROUTE_SHAPE -> "$value of 100, toward Puzzled"
-                    else -> "Default"
-                }
+                stateDescription = shapeState
             },
         ) {
             Image(
@@ -67,8 +70,8 @@ internal fun RouteShapePanel(value: Int, onChange: (Int) -> Unit, enabled: Boole
         }
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Straight", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp * scale, lineHeight = 22.sp * scale, letterSpacing = 0.sp)
-            Text("Puzzled", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp * scale, lineHeight = 22.sp * scale, letterSpacing = 0.sp)
+            Text(stringResource(Res.string.route_shape_straight), color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp * scale, lineHeight = 22.sp * scale, letterSpacing = 0.sp)
+            Text(stringResource(Res.string.route_shape_puzzled), color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 16.sp * scale, lineHeight = 22.sp * scale, letterSpacing = 0.sp)
         }
     }
 }

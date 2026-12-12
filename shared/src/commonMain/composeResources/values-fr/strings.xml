@@ -183,6 +183,40 @@
     <string name="loading_checking_routes">Vérification des itinéraires pour %1$s en %2$s. Vos choix restent enregistrés.</string>
     <string name="loading_wild_pace">%1$d min · rythme %2$s</string>
     <string name="loading_cancel_search">Annuler la recherche</string>
+    <string name="route_shape">Forme de l’itinéraire</string>
+    <string name="route_shape_body">Choisissez si votre itinéraire est direct ou sinueux.</string>
+    <string name="route_shape_toward_straight">%1$d sur 100, vers Direct</string>
+    <string name="route_shape_toward_puzzled">%1$d sur 100, vers Sinueux</string>
+    <string name="route_shape_default">Par défaut</string>
+    <string name="route_shape_straight">Direct</string>
+    <string name="route_shape_puzzled">Sinueux</string>
+    <string name="proposal_minutes_km">%1$d min · %2$s km</string>
+    <string name="proposal_sample_route">Itinéraire d’exemple · aperçu à vol d’oiseau</string>
+    <string name="proposal_generated_route">Itinéraire généré</string>
+    <string name="sample_map_picking">Choisissez un point de départ d’exemple. Touchez la carte, ou sélectionnez-la et utilisez les flèches.</string>
+    <string name="sample_map_browsing">Carte d’exemple. Touchez pour choisir un point de départ. Les flèches déplacent la carte. Début recentre sur le point de départ.</string>
+    <string name="minutes_increase">Augmenter le temps prévu d’une minute</string>
+    <string name="minutes_decrease">Diminuer le temps prévu d’une minute</string>
+    <string name="minutes_description">Temps prévu : %1$s. Glissez vers le haut pour augmenter ou vers le bas pour diminuer.</string>
+    <string name="bike_speed">Vitesse à vélo</string>
+    <string name="bike_pace_slow">lent</string>
+    <string name="bike_pace_normal">normal</string>
+    <string name="bike_pace_steady">régulier</string>
+    <string name="bike_pace_speedy">rapide</string>
+    <string name="bike_speed_slider">Vitesse à vélo en kilomètres à l’heure</string>
+    <string name="bike_slow_range">Lent · 8 km/h</string>
+    <string name="bike_fast_range">Rapide · 32 km/h</string>
+    <string name="attraction_intensity">Intensité des attraits</string>
+    <string name="sheet_toggle">Afficher ou masquer les préférences</string>
+    <string name="sheet_expand">Afficher les préférences</string>
+    <string name="sheet_collapse">Masquer les préférences</string>
+    <string name="sheet_state_main">Principal</string>
+    <string name="sheet_state_routes">Itinéraires</string>
+    <string name="sheet_state_preferences">Préférences</string>
+    <string name="sheet_state_collapsed">Réduit</string>
+    <string name="recenter_on_start">Recentrer la carte sur le point de départ</string>
+    <string name="transport_panel_title">Types de transport</string>
+    <string name="transport_routes">Lignes %1$s</string>
     <!-- Planner choices -->
     <string name="pace_amble">Flâner</string>
     <string name="pace_walk">Marcher</string>
@@ -223,4 +257,14 @@
     <string name="fallback_adjust">Ajuster le temps ou les modes</string>
     <string name="fallback_edit_settings">Modifier les réglages du trajet</string>
     <string name="fallback_try_another">Essayer une autre recherche</string>
+
+    <!-- Wild mode -->
+    <string name="wild_mode">MODE SAUVAGE</string>
+    <string name="wild_choose_new_start">Choisir un nouveau départ</string>
+    <string name="wild_use_compass">Utilisez la boussole pour explorer vers un point mystère. Suivez les sentiers balisés.</string>
+    <string name="wild_distance_from_start">%1$d m à vol d’oiseau depuis le départ</string>
+    <string name="wild_arrived">Arrivé</string>
+    <string name="wild_distance_remaining">%1$d m à vol d’oiseau restants</string>
+    <string name="wild_direction_only">Direction seulement. Suivez les sentiers balisés.</string>
+    <string name="wild_end_exploration">Terminer l’exploration</string>
 </resources>

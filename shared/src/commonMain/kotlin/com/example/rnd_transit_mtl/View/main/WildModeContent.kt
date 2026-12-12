@@ -57,6 +57,8 @@ import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.wild_pine
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 @Composable
 internal fun ObserveWildModeArrival(exploration: WildExploration, onArrival: () -> Unit) {
@@ -84,7 +86,7 @@ internal fun ObserveWildModeArrival(exploration: WildExploration, onArrival: () 
 internal fun WildModeLabel(fontSize: TextUnit = 24.sp) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         WildPine()
-        Text("WILD MODE", color = TransitSelected, fontSize = fontSize, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.wild_mode), color = TransitSelected, fontSize = fontSize, fontWeight = FontWeight.Bold)
         WildPine()
     }
 }
@@ -99,10 +101,10 @@ private fun WildPine() {
 
 @Composable
 internal fun WildModeRecovery(onChooseStart: () -> Unit, onExplore: (() -> Unit)?, enabled: Boolean = true) {
-    TripActionButton("Choose a new start", onChooseStart, enabled = enabled)
+    TripActionButton(stringResource(Res.string.wild_choose_new_start), onChooseStart, enabled = enabled)
     if (onExplore != null) {
         Text(
-            "Use the compass to explore toward a mystery point. Follow marked trails.",
+            stringResource(Res.string.wild_use_compass),
             color = TransitWhite, fontSize = 14.sp,
         )
         Button(
@@ -130,9 +132,9 @@ internal fun WildExplorationMap(
     val origin = exploration.origin
     val distance = (simulatedPosition ?: origin.point).distanceMetersTo(exploration.destination).roundToInt()
     val distanceLabel = when (simulatedPosition) {
-        null -> "$distance m straight-line distance from start"
-        exploration.destination -> "Arrived"
-        else -> "$distance m straight-line distance remaining"
+        null -> stringResource(Res.string.wild_distance_from_start, distance)
+        exploration.destination -> stringResource(Res.string.wild_arrived)
+        else -> stringResource(Res.string.wild_distance_remaining, distance)
     }
     Box(modifier.fillMaxSize()) {
         TransitMap(
@@ -148,7 +150,7 @@ internal fun WildExplorationMap(
             bundledMap = { FigmaOriginMap(origin = null, enabled = false, modifier = Modifier.fillMaxSize()) },
         )
         TripLabelValueField(
-            label = "Starting point", value = origin.label, showLocationIcon = true,
+            label = stringResource(Res.string.label_starting_point), value = origin.label, showLocationIcon = true,
             modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { originFieldHeight = it.height }
                 .padding(16.dp).widthIn(max = ProposalPanelMaxWidth),
         )
@@ -160,11 +162,11 @@ internal fun WildExplorationMap(
         ) {
             WildModeLabel()
             Text(distanceLabel, color = TransitWhite, fontSize = 16.sp)
-            Text("Direction only. Follow marked trails.", color = TransitWhite, fontSize = 14.sp)
+            Text(stringResource(Res.string.wild_direction_only), color = TransitWhite, fontSize = 14.sp)
             if (onToggleSimulation != null) {
                 ProposalButton(simulationActionLabel, primary = true, onClick = onToggleSimulation)
             }
-            ProposalButton("End exploration", primary = false, onClick = onEnd)
+            ProposalButton(stringResource(Res.string.wild_end_exploration), primary = false, onClick = onEnd)
         }
     }
 }

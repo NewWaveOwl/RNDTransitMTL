@@ -10,6 +10,8 @@ import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_recenter
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp touch-target size for the Figma recenter control.
 private val OriginRecenterSize = 48.dp
@@ -26,7 +28,7 @@ internal fun FigmaRecenterButton(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    description: String = "Recenter map on starting point",
+    description: String = stringResource(Res.string.recenter_on_start),
 ) {
     Image(
         painter = painterResource(Res.drawable.rnd_recenter),
