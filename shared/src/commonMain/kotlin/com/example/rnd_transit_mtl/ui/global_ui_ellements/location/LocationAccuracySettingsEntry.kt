@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TransitOutlineButton
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp spacing and button height for the Settings location-accuracy section.
 private val LocationAccuracyEntrySpacing = 6.dp
@@ -28,14 +30,14 @@ internal fun LocationAccuracySettingsEntry() {
     val location = LocalPlannerLocation.current
     var opened by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(LocationAccuracyEntrySpacing)) {
-        Text("Location accuracy", color = TransitComplementary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.loc_accuracy_title), color = TransitComplementary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(
-            location?.accuracyMonitor?.state?.let(::locationPermissionLabel) ?: "Live location is available on Android.",
+            location?.accuracyMonitor?.state?.let { locationPermissionLabel(it) } ?: stringResource(Res.string.loc_android_available),
             color = TransitComplementary,
             fontSize = 14.sp,
         )
         TransitOutlineButton(
-            "Improve location accuracy",
+            stringResource(Res.string.loc_improve),
             onClick = { opened = true },
             height = LocationAccuracyEntryButtonHeight,
             fontSize = 15.sp,

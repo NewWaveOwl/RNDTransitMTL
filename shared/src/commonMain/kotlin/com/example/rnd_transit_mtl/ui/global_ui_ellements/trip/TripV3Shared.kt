@@ -38,6 +38,9 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.displayLabel
 
 // Layout settings — dp dimensions shared across the V3 trip screens.
 internal val V3SectionPadding = 16.dp
@@ -114,7 +117,7 @@ internal fun V3Heading(
                     .clickable(
                         enabled = enabled,
                         role = Role.Button,
-                        onClickLabel = "Return to main",
+                        onClickLabel = stringResource(Res.string.v3_return_to_main),
                         onClick = onGo,
                     ),
                 contentAlignment = Alignment.Center,
@@ -230,5 +233,6 @@ internal fun v3DistanceText(trip: Trip): String =
  * @param trip Trip whose transport modes are summarized.
  * @return Human-readable transport summary string.
  */
+@Composable
 internal fun v3TransportText(trip: Trip): String =
-    trip.selectedTransports.joinToString(" + ") { it.label }
+    trip.selectedTransports.map { it.displayLabel() }.joinToString(" + ")

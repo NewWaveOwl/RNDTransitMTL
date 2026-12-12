@@ -49,6 +49,8 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_down
 import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp limits for the saved-trip details map badge and bottom sheet.
 private val V3DetailsMaximumPanelHeight = 330.dp
@@ -158,7 +160,7 @@ private fun TripDetailsMapSection(
             shape = RoundedCornerShape(V3DetailsBadgeCornerRadius),
         ) {
             Text(
-                "Saved trip · #${trip.id.value.takeLast(3)}",
+                stringResource(Res.string.details_saved_trip_reference, trip.id.value.takeLast(3)),
                 color = TransitMain,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(V3DetailsBadgeInnerPadding),
@@ -167,7 +169,7 @@ private fun TripDetailsMapSection(
 
         if (!liveMap) {
             Text(
-                "© OpenStreetMap contributors · Sample map",
+                stringResource(Res.string.map_attribution_sample),
                 color = TransitComplementary,
                 fontSize = 10.sp,
                 modifier = Modifier
@@ -207,6 +209,7 @@ private fun TripDetailsSummaryPanel(
     onRetryGroup: (() -> Unit)?,
 ) {
     var expanded by rememberSaveable(trip.id.value) { mutableStateOf(true) }
+    val textExpanded = stringResource(if (expanded) Res.string.nav_expanded else Res.string.nav_collapsed)
     Column(
         Modifier
             .fillMaxWidth()
@@ -216,11 +219,11 @@ private fun TripDetailsSummaryPanel(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth()
-                .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+                .semantics { stateDescription = textExpanded }
                 .clickable(
                     enabled = enabled,
                     role = Role.Button,
-                    onClickLabel = if (expanded) "Collapse trip information" else "Expand trip information",
+                    onClickLabel = stringResource(if (expanded) Res.string.details_collapse_info else Res.string.details_expand_info),
                     onClick = { expanded = !expanded },
                 ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -236,7 +239,7 @@ private fun TripDetailsSummaryPanel(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    "${trip.plannedMinutes} min · ${v3DistanceText(trip)}",
+                    stringResource(Res.string.details_minutes_distance, trip.plannedMinutes, v3DistanceText(trip)),
                     color = TransitWhite,
                     fontSize = 18.sp,
                 )
@@ -255,29 +258,29 @@ private fun TripDetailsSummaryPanel(
             ) {
                 val cancelled = trip.status == TripStatus.Cancelled
                 Text(
-                    "${if (cancelled) "Cancelled" else "Completed"} · $completedLabel",
+                    stringResource(if (cancelled) Res.string.details_status_cancelled else Res.string.details_status_completed, completedLabel),
                     color = TransitSelected,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(v3TransportText(trip), color = TransitWhite, fontSize = 18.sp)
                 GroupTripSection(
                     state = groupSection,
-                    title = "Travelled with",
+                    title = stringResource(Res.string.details_travelled_with),
                     contentColor = TransitWhite,
                     onRetry = onRetryGroup,
                 )
-                if (onTripSettings != null) V3Button("Trip settings", onTripSettings, enabled, true)
+                if (onTripSettings != null) V3Button(stringResource(Res.string.details_trip_settings), onTripSettings, enabled, true)
                 val review = trip.review
                 if (!cancelled) TripReviewSummary(review = review, linksEnabled = enabled)
 
                 V3Error(errorMessage)
                 if (onReview != null) {
-                    V3Button(if (review == null) "Review trip" else "Edit review", onReview, enabled)
+                    V3Button(stringResource(if (review == null) Res.string.web_review_trip else Res.string.history_edit_review), onReview, enabled)
                 }
-                if (onDeleteReview != null) V3Button("Delete review", onDeleteReview, enabled, true)
-                V3Button("Repeat as a new trip", onRepeat, enabled)
-                V3Button("Edit a copy of these settings", onEditCopy, enabled, true)
-                Text("Repeat and edit a copy create new trips.", color = TransitWhite, fontSize = 12.sp)
+                if (onDeleteReview != null) V3Button(stringResource(Res.string.details_delete_review), onDeleteReview, enabled, true)
+                V3Button(stringResource(Res.string.details_repeat), onRepeat, enabled)
+                V3Button(stringResource(Res.string.details_edit_copy), onEditCopy, enabled, true)
+                Text(stringResource(Res.string.details_repeat_note), color = TransitWhite, fontSize = 12.sp)
             }
         }
     }
