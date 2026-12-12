@@ -149,7 +149,7 @@ fun ActiveMapContent(
     } else {
         userPosition != null
     }
-    val reference = trip.id.value.takeLast(3)
+    val reference = trip.title ?: "unnamed"
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
     val positionLabel = resolvePositionLabel(sampleStateLabel, simulationEnabled, locationState, userPosition, browser)
 
@@ -284,7 +284,7 @@ fun ActiveMapContent(
                         shape = RoundedCornerShape(ActiveMapBadgeCornerRadius),
                     ) {
                         Text(
-                            (if (simulationEnabled) "Sample trip · #$reference" else "Trip · #$reference") +
+                            (if (simulationEnabled) "Sample trip · $reference" else "Trip · $reference") +
                                 positionLabel?.let { " · $it" }.orEmpty(),
                             color = TransitMain,
                             fontSize = 12.sp,

@@ -172,7 +172,7 @@ internal fun TripProposalContent(
                 )
                 Surface(shape = RoundedCornerShape(16.dp), color = TransitWhite) {
                     Text(
-                        text = "${if (trip.routedDurationSeconds != null) "Generated trip" else "Sample trip"} · #${trip.id.value.takeLast(3)}",
+                        text = "${if (trip.routedDurationSeconds != null) "Generated trip" else "Sample trip"} · ${trip.title}",
                         color = TransitMain,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,

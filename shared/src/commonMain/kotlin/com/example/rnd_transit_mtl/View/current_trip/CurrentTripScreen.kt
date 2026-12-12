@@ -269,6 +269,8 @@ fun CurrentTripScreen(
                     enabled = actionsEnabled,
                     modifier = modifier,
                     errorMessage = operationMessage,
+                    tripTitle = completedTrip.journey.outboundTripId
+                        ?.let(tripsStore::findTrip)?.title ?: completedTrip.title,
                 )
             } else {
                 TripReturnFlowContent(

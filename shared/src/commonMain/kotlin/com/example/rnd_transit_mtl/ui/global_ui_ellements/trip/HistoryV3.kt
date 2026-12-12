@@ -156,7 +156,7 @@ private fun HistoryV3Row(
             verticalArrangement = Arrangement.spacedBy(HistoryRowTextSpacing),
         ) {
             Text(
-                "${row.title} · #${row.id.value.takeLast(3)}",
+                row.title,
                 color = TransitWhite,
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,

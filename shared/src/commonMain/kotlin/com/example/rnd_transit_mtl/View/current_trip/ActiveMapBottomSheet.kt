@@ -158,7 +158,7 @@ internal fun ActiveMapBottomSheet(
                     )
                 }
                 Text(
-                    "${if (isReturn) "Return trip" else "Current trip"} · #$reference",
+                    "${if (isReturn) "Return trip" else "Current trip"} · $reference",
                     color = TransitWhite,
                     fontSize = 14.sp,
                 )

@@ -99,7 +99,7 @@ internal fun WebActiveTripContent(trip: Trip, progress: Float, retainedMapProgre
             }
         }
     }
-    if (cancel && !completed) CancelTripConfirmationDialog(reference = trip.id.value.takeLast(3),alwaysSaveCancellation = com.example.rnd_transit_mtl.data.trips.LocalCloudTrips.current != null,
+    if (cancel && !completed) CancelTripConfirmationDialog(reference = trip.title,alwaysSaveCancellation = com.example.rnd_transit_mtl.data.trips.LocalCloudTrips.current != null,
         actionsEnabled = enabled,onConfirmCancel = { cancel = false; onCancel(it) },onDismiss = { cancel = false })
     if (finish && !completed) FinishTripConfirmationDialog(isReturnTrip = trip.journey?.kind == TripJourneyKind.Return,actionsEnabled = enabled,onConfirmFinish = { finish = false; onFinish() },onDismiss = { finish = false })
 }

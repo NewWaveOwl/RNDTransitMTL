@@ -41,7 +41,7 @@ enum class FeedbackChoice {
 /**
  * Target-feedback form. Keep its live entry disabled until target-based persistence and navigation are connected.
  *
- * @param tripReference Short display suffix identifying the parent trip.
+ * @param tripTitle Name of the parent trip.
  * @param targetTitle Name of the route leg or attraction being rated.
  * @param targetDescription Supporting description of the rated target.
  * @param choice Current selected sentiment choice.
@@ -56,7 +56,7 @@ enum class FeedbackChoice {
  */
 @Composable
 fun FeedbackV3(
-    tripReference: String,
+    tripTitle: String,
     targetTitle: String,
     targetDescription: String,
     choice: FeedbackChoice,
@@ -72,7 +72,7 @@ fun FeedbackV3(
     V3Page(modifier) {
         V3Heading(
             title = "Trip feedback",
-            subtitle = "Trip #$tripReference · Saved route is unchanged",
+            subtitle = "$tripTitle · Saved route is unchanged",
             onGo = onGo,
             enabled = enabled,
         )
