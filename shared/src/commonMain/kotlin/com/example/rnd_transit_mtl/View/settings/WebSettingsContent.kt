@@ -14,6 +14,8 @@ import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.data.authentication.*
 import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.ui.theme.*
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 @Composable
 internal fun WebSettingsContent(state: SettingsUIState,password: String,
@@ -21,20 +23,21 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,
     val nav = LocalNavigator.current
     val session = LocalAccountSession.current as? AccountSession.SignedIn
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle("Settings",1f,false)
+        PageTitle(stringResource(Res.string.settings_title),1f,false)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(24.dp),verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Text("Account",fontSize = 26.sp,fontWeight = FontWeight.Bold)
-                SettingsTextField("Display name",state.username,onName)
-                session?.email?.let { Text("Email"); Text(it) }
+                Text(stringResource(Res.string.settings_account),fontSize = 26.sp,fontWeight = FontWeight.Bold)
+                SettingsTextField(stringResource(Res.string.settings_display_name),state.username,onName)
+                session?.email?.let { Text(stringResource(Res.string.settings_email)); Text(it) }
                 HorizontalDivider()
-                SettingsTextField("New password",password,onPassword,isPassword = true)
-                Button(onClick = onSave,enabled = state.username.isNotBlank() && state.saveStatus != SaveStatus.Saving) { Text(if(state.saveStatus == SaveStatus.Saving) "Saving…" else "Save changes") }
-                if(state.saveStatus == SaveStatus.Saved) Text("Changes saved")
-                if(state.saveStatus == SaveStatus.Failed) Text("Couldn’t save. Check your connection and retry.",color = MaterialTheme.colorScheme.error)
+                SettingsTextField(stringResource(Res.string.settings_new_password),password,onPassword,isPassword = true)
+                Button(onClick = onSave,enabled = state.username.isNotBlank() && state.saveStatus != SaveStatus.Saving) { Text(stringResource(if(state.saveStatus == SaveStatus.Saving) Res.string.settings_saving else Res.string.settings_save_changes)) }
+                if(state.saveStatus == SaveStatus.Saved) Text(stringResource(Res.string.settings_changes_saved))
+                if(state.saveStatus == SaveStatus.Failed) Text(stringResource(Res.string.settings_save_failed),color = MaterialTheme.colorScheme.error)
                 HorizontalDivider()
-                OutlinedButton(onClick = onPlanner) { Text("Open trip preferences") }
-                OutlinedButton(onClick = { nav.navigate(ProfileScreenKey) }) { Text("View profile") }
+                LanguageSetting()
+                OutlinedButton(onClick = onPlanner) { Text(stringResource(Res.string.settings_open_trip_preferences)) }
+                OutlinedButton(onClick = { nav.navigate(ProfileScreenKey) }) { Text(stringResource(Res.string.settings_view_profile)) }
             }
         }
     }

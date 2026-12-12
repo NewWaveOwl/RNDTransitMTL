@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings -->
+    <string name="settings_title">Paramètres</string>
+    <string name="settings_open_trip_preferences">Ouvrir les préférences de trajet</string>
+    <string name="settings_display_name">Nom affiché</string>
+    <string name="settings_new_password">Nouveau mot de passe</string>
+    <string name="settings_saving">Enregistrement…</string>
+    <string name="settings_save_changes">Enregistrer</string>
+    <string name="settings_changes_saved">Modifications enregistrées.</string>
+    <string name="settings_save_failed">Impossible d’enregistrer vos modifications. Vérifiez votre connexion et réessayez.</string>
+    <string name="settings_guest_sign_in_hint">Connectez-vous pour gérer les paramètres du compte.</string>
+    <string name="settings_sign_in">Se connecter</string>
+    <string name="settings_shake_to_open_compass">Secouer pour ouvrir la boussole</string>
+    <string name="settings_account">Compte</string>
+    <string name="settings_email">Courriel</string>
+    <string name="settings_view_profile">Voir le profil</string>
+    <string name="settings_language">Langue</string>
+    <string name="settings_language_system">Langue de l’appareil</string>
+</resources>

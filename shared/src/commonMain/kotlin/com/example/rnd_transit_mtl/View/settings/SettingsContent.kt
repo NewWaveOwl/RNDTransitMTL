@@ -39,6 +39,17 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.location.LocationAccur
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import com.example.rnd_transit_mtl.ui.language.AppLanguage
+import com.example.rnd_transit_mtl.ui.language.LocalAppLanguage
+import com.example.rnd_transit_mtl.ui.language.LocalAppLanguageChange
+import com.example.rnd_transit_mtl.ui.theme.TransitSelected
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dimensions in dp from SettingsUIDesign.png (412 px reference width).
 private val SettingsHorizontalPadding = 16.dp
@@ -47,6 +58,8 @@ private val SettingsSectionSpacing = 16.dp
 private val SettingsFieldMinimumHeight = 66.dp
 private val SettingsFieldCornerRadius = 16.dp
 private val SettingsButtonHeight = 52.dp
+private val LanguageChipMinimumHeight = 44.dp
+private val LanguageChipCornerRadius = 14.dp
 
 /**
  * Stateless Settings layout, previewable without a ViewModel.
@@ -85,7 +98,7 @@ internal fun SettingsContent(
             verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
         ) {
             Text(
-                "Settings",
+                stringResource(Res.string.settings_title),
                 color = TransitComplementary,
                 fontSize = 28.sp,
                 lineHeight = 36.sp,
@@ -94,8 +107,10 @@ internal fun SettingsContent(
 
             CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
 
+            LanguageSetting()
+
             TransitOutlineButton(
-                "Open trip preferences",
+                stringResource(Res.string.settings_open_trip_preferences),
                 onClick = onOpenTripPreferences,
                 height = SettingsButtonHeight,
                 fontSize = 15.sp,
@@ -103,13 +118,13 @@ internal fun SettingsContent(
 
             LocationAccuracySettingsEntry()
 
-            SettingsTextField("Display name", state.username, onUsernameChange)
+            SettingsTextField(stringResource(Res.string.settings_display_name), state.username, onUsernameChange)
 
-            SettingsTextField("New password", newPassword, onNewPasswordChange, isPassword = true)
+            SettingsTextField(stringResource(Res.string.settings_new_password), newPassword, onNewPasswordChange, isPassword = true)
 
             val saving = state.saveStatus == SaveStatus.Saving
             TransitFilledButton(
-                if (saving) "Saving…" else "Save changes",
+                stringResource(if (saving) Res.string.settings_saving else Res.string.settings_save_changes),
                 onClick = onSave,
                 height = SettingsButtonHeight,
                 fontSize = 15.sp,
@@ -118,14 +133,14 @@ internal fun SettingsContent(
 
             when (state.saveStatus) {
                 SaveStatus.Saved -> Text(
-                    "Changes saved.",
+                    stringResource(Res.string.settings_changes_saved),
                     color = TransitComplementary,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                 )
 
                 SaveStatus.Failed -> Text(
-                    "Couldn’t save your changes. Check your connection and try again.",
+                    stringResource(Res.string.settings_save_failed),
                     color = MaterialTheme.colorScheme.error,
                     fontSize = 13.sp,
                 )
@@ -159,21 +174,23 @@ internal fun GuestSettingsContent(
             verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
         ) {
             Text(
-                "Settings",
+                stringResource(Res.string.settings_title),
                 color = TransitComplementary,
                 fontSize = 28.sp,
                 lineHeight = 36.sp,
                 fontWeight = FontWeight.Bold,
             )
             CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
+
+            LanguageSetting()
             Text(
-                "Sign in to manage account settings.",
+                stringResource(Res.string.settings_guest_sign_in_hint),
                 color = TransitComplementary,
                 fontSize = 15.sp,
                 lineHeight = 22.sp,
             )
             TransitOutlineButton(
-                "Sign in",
+                stringResource(Res.string.settings_sign_in),
                 onClick = onSignIn,
                 height = SettingsButtonHeight,
                 fontSize = 15.sp,
@@ -192,13 +209,69 @@ private fun CompassShakeSetting(enabled: Boolean, onEnabledChange: (Boolean) -> 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Shake to open Compass",
+            stringResource(Res.string.settings_shake_to_open_compass),
             modifier = Modifier.weight(1f),
             color = TransitComplementary,
             style = MaterialTheme.typography.bodyLarge,
         )
         Switch(checked = enabled, onCheckedChange = null)
     }
+}
+
+/**
+ * Language picker: one radio chip per [AppLanguage]. Language names are written in
+ * their own language so a user can find theirs whatever the app is showing.
+ */
+@Composable
+internal fun LanguageSetting() {
+    val selected = LocalAppLanguage.current
+    val onSelect = LocalAppLanguageChange.current
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(Res.string.settings_language),
+            color = TransitComplementary,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AppLanguage.entries.forEach { language ->
+                val isSelected = language == selected
+                val shape = RoundedCornerShape(LanguageChipCornerRadius)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = LanguageChipMinimumHeight)
+                        .clip(shape)
+                        .background(if (isSelected) TransitSelected else TransitWhite, shape)
+                        .border(1.dp, TransitMain, shape)
+                        .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(language) }
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        language.displayName(),
+                        color = if (isSelected) TransitComplementary else TransitMain,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "English" and "Français" stay untranslated; only the system option follows the app language. */
+@Composable
+private fun AppLanguage.displayName(): String = when (this) {
+    AppLanguage.System -> stringResource(Res.string.settings_language_system)
+    AppLanguage.English -> "English"
+    AppLanguage.French -> "Français"
 }
 
 /**

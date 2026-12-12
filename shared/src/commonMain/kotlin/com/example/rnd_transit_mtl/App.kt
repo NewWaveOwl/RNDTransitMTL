@@ -88,6 +88,8 @@ import com.example.rnd_transit_mtl.state.trip.SessionTripsStores
 import com.example.rnd_transit_mtl.state.user.LocalNicknameSession
 import com.example.rnd_transit_mtl.state.user.appNicknameSession
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalSharedTransitMapHost
+import com.example.rnd_transit_mtl.ui.language.ProvideAppLanguage
+import com.example.rnd_transit_mtl.ui.language.LanguagePreference
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.DebugModeDialog
 import kotlinx.coroutines.CancellationException
@@ -137,6 +139,8 @@ internal fun App(
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
     val compassShake = remember { CompassShakePreference() }
+    // Built before any text is composed: it applies the saved language.
+    val language = remember { LanguagePreference() }
 
     var transportData by remember {
         mutableStateOf<TransportData?>(null)
@@ -249,7 +253,7 @@ internal fun App(
         mutableStateOf(identity)
     }
 
-    RNDTransitTheme {
+    ProvideAppLanguage(language) { RNDTransitTheme {
         key(identity) {
             val backStack = rememberNavBackStack(
                 backStackConfig,
@@ -507,7 +511,7 @@ internal fun App(
                 DebugModeDialog(debugMode)
             }
         }
-    }
+    } }
 }
 
 /** Hosts the parked shared map alongside the session-restoring indicator or authentication screen. */
