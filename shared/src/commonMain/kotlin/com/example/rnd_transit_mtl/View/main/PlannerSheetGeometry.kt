@@ -13,26 +13,8 @@ private const val PlannerPreferencesSheetTop = 100f
 private const val PlannerShortWindowTopFraction = 0.3f
 private const val PlannerGoCollapsedGap = 10f
 private const val PlannerGoPreferencesGap = 12f
-private const val PlannerMinimumFlingDpPerSecond = 180f
-private const val PlannerMaximumFlingDpPerSecond = 1400f
-private const val PlannerFlingTravelSeconds = 0.105f
 
 internal const val PLANNER_SHEET_ANIMATION_DURATION_MILLIS = 420
-internal const val PLANNER_SHEET_FLING_MILLIS = 330
-
-internal fun plannerSheetFlingTarget(
-    expansion: Float,
-    rangePx: Float,
-    velocityPxPerSecond: Float,
-    density: Float,
-): Float {
-    if (rangePx <= 0f || kotlin.math.abs(velocityPxPerSecond) < PlannerMinimumFlingDpPerSecond * density) {
-        return expansion
-    }
-    val maxVelocity = PlannerMaximumFlingDpPerSecond * density
-    val travel = velocityPxPerSecond.coerceIn(-maxVelocity, maxVelocity) * PlannerFlingTravelSeconds
-    return (expansion - travel / rangePx).coerceIn(0f, 1f)
-}
 
 /** Main is the initial overview. Routes remains readable in saved planner state from older builds. */
 internal enum class PlannerSheetPosition { Main, Routes, Preferences, Collapsed }
