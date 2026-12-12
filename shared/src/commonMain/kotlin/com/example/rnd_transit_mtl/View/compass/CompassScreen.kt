@@ -2,7 +2,6 @@ package com.example.rnd_transit_mtl.View.compass
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,42 +26,39 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
-import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
-import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
-import com.example.rnd_transit_mtl.data.location.LocationUpdate
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import kotlin.math.roundToInt
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.rnd_transit_mtl.View.main.TripSearchPanel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.rnd_transit_mtl.View.main.ProposalButton
+import com.example.rnd_transit_mtl.View.main.TripSearchPanel
 import com.example.rnd_transit_mtl.View.main.WildModeLabel
 import com.example.rnd_transit_mtl.View.main.WildModeRecovery
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
 import com.example.rnd_transit_mtl.data.generation.WildExploration
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 // Layout settings — dp padding, spacing, and maximum dial width for the compass presentation.
 private val CompassBodyHorizontalPadding = 28.dp
@@ -119,16 +115,7 @@ internal fun CompassScreen(
     val setControlsVisible = LocalSetCompassControlsVisible.current
     val plannerCompass = plannedMinutes != null
     val toggle by rememberUpdatedState { setControlsVisible?.invoke(!controlsVisible) }
-    val toggleControls = if (setControlsVisible != null && !searching) {
-        Modifier.pointerInput(Unit) {
-            detectTapGestures(onDoubleTap = { toggle() })
-        }.semantics {
-            onClick(label = if (controlsVisible) "Hide compass controls" else "Show compass controls") {
-                toggle()
-                true
-            }
-        }
-    } else Modifier
+    val showControlsToggle = setControlsVisible != null && !searching && onEndWildMode == null
     val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
     val browserPermissionHint = LocalBrowserLocationPermissionHint.current
@@ -180,7 +167,7 @@ internal fun CompassScreen(
         is CompassState.Direction -> if (state.northUp) "Device heading unavailable" else null
     }
 
-    Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding().then(toggleControls)) {
+    Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding()) {
         Column(
             Modifier
                 .weight(1f)
@@ -258,11 +245,11 @@ internal fun CompassScreen(
                 if (wildFromStart) Text("Bearing from starting point", color = TransitWhite, fontSize = 12.sp)
                 Text("Direction only. Follow marked trails.", color = TransitWhite, fontSize = 14.sp)
             }
-            if (!searching) {
-                Text(
-                    if (controlsVisible) "Double-tap to hide controls" else "Double-tap to show controls",
-                    color = TransitWhite.copy(alpha = 0.75f),
-                    fontSize = 12.sp,
+            if (showControlsToggle) {
+                CompassAction(
+                    label = if (controlsVisible) "Hide controls" else "Show controls",
+                    action = {toggle},
+                    modifier = Modifier,
                 )
             }
         }
