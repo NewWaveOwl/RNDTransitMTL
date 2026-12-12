@@ -112,14 +112,12 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
         }
     }
     val heading by freshHeadings.collectAsStateWithLifecycle(initialValue = null)
+    val northUp = heading == null
+    val dialDirection = normalizeBearing(guidance.bearing - (heading ?: 0.0)).toFloat()
     ReportCompassFeedbackState(when {
         distance == null -> CompassState.WaitingForLocation
         distance <= TRIP_ARRIVAL_TOLERANCE_METERS -> CompassState.Arrived(distance)
-        else -> CompassState.Direction(
-            distance,
-            normalizeBearing(guidance.bearing - (heading ?: 0.0)).toFloat(),
-            northUp = heading == null,
-        )
+        else -> CompassState.Direction(distance, dialDirection, northUp = northUp)
     })
     val browserActions = LocalBrowserPlannerActions.current
     val revealed = guidance.withinRevealDistance || trip.id.value in browserActions.revealedTripIds
@@ -141,7 +139,7 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
                     "Approximate location · Low accuracy"
                 } else guidance.sourceLabel
                 Text(sourceLabel, color = TransitWhite)
-                BrowserCompassPermissionButton(visible = heading == null)
+                BrowserCompassPermissionButton(visible = northUp)
                 playback?.onToggle?.let { toggle ->
                     Button(onClick = toggle) { Text(playback.actionLabel) }
                 }
@@ -150,11 +148,13 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
         }
         if (wide) Row(Modifier.fillMaxSize().padding(40.dp),verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { copy() }
-            Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { CompassDial(bearing,Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f)) }
+            Box(Modifier.weight(1f),contentAlignment = Alignment.Center) {
+                CompassDial(dialDirection, Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f), northUp = northUp)
+            }
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             copy()
-            CompassDial(bearing,Modifier.widthIn(max = 330.dp).fillMaxWidth().aspectRatio(1f))
+            CompassDial(dialDirection, Modifier.widthIn(max = 330.dp).fillMaxWidth().aspectRatio(1f), northUp = northUp)
         }
     }
 }
