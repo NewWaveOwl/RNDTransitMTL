@@ -17,6 +17,9 @@ import com.example.rnd_transit_mtl.model.trip.*
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.theme.*
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.displayLabel
 
 @Composable
 internal fun WebActiveTripContent(trip: Trip, progress: Float, retainedMapProgress: Float, enabled: Boolean,onFinish: () -> Unit,
@@ -46,28 +49,28 @@ internal fun WebActiveTripContent(trip: Trip, progress: Float, retainedMapProgre
                 followPosition = true
                 recenter++
                 if (!simulation) onLocation()
-            }, Modifier.align(Alignment.BottomEnd).padding(16.dp), description = "Recenter on current position")
+            }, Modifier.align(Alignment.BottomEnd).padding(16.dp), description = stringResource(Res.string.recenter_on_position))
         }
         Column(Modifier.fillMaxWidth().heightIn(max = 330.dp)) {
             BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp)) {
                 val wide = maxWidth >= 800.dp
                 val summary: @Composable () -> Unit = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Your trip",color = TransitMain,fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.web_your_trip),color = TransitMain,fontWeight = FontWeight.Bold)
                         Text(trip.title,fontSize = 32.sp,lineHeight = 38.sp,fontWeight = FontWeight.Bold)
-                        Text("${trip.plannedMinutes} min · ${(trip.distanceKm*10).roundToInt()/10.0} km · " + trip.selectedTransports.joinToString(" + ") { it.label })
+                        Text(stringResource(Res.string.web_trip_summary, trip.plannedMinutes, "${(trip.distanceKm*10).roundToInt()/10.0}", trip.selectedTransports.map { it.displayLabel() }.joinToString(" + ")))
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
-                                Text("Travel time", fontSize = 14.sp)
-                                Text("${trip.routedDurationSeconds?.let { (it + 59) / 60 } ?: trip.plannedMinutes} min", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(Res.string.web_travel_time), fontSize = 14.sp)
+                                Text(stringResource(Res.string.duration_min, trip.routedDurationSeconds?.let { ((it + 59) / 60).toInt() } ?: trip.plannedMinutes), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             }
                             Column(Modifier.weight(1f)) {
-                                Text("Distance", fontSize = 14.sp)
-                                Text("${(trip.distanceKm * 10).roundToInt() / 10.0} km", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(Res.string.stat_distance), fontSize = 14.sp)
+                                Text(stringResource(Res.string.distance_km, "${(trip.distanceKm * 10).roundToInt() / 10.0}"), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Text(listOfNotNull("${(progress * 100).toInt()}%", "Sample trip".takeIf { simulation }, positionLabel)
+                        Text(listOfNotNull("${(progress * 100).toInt()}%", stringResource(Res.string.proposal_sample_trip).takeIf { simulation }, positionLabel)
                             .joinToString(" · "), fontSize = 12.sp)
                         LinearProgressIndicator(progress = { progress },color = TransitMain,trackColor = TransitSelected.copy(alpha = 0.3f),modifier = Modifier.fillMaxWidth())
                     }
@@ -84,16 +87,16 @@ internal fun WebActiveTripContent(trip: Trip, progress: Float, retainedMapProgre
                 else Column(verticalArrangement = Arrangement.spacedBy(20.dp)) { summary(); itinerary() }
             }
             FlowRow(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (overview) Button(onClick = onResume, enabled = enabled) { Text("Resume trip") }
+                if (overview) Button(onClick = onResume, enabled = enabled) { Text(stringResource(Res.string.planner_resume_trip)) }
                 else {
-                    OutlinedButton(onClick = onInfo, enabled = enabled) { Text("Trip information") }
+                    OutlinedButton(onClick = onInfo, enabled = enabled) { Text(stringResource(Res.string.trip_information)) }
                     if (simulation || trip.journey?.kind == TripJourneyKind.Return || completed) {
                         Button(onClick = { if (completed) onFinish() else finish = true }, enabled = enabled) {
-                            Text(if (completed) "Review trip" else "Finish trip")
+                            Text(stringResource(if (completed) Res.string.web_review_trip else Res.string.trip_finish))
                         }
                     }
                     if (!completed) {
-                        OutlinedButton(onClick = { cancel = true }, enabled = enabled) { Text("Cancel trip") }
+                        OutlinedButton(onClick = { cancel = true }, enabled = enabled) { Text(stringResource(Res.string.web_cancel_trip)) }
                     }
                 }
             }

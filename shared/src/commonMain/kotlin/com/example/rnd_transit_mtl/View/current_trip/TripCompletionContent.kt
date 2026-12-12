@@ -47,6 +47,10 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_distance_chevron
 import rnd_transit_mtl.shared.generated.resources.rnd_trip_complete
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.transportLabel
+import com.example.rnd_transit_mtl.model.ids.TransportId
 
 // Layout settings — exact completion metrics and controls from Figma 371:2239 / 380:2800.
 // Shared action button height is defined in TripFlowButton.kt; arrival animation timing in TripJourneySheet.kt.
@@ -100,13 +104,13 @@ internal fun TripCompletionContent(
         modifier = modifier,
         entranceProgress = motion.value,
         collapsedContent = {
-            Text("Adventure complete!", color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.completion_title), color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
                 "${journeyDistance(statistics.distanceKm)} · ${journeyMinutes(statistics.durationSeconds)} · Trip #${trip.id.value.takeLast(3)} saved",
                 color = TransitWhite,
                 fontSize = 12.sp,
             )
-            Text("Drag up for trip stats and return options", color = TransitWhite, fontSize = 10.sp)
+            Text(stringResource(Res.string.completion_drag_up), color = TransitWhite, fontSize = 10.sp)
         },
         overlay = { ArrivalCelebration(motion.value, Modifier.align(Alignment.TopCenter)) },
     ) {
@@ -120,18 +124,18 @@ internal fun TripCompletionContent(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        "Adventure complete!",
+                        stringResource(Res.string.completion_title),
                         color = TransitWhite,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
                     )
-                    Text("Trip #${trip.id.value.takeLast(3)} · Destination reached", color = TransitWhite, fontSize = 12.sp)
+                    Text(stringResource(Res.string.completion_reached, trip.id.value.takeLast(3)), color = TransitWhite, fontSize = 12.sp)
                 }
             }
             CompletionMetrics(trip, statistics, enabled)
         }
-        if (syncPending) Text("Saved on this device; cloud sync pending.", color = TransitWhite, fontSize = 12.sp)
+        if (syncPending) Text(stringResource(Res.string.completion_sync_pending), color = TransitWhite, fontSize = 12.sp)
         if (!errorMessage.isNullOrBlank()) {
             Text(
                 errorMessage,
@@ -142,12 +146,12 @@ internal fun TripCompletionContent(
         }
         if (returnControls != null) {
             returnControls()
-            TripFlowButton("Trip Review", onReview, enabled, secondary = true)
-            Text("Review now to finish the trip without returning.", color = TransitWhite, fontSize = 12.sp)
+            TripFlowButton(stringResource(Res.string.trip_review), onReview, enabled, secondary = true)
+            Text(stringResource(Res.string.completion_review_now), color = TransitWhite, fontSize = 12.sp)
         } else {
-            TripFlowButton("Trip Review", onReview, enabled)
-            TripFlowButton("Skip review — view history", onSkipToHistory, enabled, secondary = true)
-            TripFlowButton("Plan another adventure", onPlanAnother, enabled, secondary = true)
+            TripFlowButton(stringResource(Res.string.trip_review), onReview, enabled)
+            TripFlowButton(stringResource(Res.string.completion_skip_review), onSkipToHistory, enabled, secondary = true)
+            TripFlowButton(stringResource(Res.string.completion_plan_another), onPlanAnother, enabled, secondary = true)
         }
     }
 }
@@ -161,12 +165,12 @@ private fun CompletionMetrics(trip: Trip, statistics: TripCompletionStatistics, 
             Box(Modifier.weight(1f)) {
                 CompletionMetric(
                     value = journeyDistance(statistics.distanceKm),
-                    label = "Distance",
-                    detail = "Tap for breakdown",
+                    label = stringResource(Res.string.stat_distance),
+                    detail = stringResource(Res.string.stat_tap_breakdown),
                     modifier = Modifier.fillMaxWidth().clickable(
                         enabled = enabled,
                         role = Role.Button,
-                        onClickLabel = "Distance by transport",
+                        onClickLabel = stringResource(Res.string.stat_distance_by_transport),
                     ) { expanded = true },
                 )
                 Image(
@@ -184,13 +188,16 @@ private fun CompletionMetrics(trip: Trip, statistics: TripCompletionStatistics, 
                         Modifier.width(CompletionBreakdownWidth).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Distance by transport", color = TransitComplementary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text(stringResource(Res.string.stat_distance_by_transport), color = TransitComplementary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         statistics.distanceByTransportKm.forEach { (id, distance) ->
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
-                                    trip.selectedTransports.firstOrNull {
-                                        it.id.value == id || id == "walk" && it.id.value == "walking"
-                                    }?.label ?: id,
+                                    transportLabel(
+                                        TransportId(id),
+                                        trip.selectedTransports.firstOrNull {
+                                            it.id.value == id || id == "walk" && it.id.value == "walking"
+                                        }?.label ?: id,
+                                    ),
                                     color = TransitComplementary,
                                     fontSize = 14.sp,
                                 )
@@ -199,32 +206,32 @@ private fun CompletionMetrics(trip: Trip, statistics: TripCompletionStatistics, 
                         }
                         HorizontalDivider(color = TransitComplementary.copy(alpha = 0.2f))
                         Text(
-                            "Total ${journeyDistance(statistics.distanceKm)}",
+                            stringResource(Res.string.completion_total, journeyDistance(statistics.distanceKm)),
                             color = TransitComplementary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                         )
-                        Text("Only modes used in this trip are shown.", color = TransitComplementary, fontSize = 10.sp)
+                        Text(stringResource(Res.string.stat_only_used_modes), color = TransitComplementary, fontSize = 10.sp)
                     }
                 }
             }
-            CompletionMetric(journeyMinutes(statistics.durationSeconds), "Time", "Route estimate", Modifier.weight(1f))
+            CompletionMetric(journeyMinutes(statistics.durationSeconds), stringResource(Res.string.stat_time), stringResource(Res.string.stat_route_estimate), Modifier.weight(1f))
             CompletionMetric(
                 "≈ ${statistics.walkingSteps}",
-                "Walking steps",
-                "Estimated · ${journeyDistance(statistics.walkingDistanceKm)}",
+                stringResource(Res.string.stat_walking_steps),
+                stringResource(Res.string.completion_estimated_distance, journeyDistance(statistics.walkingDistanceKm)),
                 Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(CompletionMetricGap)) {
-            CompletionMetric(journeyMinutes(statistics.walkingSeconds), "Walking time", "Estimated on foot", Modifier.weight(1f))
+            CompletionMetric(journeyMinutes(statistics.walkingSeconds), stringResource(Res.string.stat_walking_time), stringResource(Res.string.stat_estimated_on_foot), Modifier.weight(1f))
             CompletionMetric(
                 statistics.averageSpeedKmh?.let { "${(it * 10).roundToInt() / 10.0} km/h" } ?: "—",
-                "Average speed",
-                "Route estimate",
+                stringResource(Res.string.stat_average_speed),
+                stringResource(Res.string.stat_route_estimate),
                 Modifier.weight(1f),
             )
-            CompletionMetric("—", "Fastest speed", "Not recorded", Modifier.weight(1f))
+            CompletionMetric("—", stringResource(Res.string.stat_fastest_speed), stringResource(Res.string.stat_not_recorded), Modifier.weight(1f))
         }
     }
 }

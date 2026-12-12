@@ -40,6 +40,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetTopPaddi
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp padding, spacing, and drag-handle sizing for the active trip sheet.
 private val ActiveSheetHorizontalPadding = 16.dp
@@ -100,6 +102,8 @@ internal fun ActiveMapBottomSheet(
     onShowInformation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textPanel = stringResource(Res.string.trip_progress_panel)
+    val textPanelOpen = stringResource(Res.string.percent_open, (panelExpansion * 100).roundToInt())
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -115,8 +119,8 @@ internal fun ActiveMapBottomSheet(
                 enabled = mapInteractive,
             )
             .semantics {
-                contentDescription = "Trip progress panel"
-                stateDescription = "${(panelExpansion * 100).roundToInt()} percent open"
+                contentDescription = textPanel
+                stateDescription = textPanelOpen
             },
     ) {
         // Keep the full sheet below the viewport as it is pulled down, leaving only its handle.
@@ -141,7 +145,7 @@ internal fun ActiveMapBottomSheet(
             ) {
                 if (mainOverview) {
                     Text(
-                        "Your adventure is still running",
+                        stringResource(Res.string.trip_still_running),
                         color = TransitWhite,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
@@ -151,22 +155,22 @@ internal fun ActiveMapBottomSheet(
                 val isReturn = trip.journey?.kind == TripJourneyKind.Return
                 if (isReturn) {
                     Text(
-                        "Returning to your start",
+                        stringResource(Res.string.trip_returning),
                         color = TransitWhite,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Text(
-                    "${if (isReturn) "Return trip" else "Current trip"} · #$reference",
+                    stringResource(if (isReturn) Res.string.trip_return_reference else Res.string.trip_current_reference, reference),
                     color = TransitWhite,
                     fontSize = 14.sp,
                 )
                 if (locationState == TripLocationState.NotTracking) {
-                    Text("Trip progress paused", color = TransitWhite, fontSize = 14.sp)
+                    Text(stringResource(Res.string.trip_progress_paused), color = TransitWhite, fontSize = 14.sp)
                 }
                 if (locationState == TripLocationState.Waiting) {
-                    Text("Finding your location", color = TransitWhite, fontSize = 14.sp)
+                    Text(stringResource(Res.string.trip_finding_location), color = TransitWhite, fontSize = 14.sp)
                 }
                 EstimatedTripProgress(trip, fraction)
 
@@ -180,12 +184,12 @@ internal fun ActiveMapBottomSheet(
 
                 if (mainOverview) {
                     TripActionButton(
-                        label = "Resume current trip",
+                        label = stringResource(Res.string.trip_resume_current),
                         enabled = actionsEnabled,
                         onClick = onResume,
                     )
                     Text(
-                        "Finish or cancel this trip before generating another.",
+                        stringResource(Res.string.trip_finish_before_new),
                         color = TransitWhite,
                         fontSize = 12.sp,
                     )
@@ -194,9 +198,9 @@ internal fun ActiveMapBottomSheet(
                         if (completed || simulationEnabled || isReturn) {
                             TripActionButton(
                                 label = when {
-                                    completed -> "Review trip"
-                                    isReturn -> "I'm back at the start"
-                                    else -> "Finish trip"
+                                    completed -> stringResource(Res.string.web_review_trip)
+                                    isReturn -> stringResource(Res.string.trip_back_at_start)
+                                    else -> stringResource(Res.string.trip_finish)
                                 },
                                 enabled = actionsEnabled,
                                 onClick = onPrimaryFinishAction,
@@ -204,7 +208,7 @@ internal fun ActiveMapBottomSheet(
                             )
                         }
                         TripActionButton(
-                            label = "Cancel",
+                            label = stringResource(Res.string.action_cancel),
                             secondary = true,
                             enabled = actionsEnabled && !completed,
                             onClick = onRequestCancel,
@@ -212,7 +216,7 @@ internal fun ActiveMapBottomSheet(
                         )
                     }
                     TextButton(onClick = onShowInformation, enabled = actionsEnabled) {
-                        Text("Trip information", color = TransitWhite)
+                        Text(stringResource(Res.string.trip_information), color = TransitWhite)
                     }
                 }
             }

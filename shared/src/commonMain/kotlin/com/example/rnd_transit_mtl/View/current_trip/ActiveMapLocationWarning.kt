@@ -2,6 +2,8 @@ package com.example.rnd_transit_mtl.View.current_trip
 
 import androidx.compose.runtime.Composable
 import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — warning card padding and styling are owned by TripWarning.kt.
 
@@ -18,28 +20,28 @@ internal fun ActiveMapLocationWarning(
 ) {
     when (locationState) {
         TripLocationState.Stale -> TripWarning(
-            title = "Location is not updating",
-            detail = staleMessage ?: "No fresh location reading for over 30 seconds. Route remains available.",
+            title = stringResource(Res.string.location_not_updating_long),
+            detail = staleMessage ?: stringResource(Res.string.location_stale_detail),
         )
 
         TripLocationState.Missing -> TripWarning(
-            title = "Location unavailable",
-            detail = "Your saved route remains available.",
+            title = stringResource(Res.string.location_unavailable),
+            detail = stringResource(Res.string.location_route_available),
         )
 
         TripLocationState.Sample, TripLocationState.Live -> {
             if (staleMessage != null) {
                 TripWarning(
-                    title = if (locationState == TripLocationState.Sample) "Location not updating" else "Check your route",
+                    title = if (locationState == TripLocationState.Sample) stringResource(Res.string.location_not_updating) else stringResource(Res.string.location_check_route),
                     detail = staleMessage,
                 )
             }
         }
 
         TripLocationState.PermissionDenied -> TripWarning(
-            title = "Location permission needed",
-            detail = browserLocationPermissionHint()?.let { "$it Then tap recenter." }
-                ?: "Tap recenter to allow location access.",
+            title = stringResource(Res.string.location_permission_needed),
+            detail = browserLocationPermissionHint()?.let { stringResource(Res.string.location_hint_then_recenter, it) }
+                ?: stringResource(Res.string.location_tap_recenter),
         )
 
         TripLocationState.NotTracking,

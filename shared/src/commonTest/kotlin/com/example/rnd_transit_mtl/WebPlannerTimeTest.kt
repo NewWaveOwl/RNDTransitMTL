@@ -1,4 +1,5 @@
 package com.example.rnd_transit_mtl
+import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.View.compass.*
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import kotlin.test.*
@@ -20,15 +21,15 @@ class WebPlannerTimeTest {
         assertTrue(lastKnown.distanceMetersTo(destination) > 1_000)
         val stale = webCompassGuidance(trip, lastKnown, fresh = false)
         assertEquals(compassBearing(lastKnown, destination), stale.bearing)
-        assertEquals("Showing the direction from your last known location", stale.sourceLabel)
-        assertEquals("Destination revealed", stale.proximityLabel(revealed = true))
+        assertEquals(Res.string.compass_from_last_known, stale.sourceLabel)
+        assertEquals(Res.string.compass_revealed, stale.proximityLabel(revealed = true))
         assertFalse(webCompassGuidance(trip, destination, fresh = false).withinRevealDistance)
         val freshFar = webCompassGuidance(trip, lastKnown, fresh = true)
-        assertEquals("Destination revealed", freshFar.proximityLabel(revealed = true))
+        assertEquals(Res.string.compass_revealed, freshFar.proximityLabel(revealed = true))
         val near = webCompassGuidance(trip, destination, fresh = true)
-        assertEquals("You’re within 250 m", near.proximityLabel(revealed = true))
+        assertEquals(Res.string.compass_within_reveal, near.proximityLabel(revealed = true))
         val missing = webCompassGuidance(trip, null, fresh = false)
         assertEquals(compassBearing(trip.origin.point, destination), missing.bearing)
-        assertEquals("Showing the direction from your starting point", missing.sourceLabel)
+        assertEquals(Res.string.compass_from_start, missing.sourceLabel)
     }
 }

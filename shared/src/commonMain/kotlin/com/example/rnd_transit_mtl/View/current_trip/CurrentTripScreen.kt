@@ -51,6 +51,8 @@ import com.example.rnd_transit_mtl.data.trips.suggestTripName
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — delegated to CurrentTripContent, TripReturnFlowContent, BackAtStartContent, and CurrentTripUnavailableContent.
 // Timing settings — how often other members' markers are rechecked for staleness, in milliseconds.
@@ -98,6 +100,23 @@ fun CurrentTripScreen(
     var locationRequested by rememberSaveable(trip.id.value) { mutableStateOf(false) }
 
     val currentState by tripsStore.state
+    val textReturnNotConfigured = stringResource(Res.string.msg_return_not_configured)
+    val textGroupNoReturn = stringResource(Res.string.msg_group_no_return)
+    val textHostOnlyReturn = stringResource(Res.string.msg_host_only_return)
+    val textCompletedGone = stringResource(Res.string.msg_completed_gone)
+    val textRemovedBeforeReview = stringResource(Res.string.msg_removed_before_review)
+    val textReviewNotAcknowledged = stringResource(Res.string.msg_review_not_acknowledged)
+    val textTryNavigating = stringResource(Res.string.msg_try_navigating)
+    val textCloseFailed = stringResource(Res.string.msg_close_failed)
+    val textReopenReview = stringResource(Res.string.msg_reopen_review)
+    val textReturnReady = stringResource(Res.string.msg_return_ready)
+    val textReturnFailed = stringResource(Res.string.msg_return_failed)
+    val textFinishedContinue = stringResource(Res.string.msg_finished_continue)
+    val textCancelFailed = stringResource(Res.string.msg_cancel_failed)
+    val textOtherActive = stringResource(Res.string.msg_other_active)
+    val textFinishFailed = stringResource(Res.string.msg_finish_failed)
+    val textReviewNotOpened = stringResource(Res.string.msg_review_not_opened)
+    val textImageFailed = stringResource(Res.string.msg_image_failed)
     val activeState = currentState.activeTrip?.takeIf { it.trip.id == trip.id }
     val completedTrip = currentState.completedTrips.firstOrNull { it.id == trip.id }
 
@@ -111,7 +130,7 @@ fun CurrentTripScreen(
                 existingIds,
             )
                 ?: TripGenerationResult.RoutingUnavailable(
-                    "The return planner is not configured. Your completed trip is saved.",
+                    textReturnNotConfigured,
                 )
         })
     }
@@ -136,9 +155,9 @@ fun CurrentTripScreen(
     }
     val returnUnavailableMessage = when {
         completedTrip?.groupTripId != null ->
-            "Group trips have no return trip. The group ends when everyone has finished."
+            textGroupNoReturn
         plannerGroupGate(togetherState?.group, signedInUser, emptyList(), togetherState?.finishedTripId) != PlannerGroupGate.Open ->
-            "Only the group's host can start trips, so there's no return trip while you're in a group."
+            textHostOnlyReturn
         else -> null
     }
     LaunchedEffect(isDestinationActive) { if (!isDestinationActive) returnModel.cancelReturn() }
@@ -211,20 +230,19 @@ fun CurrentTripScreen(
     fun requestReview() {
         if (!isInteractiveNow()) return
         if (tripsStore.findCompleted(trip.id) == null) {
-            operationMessage = "This completed trip is no longer available."
+            operationMessage = textCompletedGone
             return
         }
         if (!latestReviewRequest(trip.id)) {
-            operationMessage = "The review screen has not opened. " +
-                "Your completed trip is saved. Tap the 100% progress bar to retry."
+            operationMessage = textReviewNotOpened
             return
         }
         // Only acknowledge a pending review event when it still matches this trip.
         operationMessage = if (tripsStore.pendingReviewTripId == trip.id) {
             when (tripsStore.acknowledgeReviewNavigation(trip.id)) {
                 TripActionResult.Applied -> null
-                is TripActionResult.MissingTrip -> "This trip was removed before review handling finished."
-                else -> "The pending review could not be acknowledged."
+                is TripActionResult.MissingTrip -> textRemovedBeforeReview
+                else -> textReviewNotAcknowledged
             }
         } else {
             null
@@ -236,10 +254,10 @@ fun CurrentTripScreen(
         when (val result = tripsStore.skipReview(trip.id)) {
             TripActionResult.Applied -> {
                 val handled = if (toHistory) navigation.openSection(HistoryScreenKey) else navigation.returnToPlanner()
-                if (!handled) operationMessage = "Your trip is saved. Please try navigating again."
+                if (!handled) operationMessage = textTryNavigating
             }
             is TripActionResult.InvalidInput -> operationMessage = result.message
-            else -> operationMessage = "The completed trip could not be closed. Please try again."
+            else -> operationMessage = textCloseFailed
         }
     }
 
@@ -261,7 +279,7 @@ fun CurrentTripScreen(
                             ) {
                                 operationMessage = null
                             } else {
-                                operationMessage = "Your trips are saved. Please try opening the review again."
+                                operationMessage = textReopenReview
                             }
                         }
                     },
@@ -293,10 +311,10 @@ fun CurrentTripScreen(
                         } else if (actionsEnabled) {
                             when (val result = returnModel.startReturn()) {
                                 TripActionResult.Applied -> if (!navigation.resumeActiveTrip()) {
-                                    operationMessage = "Your return is ready. Tap Start return trip to reopen it."
+                                    operationMessage = textReturnReady
                                 }
                                 is TripActionResult.InvalidInput -> operationMessage = result.message
-                                else -> operationMessage = "The return could not be started. Your completed trip is saved."
+                                else -> operationMessage = textReturnFailed
                             }
                         }
                     },
@@ -343,11 +361,11 @@ fun CurrentTripScreen(
                             latestReturnToPlanner()
                         }
                         TripActionResult.AlreadyCompleted -> {
-                            operationMessage = "The trip has finished and is saved. Continue to its review."
+                            operationMessage = textFinishedContinue
                         }
                         is TripActionResult.MissingTrip -> latestReturnToPlanner()
-                        is TripActionResult.InvalidInput -> operationMessage = "The trip could not be cancelled."
-                        is TripActionResult.ActiveTripExists -> operationMessage = "A different trip is currently active."
+                        is TripActionResult.InvalidInput -> operationMessage = textCancelFailed
+                        is TripActionResult.ActiveTripExists -> operationMessage = textOtherActive
                     }
                 }
             },
@@ -363,7 +381,7 @@ fun CurrentTripScreen(
                         TripActionResult.Applied,
                         TripActionResult.AlreadyCompleted,
                         -> null
-                        else -> "The trip could not be finished. Please try again."
+                        else -> textFinishFailed
                     }
                 }
             },
@@ -374,8 +392,7 @@ fun CurrentTripScreen(
                         uriHandler.openUri(storedTrip.imageUrl)
                         operationMessage = null
                     } catch (_: Exception) {
-                        operationMessage = "The image reference could not be opened. " +
-                            "You can copy its URL from Trip information."
+                        operationMessage = textImageFailed
                     }
                 }
             },

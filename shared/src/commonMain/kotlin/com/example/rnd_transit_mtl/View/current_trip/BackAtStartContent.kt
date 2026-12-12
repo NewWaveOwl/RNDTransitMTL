@@ -18,6 +18,8 @@ import com.example.rnd_transit_mtl.View.main.TripLabelValueField
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TripFlowButton
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp dimensions for the Figma back-at-start completion sheet.
 private val BackAtStartPanelHeight = 192.dp
@@ -52,11 +54,11 @@ internal fun BackAtStartContent(
         enabled = enabled,
         modifier = modifier,
         panelHeight = BackAtStartPanelHeight,
-        collapsedContent = { JourneyHeading("You're back at the start!") },
+        collapsedContent = { JourneyHeading(stringResource(Res.string.back_title)) },
         overlay = {
             TripLabelValueField(
-                label = "Starting point",
-                value = "You're back · Trip #$reference finished",
+                label = stringResource(Res.string.label_starting_point),
+                value = stringResource(Res.string.back_finished, reference),
                 showLocationIcon = true,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -65,9 +67,9 @@ internal fun BackAtStartContent(
             )
         },
     ) {
-        JourneyHeading("You're back at the start!")
+        JourneyHeading(stringResource(Res.string.back_title))
         Text(
-            "Trip finished and saved. Would you like to review your adventure?",
+            stringResource(Res.string.back_body),
             color = TransitWhite,
             fontSize = 14.sp,
         )
@@ -80,9 +82,9 @@ internal fun BackAtStartContent(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(BackAtStartActionSpacing)) {
-            TripFlowButton("Trip Review", onReview, enabled, modifier = Modifier.weight(1f))
+            TripFlowButton(stringResource(Res.string.trip_review), onReview, enabled, modifier = Modifier.weight(1f))
             TripFlowButton(
-                "Skip",
+                stringResource(Res.string.action_skip),
                 onSkip,
                 enabled,
                 secondary = true,

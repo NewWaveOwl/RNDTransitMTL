@@ -22,6 +22,8 @@ import com.example.rnd_transit_mtl.model.group.GroupMapMarker
 import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripSection
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripInformationPanel
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — maximum fraction of the viewport used by scrollable trip information.
 private const val TripInformationMaximumHeightFraction = 0.6f
@@ -109,8 +111,10 @@ fun CurrentTripContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "${formatDemoDistanceKm(trip.distanceKm)} km" +
-                                if (simulationEnabled) " demo" else "",
+                            text = stringResource(
+                                if (simulationEnabled) Res.string.distance_km_demo else Res.string.distance_km,
+                                formatDemoDistanceKm(trip.distanceKm),
+                            ),
                             color = TransitMain
                         )
                         TripInformationPanel(
@@ -119,7 +123,7 @@ fun CurrentTripContent(
                         )
                         GroupTripSection(
                             state = groupSection,
-                            title = "Group",
+                            title = stringResource(Res.string.group_title),
                             contentColor = TransitMain,
                             onRetry = onRetryGroup,
                         )
@@ -137,10 +141,10 @@ fun CurrentTripContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TextButton(onClick = onLeave, enabled = actionsEnabled) {
-                                Text("Return to GO", color = TransitMain)
+                                Text(stringResource(Res.string.trip_return_to_go), color = TransitMain)
                             }
                             TextButton(onClick = onDismissInformation) {
-                                Text("Close", color = TransitMain)
+                                Text(stringResource(Res.string.action_close), color = TransitMain)
                             }
                         }
                     }

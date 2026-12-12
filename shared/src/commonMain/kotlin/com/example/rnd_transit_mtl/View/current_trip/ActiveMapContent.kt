@@ -52,6 +52,9 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_recenter
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.model.trip.GuidanceText
 
 // Layout settings — fraction and dp dimensions for the active map viewport overlays.
 // Sheet and directions-banner settings live in ActiveMapBottomSheet.kt and ActiveMapDirectionsBanner.kt.
@@ -162,7 +165,8 @@ fun ActiveMapContent(
         }
     }
 
-    val guidance = trip.guidanceAt(retainedMapProgress)
+    val guidanceText = rememberGuidanceText()
+    val guidance = trip.guidanceAt(retainedMapProgress, guidanceText)
     val currentInstruction = instruction ?: ActiveMapInstruction(
         title = guidance.section,
         detail = guidance.currentAction,
@@ -177,6 +181,7 @@ fun ActiveMapContent(
         simulationEnabled = simulationEnabled,
         locationState = locationState,
         userPosition = userPosition,
+        guidanceText = guidanceText,
     )
 
     val directions: @Composable () -> Unit = {
@@ -284,7 +289,7 @@ fun ActiveMapContent(
                         shape = RoundedCornerShape(ActiveMapBadgeCornerRadius),
                     ) {
                         Text(
-                            (if (simulationEnabled) "Sample trip · #$reference" else "Trip · #$reference") +
+                            stringResource(if (simulationEnabled) Res.string.trip_sample_reference else Res.string.trip_reference, reference) +
                                 positionLabel?.let { " · $it" }.orEmpty(),
                             color = TransitMain,
                             fontSize = 12.sp,
@@ -312,7 +317,7 @@ fun ActiveMapContent(
 
                 Image(
                     painterResource(Res.drawable.rnd_recenter),
-                    contentDescription = "Recenter on current position",
+                    contentDescription = stringResource(Res.string.recenter_on_position),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 16.dp, bottom = 12.dp)
@@ -329,7 +334,7 @@ fun ActiveMapContent(
 
                 if (!liveMap) {
                     Text(
-                        "© OpenStreetMap contributors · Sample map",
+                        stringResource(Res.string.map_attribution_sample),
                         color = TransitComplementary,
                         fontSize = 10.sp,
                         modifier = Modifier
@@ -405,6 +410,7 @@ fun ActiveMapContent(
 }
 
 /** Resolves the status suffix shown on the top-left trip badge for live location states. */
+@Composable
 private fun resolvePositionLabel(
     sampleStateLabel: String?,
     simulationEnabled: Boolean,
@@ -414,19 +420,20 @@ private fun resolvePositionLabel(
 ): String? = sampleStateLabel ?: when {
     !simulationEnabled && browser && (locationState == TripLocationState.LowAccuracy ||
         locationState == TripLocationState.MatchedLowAccuracy) -> if (userPosition == null) {
-        "Low accuracy"
+        stringResource(Res.string.location_low_accuracy)
     } else {
-        "Approximate location · Low accuracy"
+        stringResource(Res.string.location_approximate_low)
     }
-    !simulationEnabled && locationState == TripLocationState.LastKnown -> "Last known position"
-    !simulationEnabled && locationState == TripLocationState.LowAccuracy -> "Low GPS accuracy"
-    !simulationEnabled && locationState == TripLocationState.MatchedLowAccuracy -> "Estimated position · Low GPS accuracy"
-    !simulationEnabled && locationState == TripLocationState.PermissionDenied && userPosition != null -> "Last known position"
-    !simulationEnabled && locationState == TripLocationState.Stale && userPosition != null -> "Position paused"
+    !simulationEnabled && locationState == TripLocationState.LastKnown -> stringResource(Res.string.location_last_known)
+    !simulationEnabled && locationState == TripLocationState.LowAccuracy -> stringResource(Res.string.location_low_gps)
+    !simulationEnabled && locationState == TripLocationState.MatchedLowAccuracy -> stringResource(Res.string.location_estimated_low_gps)
+    !simulationEnabled && locationState == TripLocationState.PermissionDenied && userPosition != null -> stringResource(Res.string.location_last_known)
+    !simulationEnabled && locationState == TripLocationState.Stale && userPosition != null -> stringResource(Res.string.location_paused)
     else -> null
 }
 
 /** Resolves the compact single-line instruction displayed in the directions banner header. */
+@Composable
 private fun resolveCompactInstruction(
     instruction: ActiveMapInstruction?,
     trip: Trip,
@@ -434,11 +441,12 @@ private fun resolveCompactInstruction(
     simulationEnabled: Boolean,
     locationState: TripLocationState,
     userPosition: GeoPoint?,
+    guidanceText: GuidanceText,
 ): String = instruction?.detail ?: when {
     !simulationEnabled && userPosition == null -> when (locationState) {
-        TripLocationState.PermissionDenied -> "Allow location to see directions"
-        TripLocationState.NotTracking -> "Trip route"
-        else -> "Finding your location"
+        TripLocationState.PermissionDenied -> stringResource(Res.string.location_allow_for_directions)
+        TripLocationState.NotTracking -> stringResource(Res.string.trip_route)
+        else -> stringResource(Res.string.trip_finding_location)
     }
-    else -> trip.compactGuidanceAt(retainedMapProgress, userPosition)
+    else -> trip.compactGuidanceAt(retainedMapProgress, userPosition, guidanceText)
 }

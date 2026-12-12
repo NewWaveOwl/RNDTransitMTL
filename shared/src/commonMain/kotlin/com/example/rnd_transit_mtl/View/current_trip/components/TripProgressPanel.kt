@@ -29,6 +29,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.boundedTripProgress
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatDemoDistanceKm
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.tripProgressPercentage
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Stateless status card and yellow progress footer.
@@ -62,6 +64,9 @@ fun TripProgressPanel(
 
     val boundedProgress = boundedTripProgress(progress)
     val percentage = tripProgressPercentage(boundedProgress)
+    val textProgressFor = stringResource(Res.string.progress_demo_for, tripTitle)
+    val textPercent = stringResource(Res.string.percent_value, percentage)
+    val textRate = stringResource(Res.string.progress_rate_trip)
     val canOpenReview = boundedProgress == 1f &&
         actionsEnabled && onCompletedClick != null
     val remainingDistanceKm =
@@ -81,9 +86,9 @@ fun TripProgressPanel(
     }
 
     val status = statusText ?: when (boundedProgress) {
-        0f -> "Ready at the start"
-        1f -> "Demo destination reached"
-        else -> "Following the mock route"
+        0f -> stringResource(Res.string.progress_ready)
+        1f -> stringResource(Res.string.progress_reached)
+        else -> stringResource(Res.string.progress_following)
     }
 
     Column(
@@ -133,7 +138,7 @@ fun TripProgressPanel(
                 .then(
                     if (canOpenReview) {
                         Modifier.clickable(
-                            onClickLabel = "Rate your trip",
+                            onClickLabel = textRate,
                             onClick = { onCompletedClick?.invoke() }
                         )
                     } else {
@@ -141,9 +146,8 @@ fun TripProgressPanel(
                     }
                 )
                 .semantics {
-                    contentDescription =
-                        "Demo progress for $tripTitle"
-                    stateDescription = "$percentage percent"
+                    contentDescription = textProgressFor
+                    stateDescription = textPercent
                     progressBarRangeInfo = ProgressBarRangeInfo(
                         current = boundedProgress,
                         range = 0f..1f
@@ -165,7 +169,7 @@ fun TripProgressPanel(
              */
             Text(
                 text = if (boundedProgress == 1f && onCompletedClick != null) {
-                    "100% · Rate your trip"
+                    stringResource(Res.string.progress_rate_complete)
                 } else {
                     "$percentage%"
                 },
