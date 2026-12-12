@@ -59,7 +59,11 @@ import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 
 // Layout settings — dimensions in dp from SettingsUIDesign.png (412 px reference width).
 private val TransportChipCornerRadius = 14.dp
-private val SettingsFieldMinimumHeight = 58.dp
+private val PhoneSettingsFieldMinimumHeight = 58.dp
+private val DesktopSettingsFieldMinimumHeight = 66.dp
+private val DesktopSettingsHorizontalPadding = 16.dp
+private val DesktopSettingsSectionSpacing = 16.dp
+private val DesktopSettingsButtonHeight = 52.dp
 private val SettingsFieldCornerRadius = 16.dp
 
 /**
@@ -171,6 +175,7 @@ internal fun GuestSettingsContent(
     onShakeToOpenCompassChange: (Boolean) -> Unit,
 ) {
     val desktop = LocalBrowserLayout.current
+    val sectionSpacing = if (desktop) DesktopSettingsSectionSpacing else PhoneSectionSpacing
     Column(Modifier.fillMaxSize().background(if (desktop) TransitWhite else Color.White)) {
         Column(
             modifier = Modifier
@@ -178,8 +183,11 @@ internal fun GuestSettingsContent(
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
                 .scrollablePhoneTopPadding()
-                .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
-            verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing),
+                .padding(
+                    horizontal = if (desktop) DesktopSettingsHorizontalPadding else PhonePageInset,
+                    vertical = PhoneSectionSpacing,
+                ),
+            verticalArrangement = Arrangement.spacedBy(sectionSpacing),
         ) {
             if (desktop) {
                 PageTitle(SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
@@ -194,7 +202,7 @@ internal fun GuestSettingsContent(
             TransitOutlineButton(
                 "Sign in",
                 onClick = onSignIn,
-                height = PhoneTouchTarget,
+                height = if (desktop) DesktopSettingsButtonHeight else PhoneTouchTarget,
                 fontSize = 15.sp,
             )
         }
@@ -310,6 +318,7 @@ internal fun SettingsTextField(
     onValueChange: (String) -> Unit,
     isPassword: Boolean = false,
 ) {
+    val desktop = LocalBrowserLayout.current
     val shape = RoundedCornerShape(SettingsFieldCornerRadius)
     BasicTextField(
         value = value,
@@ -328,11 +337,14 @@ internal fun SettingsTextField(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = SettingsFieldMinimumHeight)
+                    .heightIn(min = if (desktop) DesktopSettingsFieldMinimumHeight else PhoneSettingsFieldMinimumHeight)
                     .background(TransitWhite, shape)
                     .border(1.dp, TransitMain, shape)
-                    .padding(horizontal = PhonePageInset, vertical = PhoneTightSpacing),
-                verticalArrangement = Arrangement.spacedBy(PhoneTightSpacing),
+                    .padding(
+                        horizontal = if (desktop) DesktopSettingsHorizontalPadding else PhonePageInset,
+                        vertical = if (desktop) 10.dp else PhoneTightSpacing,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (desktop) 4.dp else PhoneTightSpacing),
             ) {
                 Text(label, color = TransitComplementary, fontSize = 12.sp, lineHeight = 17.sp)
                 innerTextField()

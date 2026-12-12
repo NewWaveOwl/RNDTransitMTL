@@ -227,7 +227,6 @@ class TransportDropdownInteractionTest {
             assertEquals("Dash", vm.uiState.value.walkingPreference)
             assertEquals(listOf(ZoneId("B")), vm.uiState.value.zonesForTransport(TransportId("bus")))
 
-            val originalRowY = assertNotNull(textNode("Walk")).boundsInRoot.top
             // Bike uses the same opening motion, accepts taps and continuous drags, and keeps its value when hidden.
             expanded = null
             frames(40)
@@ -272,15 +271,20 @@ class TransportDropdownInteractionTest {
             assertTrue(bikeClosing < withBike && bikeClosing > headingY())
             assertNull(textNode("Biking speed"))
             assertEquals(32, vm.uiState.value.bikeSpeedKmh)
+            // Constrain the row so long summaries actually exceed the available button width.
+            scene.constraints = Constraints.fixed(300, 1000)
+            frames(10)
+            fun chipBounds(label: String) = generateSequence(assertNotNull(textNode(label))) { it.parent }
+                .first { it.config.getOrNull(SemanticsActions.OnClick) != null }.boundsInRoot
+            val before = listOf("Walk", "Bike", "Bus B").map(::chipBounds)
+            val walkingBefore = headingY()
+
             MainPlannerViewModel.transitIds.filter { it.value !in setOf("train", "rem") }.forEach { mode ->
                 MainPlannerViewModel.zoneIds.forEach { zone ->
                     if (zone !in vm.uiState.value.zonesForTransport(mode)) vm.toggleZone(mode, zone)
                 }
             }
-            // Constrain the row so long summaries actually exceed the available button width.
-            scene.constraints = Constraints.fixed(300, 1000)
             frames(10)
-            save("Dropdown-all-zones-wrapped.png")
             MainPlannerViewModel.transitIds.filter { it.value !in setOf("train", "rem") }.forEach { mode ->
                 val title = when (mode.value) { "bus" -> "Bus"; "metro" -> "Metro"; "train" -> "Train"; else -> "REM" }
                 val label = "$title A, B, C, D"
@@ -292,7 +296,11 @@ class TransportDropdownInteractionTest {
                     assertTrue(layouts.single().lineCount > 1, "A long transport summary should wrap on a narrow phone")
                 }
             }
-            assertEquals(originalRowY, assertNotNull(textNode("Walk")).boundsInRoot.top)
+            val after = listOf("Walk", "Bike", "Bus A, B, C, D").map(::chipBounds)
+            assertEquals(before, after, "Selecting more zones must not resize the transport row")
+            assertEquals(1, after.map { it.top to it.bottom }.distinct().size, "Transport chips must share a height")
+            assertEquals(walkingBefore, headingY(), "Changing zones must not move the section below");
+
             save("Dropdown-all-zones-wrapped.png")
         } finally { scene.close() }
     }
