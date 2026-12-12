@@ -54,13 +54,17 @@ class CompactPhoneLayoutTest {
                 val reportLayout = label.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action
                 assertTrue(reportLayout?.invoke(layouts) == true)
                 val layout = layouts.single()
-                // Glyph measurements can be fractional even though the scene reports integer bounds.
+                // A reused paragraph may have a wider layout area. Check the actual text lines.
                 assertTrue(!layout.multiParagraph.didExceedMaxLines)
-                assertTrue(
-                    layout.multiParagraph.width <= layout.size.width + 1f &&
-                        layout.multiParagraph.height <= layout.size.height + 1f,
-                    "${layout.layoutInput.text} does not fit ${layout.size}",
-                )
+                for (line in 0 until layout.lineCount) {
+                    val left = layout.getLineLeft(line)
+                    val right = layout.getLineRight(line)
+                    val bottom = layout.getLineBottom(line)
+                    assertTrue(
+                        left >= -1f && right <= layout.size.width + 1f && bottom <= layout.size.height + 1f,
+                        "${layout.layoutInput.text} has line bounds ($left, $right, $bottom) for ${layout.size}",
+                    )
+                }
             }
         } finally {
             scene.close()
