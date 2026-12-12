@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Shared title and optional Back action.
@@ -31,10 +33,11 @@ internal fun PageTitle(
     highlighted: Boolean,
     showBack: Boolean = false,
     onBack: () -> Unit = {},
-    onTitleClick: (() -> Unit)? = null
+    onTitleClick: (() -> Unit)? = null,
+    browserTitle: String = title,
 ) {
     if (LocalBrowserLayout.current) {
-        Text(title.replaceFirstChar { it.uppercase() }.let { if (it == "History") "Trip History" else if (it == "User") "Profile" else it },
+        Text(browserTitle.replaceFirstChar { it.uppercase() },
             color = com.example.rnd_transit_mtl.ui.theme.TransitComplementary, fontSize = 39.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             modifier = Modifier.fillMaxWidth().background(TransitWhite).padding(24.dp))
@@ -56,7 +59,7 @@ internal fun PageTitle(
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text(
-                    text = "Back",
+                    text = stringResource(Res.string.nav_back),
                     color = if (highlighted) TransitMain else TransitWhite
                 )
             }
@@ -76,7 +79,7 @@ internal fun PageTitle(
                     if (onTitleClick != null) {
                         Modifier.clickable(
                             role = Role.Button,
-                            onClickLabel = "Show trip information",
+                            onClickLabel = stringResource(Res.string.nav_show_trip_information),
                             onClick = onTitleClick
                         ).padding(vertical = 8.dp)
                     } else {

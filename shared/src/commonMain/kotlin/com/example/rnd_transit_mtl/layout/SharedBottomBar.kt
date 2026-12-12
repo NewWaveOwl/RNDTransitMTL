@@ -22,6 +22,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 // Layout settings — dimensions are in dp.
 private val BottomBarMinimumHeight = 72.dp
@@ -75,7 +76,14 @@ fun SharedBottomBar(
         MainViewTab.entries.forEach { tab ->
             val isSelected = selectedTab == tab
             val enabled = tab in enabledTabs
-            val label = tab.name
+            val label = stringResource(
+                when (tab) {
+                    MainViewTab.Map -> Res.string.nav_map
+                    MainViewTab.Compass -> Res.string.title_compass
+                    MainViewTab.Together -> Res.string.title_together
+                }
+            )
+            val notAvailable = stringResource(Res.string.nav_not_available_yet)
 
             Column(
                 modifier = Modifier
@@ -89,7 +97,7 @@ fun SharedBottomBar(
                     )
                     .semantics {
                         if (!enabled) {
-                            stateDescription = "Not available yet"
+                            stateDescription = notAvailable
                         }
                     }
                     .alpha(

@@ -42,6 +42,10 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.DockedTripSheet
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.walkingPaceLabel
+import org.jetbrains.compose.resources.pluralStringResource
 
 // Layout settings — dp limits for the trip search loading overlay; shared max width is in TripLabelValueField.kt.
 private val LoadingPanelMaximumHeight = 300.dp
@@ -72,7 +76,7 @@ internal fun TripLoadingContent(
     transportSummary: String,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    origin: TripPoint? = TripPoint("Current location", 0.5f, 0.35f),
+    origin: TripPoint? = TripPoint(stringResource(Res.string.origin_current_location), 0.5f, 0.35f),
     liveOrigin: Place? = null,
     originIsManual: Boolean = true,
     liveRecenterRequest: Int = 0,
@@ -101,8 +105,8 @@ internal fun TripLoadingContent(
             }
 
             TripLabelValueField(
-                label = "Starting point",
-                value = liveOrigin?.label ?: origin?.label ?: "Search a place or address",
+                label = stringResource(Res.string.label_starting_point),
+                value = liveOrigin?.label ?: origin?.label ?: stringResource(Res.string.fallback_search_place),
                 showLocationIcon = true,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -147,7 +151,7 @@ internal fun TripSearchPanel(
     }
     Box(modifier.fillMaxWidth().background(TransitComplementary), contentAlignment = Alignment.TopCenter) {
         DockedTripSheet(
-            description = "Trip search panel",
+            description = stringResource(Res.string.loading_panel),
             modifier = Modifier.widthIn(max = ProposalPanelMaxWidth).heightIn(max = LoadingPanelMaximumHeight),
             contentPadding = PaddingValues(
                 start = LoadingPanelPadding,
@@ -164,9 +168,9 @@ internal fun TripSearchPanel(
                 Crossfade(searchMessage, label = "Search status") { message ->
                     Text(
                         if (wildWalkingPreference == null) {
-                            listOf("Looking around...", "Trying a few routes...", "Finding a good fit...")[message]
+                            stringResource(listOf(Res.string.loading_looking_around, Res.string.loading_trying_routes, Res.string.loading_finding_fit)[message])
                         } else {
-                            listOf("Looking around...", "Checking the area...", "Choosing a mystery point...")[message]
+                            stringResource(listOf(Res.string.loading_looking_around, Res.string.loading_checking_area, Res.string.loading_mystery_point)[message])
                         },
                         color = TransitWhite,
                         fontSize = 20.sp,
@@ -176,14 +180,18 @@ internal fun TripSearchPanel(
                 }
                 Text(
                     text = if (wildWalkingPreference == null) {
-                        "Checking routes for $minutes minutes with $transportSummary. Your choices stay saved."
-                    } else "$minutes min · $wildWalkingPreference pace",
+                        stringResource(
+                            Res.string.loading_checking_routes,
+                            pluralStringResource(Res.plurals.minutes_count, minutes, minutes),
+                            transportSummary,
+                        )
+                    } else stringResource(Res.string.loading_wild_pace, minutes, walkingPaceLabel(wildWalkingPreference)),
                     color = TransitWhite,
                     fontSize = 16.sp,
                 )
             }
             ProposalButton(
-                label = "Cancel search",
+                label = stringResource(Res.string.loading_cancel_search),
                 primary = false,
                 onClick = onCancel,
                 modifier = Modifier.padding(top = LoadingPanelSpacing),

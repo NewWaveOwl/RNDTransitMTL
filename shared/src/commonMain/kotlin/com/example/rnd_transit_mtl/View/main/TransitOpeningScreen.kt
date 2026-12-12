@@ -40,7 +40,7 @@ import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
 import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.data.generation.WildModeOffer
 import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
-import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.awaitFreshFix
@@ -78,13 +78,15 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.time.Clock
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.pluralStringResource
+import com.example.rnd_transit_mtl.ui.language.displayLabel
+import com.example.rnd_transit_mtl.ui.language.joinWithAnd
 
 // Timing settings — milliseconds before surfacing an automatic-origin timeout notice.
 private const val AUTOMATIC_ORIGIN_TIMEOUT_MILLIS = 15_000L
 private const val RECENT_DESTINATIONS_HISTORY_LIMIT = 10
-private const val GROUP_WAITING_LABEL = "Waiting"
-private const val GROUP_JOIN_LABEL = "Join trip"
-private const val GROUP_HOST_ONLY_MESSAGE = "Only the group's host can start a trip."
 
 /**
  * Saves planner selections and coordinates trip generation, proposals, origin picking, and active-trip resume.
@@ -120,7 +122,30 @@ internal fun TransitOpeningScreen(
     val simulationEnabled = LocalDebugModeState.current?.simulationEnabled == true
     val liveMap = LocalTransitMap.current != null
     val location = LocalPlannerLocation.current
-    val browserPermissionHint = LocalBrowserLocationPermissionHint.current
+    val browserPermissionHint = browserLocationPermissionHint()
+    // Text used in callbacks and coroutines, which cannot look up resources themselves.
+    val textHostOnly = stringResource(Res.string.planner_host_only)
+    val textActiveTripExists = stringResource(Res.string.start_active_exists)
+    val textStartFailed = stringResource(Res.string.start_failed)
+    val textTripGone = stringResource(Res.string.planner_trip_gone)
+    val textTripPreserved = stringResource(Res.string.planner_trip_preserved)
+    val textCurrentNavUnavailable = stringResource(Res.string.planner_current_nav_unavailable)
+    val textCompletedNavUnavailable = stringResource(Res.string.planner_completed_nav_unavailable)
+    val textChooseStart = stringResource(Res.string.planner_choose_start)
+    val textNoNewTrip = stringResource(Res.string.planner_no_new_trip)
+    val textIdUnavailable = stringResource(Res.string.planner_id_unavailable)
+    val textGuestUnavailable = stringResource(Res.string.planner_guest_unavailable)
+    val textRequestFailed = stringResource(Res.string.planner_request_failed)
+    val textSampleAddress = stringResource(Res.string.sample_address_unconnected)
+    val textPinned = stringResource(Res.string.origin_pinned)
+    val textSearchHint = stringResource(Res.string.origin_search_hint)
+    val textCurrentLocation = stringResource(Res.string.origin_current_location)
+    val textUnavailableOrOutside = stringResource(Res.string.origin_unavailable_or_outside)
+    val textSampleLocation = stringResource(Res.string.origin_sample_unconnected)
+    val textChooseInside = stringResource(Res.string.origin_choose_inside)
+    val textPermissionOff = stringResource(Res.string.origin_permission_off)
+    val textStale = stringResource(Res.string.origin_stale)
+    val textOutside = stringResource(Res.string.origin_outside)
     val backendGenerator = LocalBackendTripGenerator.current
     val routeFromSampleMap = webPlatform && !liveMap && backendGenerator != null
     val generator = remember(location?.containsPoint) {
@@ -150,6 +175,15 @@ internal fun TransitOpeningScreen(
         }
     }
     val boundedMinutes = Trip.coercePlannedMinutes(planner.minutes)
+    val textBoundedMinutes = pluralStringResource(Res.plurals.minutes_count, boundedMinutes, boundedMinutes)
+    val transportNames = transportTypes.associate { it.id to it.displayLabel() }
+    val textFailureNoRoute = stringResource(Res.string.failure_no_route)
+    val textFailureUnlinked = stringResource(Res.string.failure_unlinked_walking)
+    val textFailurePermission = stringResource(Res.string.failure_permission)
+    val textFailureLocation = stringResource(Res.string.failure_location_unavailable)
+    val textFailureSignIn = stringResource(Res.string.failure_sign_in)
+    val textFailureProvider = stringResource(Res.string.failure_provider)
+    val textFailureInvalid = stringResource(Res.string.failure_invalid)
     val selectedTransportIds = planner.selectedTransportIds
     var validationMessage by rememberSaveable { mutableStateOf("") }
 
@@ -234,28 +268,29 @@ internal fun TransitOpeningScreen(
     val groupNotice = when (groupGate) {
         PlannerGroupGate.Open -> null
         is PlannerGroupGate.WaitForHost ->
-            "You're in ${groupGate.hostName}'s group. Waiting for ${groupGate.hostName} to start the trip."
+            stringResource(Res.string.group_wait_for_host, groupGate.hostName)
         is PlannerGroupGate.JoinSharedTrip ->
-            "${groupGate.hostName} started a group trip. Tap Join trip to go with them."
+            stringResource(Res.string.group_join_shared, groupGate.hostName)
         PlannerGroupGate.WaitForOthersToFinish ->
-            "You finished the group trip. Waiting for everyone else to finish."
+            stringResource(Res.string.group_wait_others)
     }
 
     val actionLabel = when {
-        activeState != null -> "Resume trip"
+        activeState != null -> stringResource(Res.string.planner_resume_trip)
         pendingReviewId != null -> "100%"
         groupGate is PlannerGroupGate.WaitForHost || groupGate == PlannerGroupGate.WaitForOthersToFinish ->
-            GROUP_WAITING_LABEL
-        groupGate is PlannerGroupGate.JoinSharedTrip -> GROUP_JOIN_LABEL
+            stringResource(Res.string.planner_waiting)
+        groupGate is PlannerGroupGate.JoinSharedTrip -> stringResource(Res.string.planner_join_trip)
         else -> "GO"
     }
     val activeSummary = activeState?.let {
         val percentage = (it.elapsedMillis.toFloat() / TRIP_SIMULATION_DURATION_MILLIS * 100f)
             .toInt().coerceIn(0, 99)
-        "Unfinished: ${it.trip.title} · $percentage%"
+        stringResource(Res.string.planner_unfinished, it.trip.title, percentage)
     }
     val completedSummary = pendingReviewTrip?.let {
-        if (browser) "Completed: ${it.title}" else "Completed: ${it.title} · tap 100% to open your trip"
+        if (browser) stringResource(Res.string.planner_completed_short, it.title)
+        else stringResource(Res.string.planner_completed, it.title)
     }
 
     // Choosing another section cancels the opening intent, keeping the trip.
@@ -292,9 +327,9 @@ internal fun TransitOpeningScreen(
         pendingSummary = null
         if (!handled) {
             validationMessage = if (active == null && completed == null) {
-                "This trip is no longer available. Please try GO again."
+                textTripGone
             } else {
-                "Your trip is preserved. Tap the trip button to open it again."
+                textTripPreserved
             }
         }
     }
@@ -330,13 +365,13 @@ internal fun TransitOpeningScreen(
             // Only the group's host starts trips, from the planner or from Compass. This also stops a
             // preview made before joining a group.
             closeProposalFlow()
-            validationMessage = GROUP_HOST_ONLY_MESSAGE
+            validationMessage = textHostOnly
             return
         }
         val result = proposalGuard.start(tripsStore, trip)
         proposalJson = null
         if (result != TripActionResult.Applied) {
-            validationMessage = describeProposalStartFailure(result)
+            validationMessage = describeProposalStartFailure(result, textActiveTripExists, textStartFailed)
         } else if (openCompass) {
             navigator.open(CompassScreenKey)
         } else {
@@ -401,7 +436,7 @@ internal fun TransitOpeningScreen(
                 queueTripOpening(active.id)
                 if (liveMap) finishPlannerExit()
             } else {
-                validationMessage = "Current Trip navigation is unavailable."
+                validationMessage = textCurrentNavUnavailable
             }
             return
         }
@@ -409,7 +444,7 @@ internal fun TransitOpeningScreen(
             if (latestOpenCompletedTrip != null) {
                 queueTripOpening(completedId)
             } else {
-                validationMessage = "Completed Trip navigation is unavailable."
+                validationMessage = textCompletedNavUnavailable
             }
             return
         }
@@ -431,9 +466,9 @@ internal fun TransitOpeningScreen(
 
         val modes = transportTypes
             .filter { it.id in planner.selectedTransportIds }
-            .joinToString(" + ") { it.label }
-        requestSummary = "$boundedMinutes minutes · $modes · " +
-            (planner.originPlace?.label ?: planner.origin?.label ?: "Choose starting point")
+            .joinToString(" + ") { type -> transportNames[type.id] ?: type.label }
+        requestSummary = "$textBoundedMinutes · $modes · " +
+            (planner.originPlace?.label ?: planner.origin?.label ?: textChooseStart)
 
         generationJob = generationScope.launch {
             fun fail(kind: Trip33Failure, message: String = "", offer: WildModeOffer? = null) {
@@ -441,7 +476,7 @@ internal fun TransitOpeningScreen(
                     failureName = kind.name
                     wildOfferJson = offer?.takeIf { liveMap }?.let { Json.encodeToString(it) }
                     failureMessage = if (proposal != null) {
-                        message.ifBlank { "No new trip could be generated. Your last trip is still available." }
+                        message.ifBlank { textNoNewTrip }
                     } else message
                 }
             }
@@ -497,14 +532,14 @@ internal fun TransitOpeningScreen(
                             is TripGenerationResult.InvalidInput -> fail(Trip33Failure.InvalidInput, generated.message)
                             TripGenerationResult.IdUnavailable -> fail(
                                 Trip33Failure.InvalidInput,
-                                "A unique trip ID could not be created. Try again.",
+                                textIdUnavailable,
                             )
                             TripGenerationResult.NoRoute -> fail(Trip33Failure.NoRoute)
                             is TripGenerationResult.UnlinkedWalkingOrigin -> fail(
                                 Trip33Failure.UnlinkedWalkingOrigin, offer = generated.offer,
                             )
                             TripGenerationResult.GuestSignInUnavailable -> fail(
-                                Trip33Failure.SignInRequired, "Guest trip generation is unavailable. Sign in to plan a trip.",
+                                Trip33Failure.SignInRequired, textGuestUnavailable,
                             )
                             is TripGenerationResult.RoutingUnavailable -> fail(
                                 Trip33Failure.ProviderUnavailable,
@@ -516,7 +551,7 @@ internal fun TransitOpeningScreen(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                fail(Trip33Failure.ProviderUnavailable, "The trip request could not finish. Please try again.")
+                fail(Trip33Failure.ProviderUnavailable, textRequestFailed)
             } finally {
                 if (proposalGuard.isCurrent(token) || compassGeneration) {
                     processingAction = false
@@ -601,7 +636,7 @@ internal fun TransitOpeningScreen(
 
     val transportLabels = transportTypes
         .filter { it.id in selectedTransportIds }
-        .map { it.label }
+        .map { it.displayLabel() }
 
     val restoredWildTrip = wildExploration?.tripId?.let(tripsStore::findCompleted)
     LaunchedEffect(restoredWildTrip?.id, isDestinationActive) {
@@ -631,7 +666,7 @@ internal fun TransitOpeningScreen(
             if (simulationFinished && isDestinationActive) finishExploration(true)
         }
         val simulatedPosition = simulation?.position(wildExploration)
-        val simulationActionLabel = simulation?.label ?: "Simulate trip"
+        val simulationActionLabel = simulation?.label ?: stringResource(Res.string.planner_simulate_trip)
         val onToggleSimulation = simulation?.let { playback ->
             { if (latestDestinationActive) playback.toggle() }
         }
@@ -679,14 +714,13 @@ internal fun TransitOpeningScreen(
             searchError = failure?.let {
                 failureMessage.ifBlank {
                     when (it) {
-                        Trip33Failure.NoRoute -> "No trip fits these choices. Try more time or different transport."
-                        Trip33Failure.UnlinkedWalkingOrigin -> "No walking route from this start. Choose a mapped trail or entrance."
-                        Trip33Failure.PermissionDenied -> browserPermissionHint
-                            ?: "Allow location access or choose a starting point on the map."
-                        Trip33Failure.LocationUnavailable -> "Location is unavailable. Choose a starting point on the map."
-                        Trip33Failure.SignInRequired -> "Sign in to generate a trip."
-                        Trip33Failure.ProviderUnavailable -> "Routing service unavailable. Try again."
-                        Trip33Failure.InvalidInput -> "Check your trip preferences on the map."
+                        Trip33Failure.NoRoute -> textFailureNoRoute
+                        Trip33Failure.UnlinkedWalkingOrigin -> textFailureUnlinked
+                        Trip33Failure.PermissionDenied -> browserPermissionHint ?: textFailurePermission
+                        Trip33Failure.LocationUnavailable -> textFailureLocation
+                        Trip33Failure.SignInRequired -> textFailureSignIn
+                        Trip33Failure.ProviderUnavailable -> textFailureProvider
+                        Trip33Failure.InvalidInput -> textFailureInvalid
                     }
                 }
             } ?: validationMessage.takeIf { it.isNotBlank() },
@@ -703,7 +737,7 @@ internal fun TransitOpeningScreen(
             failure = failure,
             detail = failureMessage,
             requestSummary = requestSummary,
-            originLabel = planner.originPlace?.label ?: planner.origin?.label ?: "Choose starting point",
+            originLabel = planner.originPlace?.label ?: planner.origin?.label ?: textChooseStart,
             originPoint = planner.originPlace?.point,
             pickingOrigin = pickingOrigin,
             enabled = !processingAction,
@@ -731,14 +765,13 @@ internal fun TransitOpeningScreen(
                     closeProposalFlow()
                     performPrimaryAction()
                 } else {
-                    failureMessage = "Address search and live location are not connected " +
-                        "in this sample. Choose a point on the map."
+                    failureMessage = textSampleAddress
                 }
             },
             onCancelPicking = { pickingOrigin = false },
             onSignIn = { closeProposalFlow(); navigator.navigate(AuthScreenKey()) },
             onWildMode = wildOffer?.let { offer -> { startWildMode(offer) } },
-            sampleLabel = if (sampleOutcome != Trip33Sample.Normal) "Sample · ${sampleOutcome.name}" else null,
+            sampleLabel = if (sampleOutcome != Trip33Sample.Normal) stringResource(Res.string.sample_label, sampleOutcome.name) else null,
             modifier = proposalModifier,
         )
         return
@@ -751,7 +784,7 @@ internal fun TransitOpeningScreen(
             liveOrigin = wildSearch?.origin ?: planner.originPlace,
             originIsManual = wildSearch != null || planner.originIsManual,
             minutes = wildSearch?.minutes ?: boundedMinutes,
-            transportSummary = transportLabels.joinToString(" and "),
+            transportSummary = joinWithAnd(transportLabels),
             onCancel = { if (wildSearch == null) closeProposalFlow() else cancelWildSearch() },
             wildWalkingPreference = wildSearch?.walkingPreference,
             modifier = proposalModifier,
@@ -816,7 +849,7 @@ internal fun TransitOpeningScreen(
         val draftX = originDraftX
         val draftY = originDraftY
         val draftOrigin = if (draftX != null && draftY != null) {
-            TripPoint("Selected point on map", draftX, draftY)
+            TripPoint(stringResource(Res.string.origin_selected_point), draftX, draftY)
         } else {
             null
         }
@@ -825,7 +858,7 @@ internal fun TransitOpeningScreen(
             minutes = boundedMinutes,
             locationAccessOff = if (liveMap) location?.currentUpdate == LocationUpdate.PermissionDenied else planner.locationAccessOff,
             picking = originMode == "pick",
-            draftLabel = liveDraft?.let { "Pinned location" },
+            draftLabel = liveDraft?.let { textPinned },
             enabled = canChangeInputs(),
             message = originMessage,
             onPick = { point ->
@@ -846,31 +879,31 @@ internal fun TransitOpeningScreen(
             onConfirm = {
                 val pin = liveDraft
                 if (canChangeInputs() && (pin != null || draftOrigin != null)) {
-                    if (pin != null) plannerViewModel.setOrigin(Place("Pinned location", pin))
+                    if (pin != null) plannerViewModel.setOrigin(Place(textPinned, pin))
                     else if (draftOrigin != null) plannerViewModel.setOrigin(draftOrigin)
                     closeProposalFlow()
                     clearValidation()
                 }
             },
             onSearch = {
-                originMessage = "Choose a point on the map or use your device location."
+                originMessage = textSearchHint
             },
             onRetryLocation = {
                 if (location != null) {
                     location.request { fix ->
                         if (originMode == "options" && canChangeInputs()) {
                             if (fix != null && location.containsPoint(fix.point)) {
-                                plannerViewModel.useCurrentOrigin(Place("Current location", fix.point))
+                                plannerViewModel.useCurrentOrigin(Place(textCurrentLocation, fix.point))
                                 proposalJson = null
                                 clearValidation()
                                 originMode = "planner"
                             } else {
-                                originMessage = "Location unavailable or outside the supported area."
+                                originMessage = textUnavailableOrOutside
                             }
                         }
                     }
                 } else {
-                    originMessage = "Live location is not connected in this sample. Your choices are kept."
+                    originMessage = textSampleLocation
                 }
             },
             onBack = {
@@ -899,7 +932,7 @@ internal fun TransitOpeningScreen(
                                 originMessage = null
                                 originMode = "pick"
                             } else {
-                                originMessage = "Choose a point inside the supported area."
+                                originMessage = textChooseInside
                             }
                         }
                     } else null,
@@ -985,7 +1018,7 @@ internal fun TransitOpeningScreen(
             origin = planner.origin,
             liveOrigin = planner.originPlace,
             originIsManual = planner.originIsManual,
-            originStatus = if (recenterPending) "Finding your current location…" else recenterStatus ?: defaultOriginStatus,
+            originStatus = if (recenterPending) stringResource(Res.string.origin_finding) else recenterStatus ?: defaultOriginStatus,
             liveRecenterRequest = liveRecenterRequest,
             onRecenter = if (!liveMap || location == null) null else ({
                 if (canChangeInputs()) {
@@ -1002,12 +1035,11 @@ internal fun TransitOpeningScreen(
                                 } == true
                                 when {
                                     !fresh -> recenterStatus = if (location.currentUpdate == LocationUpdate.PermissionDenied) {
-                                        browserPermissionHint ?: "Location permission is off. Choose a starting point."
-                                    } else "Current location unavailable or stale. Try recenter again or choose a starting point."
-                                    !location.containsPoint(fix.point) -> recenterStatus =
-                                        "Outside the supported area. Choose a starting point."
+                                        browserPermissionHint ?: textPermissionOff
+                                    } else textStale
+                                    !location.containsPoint(fix.point) -> recenterStatus = textOutside
                                     else -> {
-                                        plannerViewModel.useCurrentOrigin(Place("Current location", fix.point))
+                                        plannerViewModel.useCurrentOrigin(Place(textCurrentLocation, fix.point))
                                         liveRecenterRequest += 1
                                     }
                                 }
@@ -1034,7 +1066,7 @@ internal fun TransitOpeningScreen(
                     originDraftY = null
                     val supported = location?.containsPoint?.invoke(point) == true
                     liveDraft = point.takeIf { supported }
-                    originMessage = if (supported) null else "Choose a point inside the supported area."
+                    originMessage = if (supported) null else textChooseInside
                     originPickerFromMap = true
                     originMode = "pick"
                 }
@@ -1066,7 +1098,11 @@ private fun AutomaticOriginUpdatesEffect(
     onStatusChanged: (String?) -> Unit,
     onDefaultOriginFound: (Place) -> Unit,
 ) {
-    val browserPermissionHint = LocalBrowserLocationPermissionHint.current
+    val browserPermissionHint = browserLocationPermissionHint()
+    val textUnavailable = stringResource(Res.string.origin_unavailable)
+    val textPermissionOff = stringResource(Res.string.origin_permission_off)
+    val textOutside = stringResource(Res.string.origin_outside)
+    val textCurrentLocation = stringResource(Res.string.origin_current_location)
     val latestCanApply by rememberUpdatedState(canApplyFix)
     val latestOnStatus by rememberUpdatedState(onStatusChanged)
     val latestOnFound by rememberUpdatedState(onDefaultOriginFound)
@@ -1079,7 +1115,7 @@ private fun AutomaticOriginUpdatesEffect(
         val timeout = launch {
             delay(AUTOMATIC_ORIGIN_TIMEOUT_MILLIS)
             if (resolvedStatus == null) {
-                resolvedStatus = "Location unavailable. Choose a starting point."
+                resolvedStatus = textUnavailable
                 latestOnStatus(resolvedStatus)
             }
         }
@@ -1087,15 +1123,14 @@ private fun AutomaticOriginUpdatesEffect(
             updates.collect { update ->
                 val usable = update is LocationUpdate.Fix && location.containsPoint(update.point)
                 resolvedStatus = when (update) {
-                    LocationUpdate.PermissionDenied -> browserPermissionHint
-                        ?: "Location permission is off. Choose a starting point."
-                    LocationUpdate.Unavailable -> "Location unavailable. Choose a starting point."
-                    is LocationUpdate.Fix -> if (usable) null else "Outside the supported area. Choose a starting point."
+                    LocationUpdate.PermissionDenied -> browserPermissionHint ?: textPermissionOff
+                    LocationUpdate.Unavailable -> textUnavailable
+                    is LocationUpdate.Fix -> if (usable) null else textOutside
                 }
                 latestOnStatus(resolvedStatus)
                 if (usable && latestCanApply()) {
                     timeout.cancel()
-                    latestOnFound(Place("Current location", update.point))
+                    latestOnFound(Place(textCurrentLocation, update.point))
                 }
             }
         } finally {

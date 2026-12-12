@@ -200,7 +200,8 @@ class TripProposalContentTest {
         }
         try {
             render()
-            assertEquals(1, texts().count { it == "Walking" })
+            // Rows show the walk mode's name from its id ("Walk"), not the stored "Walking" label.
+            assertEquals(1, texts().count { it == "Walk" })
             assertEquals(1, texts().count { it == "1 min" })
             assertTrue("Bike" in texts())
             assertTrue(trip.title in texts())

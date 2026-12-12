@@ -1,7 +1,7 @@
 package com.example.rnd_transit_mtl.View.current_trip
 
 import androidx.compose.runtime.Composable
-import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
 
 // Layout settings — warning card padding and styling are owned by TripWarning.kt.
 
@@ -38,7 +38,7 @@ internal fun ActiveMapLocationWarning(
 
         TripLocationState.PermissionDenied -> TripWarning(
             title = "Location permission needed",
-            detail = LocalBrowserLocationPermissionHint.current?.let { "$it Then tap recenter." }
+            detail = browserLocationPermissionHint()?.let { "$it Then tap recenter." }
                 ?: "Tap recenter to allow location access.",
         )
 

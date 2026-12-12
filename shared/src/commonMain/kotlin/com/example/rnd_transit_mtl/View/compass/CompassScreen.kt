@@ -32,7 +32,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
-import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import kotlinx.coroutines.flow.Flow
@@ -131,7 +131,7 @@ internal fun CompassScreen(
     } else Modifier
     val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
-    val browserPermissionHint = LocalBrowserLocationPermissionHint.current
+    val browserPermissionHint = browserLocationPermissionHint()
     val model = viewModel { CompassViewModel() }
     val wildDestination = wildExploration?.destination
     val destination = activeTrip?.destination?.point ?: wildDestination

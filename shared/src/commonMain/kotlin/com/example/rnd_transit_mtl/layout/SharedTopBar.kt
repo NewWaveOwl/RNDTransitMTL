@@ -28,6 +28,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLogoClick
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 // Layout settings — dimensions are in dp.
 private val HeaderHeight = 64.dp
@@ -120,13 +121,13 @@ internal fun SharedTopBarContent(
                 ) {
                     HeaderAction(
                         painter = painterResource(Res.drawable.rnd_header_history),
-                        label = "History",
+                        label = stringResource(Res.string.nav_history),
                         isSelected = historySelected,
                         onClick = { onOpenSection(HistoryScreenKey) },
                     )
                     HeaderAction(
                         painter = painterResource(Res.drawable.rnd_header_profile),
-                        label = "Profile",
+                        label = stringResource(Res.string.title_profile),
                         isSelected = currentKey == ProfileScreenKey,
                         onClick = { onOpenSection(ProfileScreenKey) },
                     )
@@ -142,7 +143,7 @@ internal fun SharedTopBarContent(
                         painter = painterResource(
                             Res.drawable.rnd_logo_on_blue
                         ),
-                        contentDescription = "Return to Main",
+                        contentDescription = stringResource(Res.string.nav_return_to_main),
                         modifier = Modifier.size(HeaderLogoSize)
                     )
                 }
@@ -154,7 +155,7 @@ internal fun SharedTopBarContent(
             currentKey != ProfileScreenKey
         ) {
             PageTitle(
-                title = currentKey?.screenTitle ?: "RND Transit",
+                title = currentKey?.let { stringResource(it.screenTitle) } ?: "RND Transit",
                 layoutScale = 1f,
                 highlighted = false
             )

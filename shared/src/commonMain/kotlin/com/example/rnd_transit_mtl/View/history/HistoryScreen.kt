@@ -33,6 +33,8 @@ import com.example.rnd_transit_mtl.state.trip.TripActionResult
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Displays owner-scoped History for signed-in users and local History for guests.
@@ -228,7 +230,7 @@ fun HistoryScreen(
         }
 
     Column(modifier.fillMaxSize()) {
-        PageTitle(title = HistoryScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+        PageTitle(title = stringResource(HistoryScreenKey.screenTitle), layoutScale = 1f, highlighted = false, browserTitle = stringResource(HistoryScreenKey.browserTitle))
         if (loadFailed) {
             TextButton(onClick = { retry++ }, enabled = isDestinationActive && !loading) {
                 Text("Could not load cloud history. Retry")

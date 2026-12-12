@@ -24,6 +24,8 @@ import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_account_circle
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TransitFilledButton
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TransitOutlineButton
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /** @param viewModel null for guests; otherwise the signed-in user's profile. */
 @Composable
@@ -38,7 +40,7 @@ internal fun ProfileScreen(viewModel: ProfileViewModel?) {
         return
     }
     Column(Modifier.fillMaxSize()) {
-        PageTitle(title = ProfileScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+        PageTitle(title = stringResource(ProfileScreenKey.screenTitle), layoutScale = 1f, highlighted = false, browserTitle = stringResource(ProfileScreenKey.browserTitle))
         Column(
             Modifier.fillMaxWidth().weight(1f).background(Color(0xFFF8F8F8))
                 .verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp),

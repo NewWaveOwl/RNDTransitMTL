@@ -21,7 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -47,6 +47,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_warning
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp dimensions and the Figma panel's reference-height fraction.
 private val OriginPanelMaxWidth = 620.dp
@@ -146,7 +148,7 @@ internal fun OriginSelectionContent(
 
         if (liveMapData == null) {
             Text(
-                "© OpenStreetMap contributors · Sample map",
+                stringResource(Res.string.map_attribution_sample),
                 color = TransitComplementary,
                 fontSize = 9.sp,
                 modifier = Modifier
@@ -200,14 +202,14 @@ private fun LocationAccessOffBanner(
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                "Location access is off",
+                stringResource(Res.string.fallback_location_off),
                 color = TransitComplementary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                LocalBrowserLocationPermissionHint.current
-                    ?: "You can still plan a trip. Choose a starting point.",
+                browserLocationPermissionHint()
+                    ?: stringResource(Res.string.fallback_still_plan),
                 color = TransitComplementary,
                 fontSize = 14.sp,
             )
@@ -240,11 +242,11 @@ private fun OriginSelectionSheet(
         verticalArrangement = Arrangement.spacedBy(OriginPanelSpacing),
     ) {
         TripLabelValueField(
-            label = "Starting point",
+            label = stringResource(Res.string.label_starting_point),
             value = if (picking) {
-                draftLabel ?: origin?.label ?: "Choose a point on the map"
+                draftLabel ?: origin?.label ?: stringResource(Res.string.fallback_choose_point)
             } else {
-                "Search a place or address"
+                stringResource(Res.string.fallback_search_place)
             },
             showLocationIcon = true,
             modifier = Modifier.clickable(
@@ -256,32 +258,31 @@ private fun OriginSelectionSheet(
 
         if (picking) {
             TripFlowButton(
-                label = "Start here",
+                label = stringResource(Res.string.origin_start_here),
                 onClick = onConfirm,
                 enabled = enabled && (origin != null || draftLabel != null),
             )
             TripFlowButton(
-                label = "Cancel",
+                label = stringResource(Res.string.action_cancel),
                 onClick = onBack,
                 enabled = enabled,
                 secondary = true,
             )
             Text(
-                if (hasLiveMap) "Tap to place a pin. Drag to move the map."
-                else "Tap the sample map, or focus it and use arrow keys.",
+                stringResource(if (hasLiveMap) Res.string.origin_tap_to_pin else Res.string.fallback_sample_map_hint),
                 color = TransitComplementary,
                 fontSize = 12.sp,
             )
         } else {
-            TripFlowButton("Choose a point on the map", onChooseMap, enabled)
+            TripFlowButton(stringResource(Res.string.fallback_choose_point), onChooseMap, enabled)
             TripFlowButton(
-                if (hasLiveMap) "Use my location" else "Try current location again",
+                stringResource(if (hasLiveMap) Res.string.origin_use_my_location else Res.string.fallback_try_location_again),
                 onRetryLocation,
                 enabled,
                 secondary = true,
             )
             Text(
-                "Your $minutes-minute and transport choices are kept.",
+                stringResource(Res.string.origin_choices_kept, minutes),
                 color = TransitComplementary,
                 fontSize = 12.sp,
             )

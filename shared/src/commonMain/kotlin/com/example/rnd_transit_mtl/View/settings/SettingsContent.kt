@@ -87,7 +87,7 @@ internal fun SettingsContent(
         return
     }
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle(title = SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+        PageTitle(title = stringResource(SettingsScreenKey.screenTitle), layoutScale = 1f, highlighted = false)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -163,7 +163,7 @@ internal fun GuestSettingsContent(
     onShakeToOpenCompassChange: (Boolean) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle(title = SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+        PageTitle(title = stringResource(SettingsScreenKey.screenTitle), layoutScale = 1f, highlighted = false)
         Column(
             modifier = Modifier
                 .fillMaxWidth()

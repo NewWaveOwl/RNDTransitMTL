@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.current_trip.TripActionButton
 import com.example.rnd_transit_mtl.View.current_trip.TripWarning
-import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
 import com.example.rnd_transit_mtl.model.trip.TripPoint
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
@@ -43,6 +43,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp widths/padding and viewport fractions from the supplied layouts.
 private val FallbackPanelMaximumWidth = 620.dp
@@ -97,7 +99,7 @@ internal fun Trip33FallbackContent(
     val permission = permissionDenied || failure == Trip33Failure.LocationUnavailable
     val x = selectedX
     val y = selectedY
-    val selected = if (x != null && y != null) TripPoint("Selected point on map", x, y) else null
+    val selected = if (x != null && y != null) TripPoint(stringResource(Res.string.origin_selected_point), x, y) else null
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val panelWidth = maxWidth.coerceAtMost(FallbackPanelMaximumWidth)
@@ -131,7 +133,7 @@ internal fun Trip33FallbackContent(
 
         if (!permission && !pickingOrigin) {
             TripLabelValueField(
-                label = "Starting point",
+                label = stringResource(Res.string.label_starting_point),
                 value = originLabel,
                 showLocationIcon = true,
                 modifier = Modifier
@@ -144,11 +146,11 @@ internal fun Trip33FallbackContent(
 
         if (permission && !pickingOrigin) {
             TripWarning(
-                title = if (permissionDenied) "Location access is off" else "Current location unavailable",
+                title = stringResource(if (permissionDenied) Res.string.fallback_location_off else Res.string.fallback_location_unavailable),
                 detail = if (permissionDenied) {
-                    LocalBrowserLocationPermissionHint.current
-                        ?: "You can still plan a trip. Choose a starting point."
-                } else "Try current location again or choose a starting point.",
+                    browserLocationPermissionHint()
+                        ?: stringResource(Res.string.fallback_still_plan)
+                } else stringResource(Res.string.fallback_try_location_again_body),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 16.dp)
@@ -202,7 +204,7 @@ internal fun Trip33FallbackContent(
         }
 
         if (LocalTransitMap.current == null) Text(
-            "© OpenStreetMap contributors · Sample map",
+            stringResource(Res.string.map_attribution_sample),
             color = TransitComplementary,
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier
@@ -242,11 +244,11 @@ private fun FallbackOriginRecoverySheet(
         verticalArrangement = Arrangement.spacedBy(FallbackPanelSpacing),
     ) {
         TripLabelValueField(
-            label = "Starting point",
+            label = stringResource(Res.string.label_starting_point),
             value = if (pickingOrigin) {
-                selected?.label ?: "Choose a point on the map"
+                selected?.label ?: stringResource(Res.string.fallback_choose_point)
             } else {
-                "Search a place or address"
+                stringResource(Res.string.fallback_search_place)
             },
             showLocationIcon = true,
             modifier = Modifier.clickable(enabled = enabled && !pickingOrigin, onClick = onUnavailableAction),
@@ -254,20 +256,20 @@ private fun FallbackOriginRecoverySheet(
 
         if (pickingOrigin) {
             TripActionButton(
-                label = "Use this starting point",
+                label = stringResource(Res.string.fallback_use_start),
                 enabled = enabled && selected != null,
                 onClick = { selected?.let(onConfirmOrigin) },
             )
-            TripActionButton("Cancel", onCancelPicking, secondary = true, enabled = enabled)
+            TripActionButton(stringResource(Res.string.action_cancel), onCancelPicking, secondary = true, enabled = enabled)
             Text(
-                "Tap the sample map, or focus it and use arrow keys.",
+                stringResource(Res.string.fallback_sample_map_hint),
                 color = TransitComplementary,
                 fontSize = 12.sp,
             )
         } else {
-            TripActionButton("Choose a point on the map", onChooseMap, enabled = enabled)
-            TripActionButton("Try current location again", onUnavailableAction, secondary = true, enabled = enabled)
-            Text("Your time and transport choices are kept.", color = TransitComplementary, fontSize = 12.sp)
+            TripActionButton(stringResource(Res.string.fallback_choose_point), onChooseMap, enabled = enabled)
+            TripActionButton(stringResource(Res.string.fallback_try_location_again), onUnavailableAction, secondary = true, enabled = enabled)
+            Text(stringResource(Res.string.fallback_choices_kept), color = TransitComplementary, fontSize = 12.sp)
         }
 
         if (detail.isNotBlank()) {
@@ -302,18 +304,18 @@ private fun FallbackRouteFailureSheet(
             .verticalScroll(rememberScrollState()),
     ) {
         val title = when (failure) {
-            Trip33Failure.NoRoute -> "No trip fits these choices"
-            Trip33Failure.UnlinkedWalkingOrigin -> "No walking route from this start"
-            Trip33Failure.SignInRequired -> "Sign in to generate a trip"
-            Trip33Failure.ProviderUnavailable -> "Routing service unavailable"
-            else -> "Check your trip settings"
+            Trip33Failure.NoRoute -> stringResource(Res.string.fallback_title_no_route)
+            Trip33Failure.UnlinkedWalkingOrigin -> stringResource(Res.string.fallback_title_unlinked)
+            Trip33Failure.SignInRequired -> stringResource(Res.string.fallback_title_sign_in)
+            Trip33Failure.ProviderUnavailable -> stringResource(Res.string.fallback_title_provider)
+            else -> stringResource(Res.string.fallback_title_check)
         }
         val explanation = detail.ifBlank {
             when (failure) {
-                Trip33Failure.NoRoute -> "Try more time or another supported transport mode."
-                Trip33Failure.UnlinkedWalkingOrigin -> "Move the starting pin closer to a mapped trail or entrance."
-                Trip33Failure.ProviderUnavailable -> "The service could not be reached. Your choices are saved."
-                else -> "Correct the request and try again."
+                Trip33Failure.NoRoute -> stringResource(Res.string.fallback_body_no_route)
+                Trip33Failure.UnlinkedWalkingOrigin -> stringResource(Res.string.fallback_body_unlinked)
+                Trip33Failure.ProviderUnavailable -> stringResource(Res.string.fallback_body_provider)
+                else -> stringResource(Res.string.fallback_body_check)
             }
         }
         TripWarning(title, explanation)
@@ -326,22 +328,22 @@ private fun FallbackRouteFailureSheet(
                 WildModeRecovery(onChooseMap, onWildMode, enabled)
                 return@Column
             }
-            Text("Your request is unchanged", color = TransitWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.fallback_request_unchanged), color = TransitWhite, fontSize = 19.sp, fontWeight = FontWeight.Bold)
             Text(requestSummary, color = TransitWhite, fontSize = 14.sp)
 
             if (failure == Trip33Failure.SignInRequired) {
-                TripActionButton("Sign in", onSignIn, enabled = enabled)
-                TripActionButton("Back to planner", onEditSettings, secondary = true, enabled = enabled)
+                TripActionButton(stringResource(Res.string.settings_sign_in), onSignIn, enabled = enabled)
+                TripActionButton(stringResource(Res.string.fallback_back_to_planner), onEditSettings, secondary = true, enabled = enabled)
                 return@Column
             }
             val provider = failure == Trip33Failure.ProviderUnavailable
             TripActionButton(
-                label = if (provider) "Try again" else "Adjust time or modes",
+                label = stringResource(if (provider) Res.string.action_try_again else Res.string.fallback_adjust),
                 onClick = if (provider) onRetry else onEditSettings,
                 enabled = enabled,
             )
             TripActionButton(
-                label = if (provider) "Edit trip settings" else "Try another search",
+                label = stringResource(if (provider) Res.string.fallback_edit_settings else Res.string.fallback_try_another),
                 onClick = if (provider) onEditSettings else onRetry,
                 secondary = true,
                 enabled = enabled,

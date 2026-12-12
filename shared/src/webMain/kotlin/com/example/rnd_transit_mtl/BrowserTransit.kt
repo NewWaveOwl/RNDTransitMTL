@@ -17,6 +17,7 @@ import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import kotlinx.coroutines.delay
+import rnd_transit_mtl.shared.generated.resources.*
 
 private typealias BrowserFix = (Double, Double, Double, Double, Double) -> Unit
 private external fun rndIsPhoneBrowser(): Boolean
@@ -33,10 +34,9 @@ fun BrowserApp(generationEndpoint: String) {
     val phoneBrowser = remember { rndIsPhoneBrowser() }
     val permissionHint = remember {
         if (rndIsAppleMobileBrowser()) {
-            "In Safari, open Page Menu → Website Settings → Location and choose Allow. " +
-                "If Location Services is off, turn it on in Settings → Privacy & Security."
+            Res.string.location_hint_safari
         } else {
-            "Allow location for this site in your browser’s site settings, then try again."
+            Res.string.location_hint_browser
         }
     }
     val mapRenderer = browserTransitMap

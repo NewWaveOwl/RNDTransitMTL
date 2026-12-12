@@ -40,6 +40,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.*
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.displayLabel
 
 @Composable
 private fun TimeInput(label: String, value: String, enabled: Boolean, modifier: Modifier, commit: (String) -> Unit) {
@@ -84,7 +86,8 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
     var expandedMode by remember { mutableStateOf<TransportId?>(null) }
     val liveMap = LocalTransitMap.current != null
     val location = LocalPlannerLocation.current
-    val originLabel = liveOrigin?.label ?: origin?.label ?: "Choose starting point"
+    val textChooseStart = stringResource(Res.string.planner_choose_start)
+    val originLabel = liveOrigin?.label ?: origin?.label ?: textChooseStart
     val painter = painterResource(Res.drawable.map_sample)
     val source = validMapSourceSize(painter.intrinsicSize)
     var viewport by remember { mutableStateOf(Size.Zero) }
@@ -115,15 +118,15 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                         Row(Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 22.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             Icon(painterResource(Res.drawable.web_vector_location),null,Modifier.size(26.dp),tint = TransitComplementary)
                             Column(Modifier.weight(1f)) {
-                                Text("Starting point", fontSize = 13.sp)
+                                Text(stringResource(Res.string.label_starting_point), fontSize = 13.sp)
                                 Text(originLabel, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
-                    TextButton(onClick = onEditOrigin,enabled = enabled,modifier = Modifier.matchParentSize().semantics { contentDescription = "Choose starting point" }) { }
+                    TextButton(onClick = onEditOrigin,enabled = enabled,modifier = Modifier.matchParentSize().semantics { contentDescription = textChooseStart }) { }
                 }
                 if (!liveMap) {
-                    Text("© OpenStreetMap contributors · Sample map",fontSize = 10.sp,color = TransitComplementary,
+                    Text(stringResource(Res.string.map_attribution_sample),fontSize = 10.sp,color = TransitComplementary,
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 76.dp, bottom = 8.dp).background(TransitWhite,RoundedCornerShape(7.dp)).padding(horizontal = 8.dp,vertical = 4.dp))
                 }
                 FigmaRecenterButton(enabled, {
@@ -134,10 +137,10 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                 val transport: @Composable () -> Unit = {
                     Column(Modifier.fillMaxWidth().heightIn(min = if (wide) 250.dp else 0.dp).background(TransitMain)
                         .padding(horizontal = 24.dp, vertical = if (compact) 16.dp else 24.dp)) {
-                        Text("Plan from here",fontSize = if (compact) 28.sp else 32.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.web_plan_from_here),fontSize = if (compact) 28.sp else 32.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
                         Text(originStatus ?: originLabel, color = TransitWhite)
                         Spacer(Modifier.height(if (wide) 36.dp else 12.dp))
-                        Text("Transport",color = TransitWhite)
+                        Text(stringResource(Res.string.web_transport),color = TransitWhite)
                         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             transportTypes.sortedBy { listOf("walk","bike","bus","metro","train","rem").indexOf(it.id.value) }.forEach { mode ->
                                 val available = com.example.rnd_transit_mtl.ViewModels.main.isPlannerTransportAvailable(mode.id)
@@ -152,39 +155,40 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                                         .padding(horizontal = 5.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)) {
                                         Icon(painterResource(icon),null,Modifier.size(16.dp),tint = TransitComplementary.copy(alpha = if(available) 1f else 0.4f))
-                                        Text(mode.label,fontSize = 12.sp,fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        Text(mode.displayLabel(),fontSize = 12.sp,fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             color = TransitComplementary.copy(alpha = if(available) 1f else 0.4f))
                                     }
                                     if (mode.usesRoutes && available) {
                                         DropdownMenu(expanded = expandedMode == mode.id && enabled,
                                             onDismissRequest = { expandedMode = null }) {
-                                            Text("${mode.label} zones", Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                            Text(stringResource(Res.string.planner_zones_title, mode.displayLabel()), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                                                 fontWeight = FontWeight.Bold)
                                             MainPlannerViewModel.zoneIds.forEach { zone ->
                                                 val checked = zone in selectedZones[mode.id].orEmpty()
                                                 DropdownMenuItem(
-                                                    text = { Text("Zone ${zone.value}") },
+                                                    text = { Text(stringResource(Res.string.web_zone, zone.value)) },
                                                     leadingIcon = { Checkbox(checked = checked, onCheckedChange = null) },
                                                     modifier = Modifier.semantics { this.selected = checked },
                                                     onClick = { onToggleZone(mode.id, zone) },
                                                 )
                                             }
-                                            DropdownMenuItem(text = { Text("Done") }, onClick = { expandedMode = null })
+                                            DropdownMenuItem(text = { Text(stringResource(Res.string.action_done)) }, onClick = { expandedMode = null })
                                         }
                                     }
                                 }
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val textRoundTrip = stringResource(Res.string.planner_round_trip)
                             Switch(checked = roundTrip, onCheckedChange = onRoundTripChange, enabled = enabled,
-                                modifier = Modifier.semantics { contentDescription = "Round trip" })
-                            Text("Round trip", color = TransitWhite)
+                                modifier = Modifier.semantics { contentDescription = textRoundTrip })
+                            Text(textRoundTrip, color = TransitWhite)
                         }
                         OutlinedButton(
                             onClick = { showPreferences = true }, enabled = enabled,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = TransitWhite),
                             border = BorderStroke(1.dp, TransitWhite),
-                        ) { Text("Trip preferences") }
+                        ) { Text(stringResource(Res.string.web_trip_preferences)) }
                     }
                 }
                 val time: @Composable () -> Unit = {
@@ -192,7 +196,7 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        TimeInput("Time available", minutes.toString(), enabled, Modifier.fillMaxWidth()) {
+                        TimeInput(stringResource(Res.string.web_time_available), minutes.toString(), enabled, Modifier.fillMaxWidth()) {
                             it.trim().toIntOrNull()?.takeIf { value -> value in 5..360 }?.let(onMinutesChange)
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,15 +211,15 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                                         containerColor = if (selectedPreset) TransitMain else TransitWhite,
                                         contentColor = if (selectedPreset) TransitWhite else TransitMain,
                                     ),
-                                ) { Text("$preset min", maxLines = 1) }
+                                ) { Text(stringResource(Res.string.duration_min, preset), maxLines = 1) }
                             }
                         }
                         HorizontalDivider()
                         if (pendingReviewSummary != null) {
                             Text(pendingReviewSummary)
-                            Button(onClick = onGo, enabled = actionEnabled) { Text("Review trip") }
+                            Button(onClick = onGo, enabled = actionEnabled) { Text(stringResource(Res.string.web_review_trip)) }
                         } else {
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.End) { BrandedGo("Generate trip",actionEnabled,onGo) }
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.End) { BrandedGo(stringResource(Res.string.web_generate_trip),actionEnabled,onGo) }
                         }
                         if (validation.isNotBlank()) Text(validation,color = MaterialTheme.colorScheme.error)
                     }
@@ -233,9 +237,9 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
         }
         AlertDialog(
             onDismissRequest = ::closePreferences,
-            title = { Text("Trip preferences") },
+            title = { Text(stringResource(Res.string.web_trip_preferences)) },
             text = { Box(Modifier.heightIn(max = 420.dp)) { preferences() } },
-            confirmButton = { TextButton(onClick = ::closePreferences) { Text("Done") } },
+            confirmButton = { TextButton(onClick = ::closePreferences) { Text(stringResource(Res.string.action_done)) } },
         )
     }
 }
