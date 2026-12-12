@@ -71,19 +71,31 @@ internal fun DockedTripSheet(
     val density = LocalDensity.current
     val initialRange = with(density) { 120.dp.roundToPx() }
     val minimumHeightPx = with(density) { TripSheetMinimumHeight.roundToPx() }
+    val range = (measuredRange.takeIf { it > 0 } ?: initialRange).coerceAtLeast(1).toFloat()
+    val motion = rememberTripSheetMotion(enabled = true, rangePx = range)
     val resize: (Float) -> Float = { delta ->
-        val range = measuredRange.takeIf { it > 0 } ?: initialRange
+        motion.stop()
         val previous = expansion
         expansion = (previous - delta / range).coerceIn(0f, 1f)
         (previous - expansion) * range
     }
+    val fling: (Float) -> Unit = { velocity ->
+        motion.fling(expansion, velocity) { expansion = it }
+    }
     val scroll = rememberScrollState()
-    val nestedScroll = rememberTripSheetNestedScrollConnection(scroll, true, expansion, resize)
+    val nestedScroll = rememberTripSheetNestedScrollConnection(
+        { scroll.canScrollBackward }, true, expansion, resize, fling,
+    )
     Column(
         modifier.fillMaxWidth()
             .clipToBounds()
             .nestedScroll(nestedScroll)
-            .draggable(rememberDraggableState { resize(it) }, Orientation.Vertical)
+            .draggable(
+                state = rememberDraggableState { resize(it) },
+                orientation = Orientation.Vertical,
+                onDragStarted = { motion.stop() },
+                onDragStopped = { fling(it) },
+            )
             .semantics {
                 contentDescription = description
                 stateDescription = "${(expansion * 100).roundToInt()} percent open"
@@ -109,19 +121,22 @@ internal fun DockedTripSheet(
 /** Coordinates vertical scroll boundaries inside a trip sheet with sheet drag resizing. */
 @Composable
 internal fun rememberTripSheetNestedScrollConnection(
-    panelScroll: ScrollState,
+    canScrollBackward: () -> Boolean,
     dragEnabled: Boolean,
     panelExpansion: Float,
     resizePanel: (Float) -> Float,
+    flingPanel: ((Float) -> Unit)? = null,
 ): NestedScrollConnection {
     val latestResizePanel by rememberUpdatedState(resizePanel)
     val latestDragEnabled by rememberUpdatedState(dragEnabled)
     val latestPanelExpansion by rememberUpdatedState(panelExpansion)
-    return remember(panelScroll) {
+    val latestCanScrollBackward by rememberUpdatedState(canScrollBackward)
+    val latestFlingPanel by rememberUpdatedState(flingPanel)
+    return remember {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (!latestDragEnabled || source != NestedScrollSource.UserInput) return Offset.Zero
-                return if (available.y < 0f || !panelScroll.canScrollBackward) {
+                return if (available.y < 0f || !latestCanScrollBackward()) {
                     Offset(0f, latestResizePanel(available.y))
                 } else Offset.Zero
             }
@@ -134,8 +149,21 @@ internal fun rememberTripSheetNestedScrollConnection(
                 Offset(0f, latestResizePanel(available.y))
             } else Offset.Zero
 
-            override suspend fun onPreFling(available: Velocity): Velocity =
-                if (latestDragEnabled && latestPanelExpansion < 1f) Velocity(0f, available.y) else Velocity.Zero
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                val fling = latestFlingPanel
+                val sheetConsumesVelocity = latestPanelExpansion < 1f ||
+                    (fling != null && available.y > 0f && !latestCanScrollBackward())
+                if (!latestDragEnabled || !sheetConsumesVelocity) return Velocity.Zero
+                fling?.invoke(available.y)
+                return Velocity(0f, available.y)
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (!latestDragEnabled || available.y <= 0f || latestCanScrollBackward()) return Velocity.Zero
+                val fling = latestFlingPanel ?: return Velocity.Zero
+                fling(available.y)
+                return Velocity(0f, available.y)
+            }
         }
     }
 }

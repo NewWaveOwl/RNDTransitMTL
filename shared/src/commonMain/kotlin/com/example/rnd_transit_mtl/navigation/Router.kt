@@ -10,20 +10,26 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -34,11 +40,12 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.example.rnd_transit_mtl.View.compass.LocalCompassControlsVisible
 import com.example.rnd_transit_mtl.View.about.AboutScreen
 import com.example.rnd_transit_mtl.View.authentication.AuthScreen
 import com.example.rnd_transit_mtl.View.compass.ActiveCompassScreen
 import com.example.rnd_transit_mtl.View.compass.CompassScreen
+import com.example.rnd_transit_mtl.View.compass.ShakeDetector
+import com.example.rnd_transit_mtl.View.compass.TripShakeEffect
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripScreen
 import com.example.rnd_transit_mtl.View.history.HistoryScreen
 import com.example.rnd_transit_mtl.View.main.MainScreen
@@ -60,6 +67,8 @@ import com.example.rnd_transit_mtl.data.authentication.LocalAccountSession
 import com.example.rnd_transit_mtl.data.authentication.LocalAuthRepository
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.LocalNavigationBarPadding
+import com.example.rnd_transit_mtl.layout.LocalPhoneDirectionsLayout
+import com.example.rnd_transit_mtl.layout.LocalPhoneScrollTopPadding
 import com.example.rnd_transit_mtl.layout.navigationBarPadding
 import com.example.rnd_transit_mtl.model.review.TripReviewMode
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
@@ -75,7 +84,15 @@ private const val PLANNER_TAB_SLIDE_DURATION_MILLIS = 480
 private const val COMPASS_NAVIGATION_MILLIS = 480
 private const val PLANNER_MAP_CONTENT_KEY = "planner-map"
 private const val TRIP_MAP_CONTENT_KEY_PREFIX = "current-trip-map:"
+private const val WHITE_PHONE_PAGE = "whitePhonePage"
+private val whitePhonePage = mapOf(WHITE_PHONE_PAGE to true)
+private const val SCROLL_UNDER_PHONE_NAVIGATION = "scrollUnderPhoneNavigation"
+private val scrollingPhonePage = whitePhonePage + (SCROLL_UNDER_PHONE_NAVIGATION to true)
 private val COMPASS_CONTENT_KEY = CompassScreenKey.toString()
+
+internal val LocalTripShakeEffect = compositionLocalOf<@Composable (ShakeDetector, () -> Unit) -> Unit> {
+    { detector, onShake -> TripShakeEffect(detector, onShake) }
+}
 
 val LocalNavigator = compositionLocalOf<Navigator> {
     error("Navigator must be provided by App.")
@@ -106,7 +123,7 @@ fun Router(
 
     Box(Modifier.fillMaxSize()) {
         mapHost?.invoke(
-            Modifier.matchParentSize().standardRouteInsets(barPadding),
+            Modifier.matchParentSize().standardRouteInsets(barPadding, underTopBar = true),
             destination == MainScreenKey || destination is CurrentTripScreenKey,
         )
         DestinationDisplay(
@@ -131,19 +148,58 @@ private fun DestinationDisplay(
     val sharedLiveMap = LocalTransitMap.current != null
     val hostedMap = LocalSharedTransitMapHost.current != null
     val mobileCompass = !LocalBrowserLayout.current
+    val onCompass = navigator.current == CompassScreenKey
     val plannerSession = rememberMainPlannerSession(
-        isExplorationVisible = navigator.current == MainScreenKey || navigator.current == CompassScreenKey,
+        isExplorationVisible = navigator.current == MainScreenKey || onCompass,
     )
+    val tripsStore = LocalTripsStore.current
+    val activeTripId = tripsStore.activeTrip?.id
+    val canStartRandomTrip = activeTripId == null && tripsStore.pendingReviewTripId == null &&
+        plannerSession.wildExploration == null
+    var randomTripRequested by remember(navigator) { mutableStateOf(false) }
+
+    LaunchedEffect(onCompass, canStartRandomTrip, shakeToOpenCompass) {
+        if (!onCompass || !canStartRandomTrip || !shakeToOpenCompass) randomTripRequested = false
+    }
+    val detector = remember(navigator, activeTripId) { ShakeDetector() }
+    if (shakeToOpenCompass && (!onCompass || canStartRandomTrip)) {
+        LocalTripShakeEffect.current(detector) onShake@{
+            if (!shakeToOpenCompass || tripsStore.activeTrip?.id != activeTripId) return@onShake
+            if (canStartRandomTrip && tripsStore.pendingReviewTripId == null) randomTripRequested = true
+            navigator.open(CompassScreenKey)
+        }
+    }
+
     val routeInsets = remember {
         NavEntryDecorator<NavKey> { entry ->
             val bars = LocalNavigationBarPadding.current
+            val phoneLayout = !LocalBrowserLayout.current
+            val scrollUnderNavigation = phoneLayout && SCROLL_UNDER_PHONE_NAVIGATION in entry.metadata
+            val scrollTopPadding = if (scrollUnderNavigation && bars != null) {
+                val safeTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+                (bars.calculateTopPadding() - safeTop).coerceAtLeast(0.dp)
+            } else 0.dp
             val insets = if (entry.contentKey == COMPASS_CONTENT_KEY && bars != null) {
-                // The incoming Compass always has a full window. Only its own controls
-                // reserve room for the bottom bar after the user opens them.
-                val bottom = if (LocalCompassControlsVisible.current) bars.calculateBottomPadding() else 0.dp
-                Modifier.navigationBarPadding(PaddingValues(bottom = bottom))
-            } else Modifier.standardRouteInsets(bars)
-            Box(Modifier.fillMaxSize().then(insets)) { entry.Content() }
+                Modifier.navigationBarPadding(PaddingValues(bottom = bars.calculateBottomPadding()))
+            } else {
+                val directions = LocalPhoneDirectionsLayout.current
+                val activeTrip = directions != null && entry.contentKey == TRIP_MAP_CONTENT_KEY_PREFIX + directions.tripId
+                val routeInsets = Modifier.standardRouteInsets(
+                    bars, underTopBar = activeTrip || scrollUnderNavigation || entry.contentKey == PLANNER_MAP_CONTENT_KEY,
+                )
+                if (activeTrip || scrollUnderNavigation) {
+                    routeInsets.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                } else routeInsets
+            }
+            val surface = if (phoneLayout && WHITE_PHONE_PAGE in entry.metadata) {
+                Modifier.background(Color.White)
+            } else Modifier
+            // The surface slides with the destination and covers the space outside its content insets.
+            Box(Modifier.fillMaxSize().then(surface).then(insets)) {
+                CompositionLocalProvider(LocalPhoneScrollTopPadding provides scrollTopPadding) {
+                    entry.Content()
+                }
+            }
         }
     }
 
@@ -155,7 +211,9 @@ private fun DestinationDisplay(
             rememberViewModelStoreNavEntryDecorator(),
             routeInsets,
         ),
-        onBack = { navigation.back() },
+        onBack = {
+            if (mobileCompass) navigation.returnToPlanner() else navigation.back()
+        },
         entryProvider = entryProvider {
             entry<MainScreenKey>(clazzContentKey = { PLANNER_MAP_CONTENT_KEY }) {
                 // Only the foreground destination can place the shared map during the handoff.
@@ -201,7 +259,7 @@ private fun DestinationDisplay(
                 )
             }
 
-            entry<HistoryScreenKey> {
+            entry<HistoryScreenKey>(metadata = scrollingPhonePage) {
                 HistoryScreen(
                     isDestinationActive = navigator.current == HistoryScreenKey,
                     onOpenDetails = { tripId ->
@@ -215,7 +273,7 @@ private fun DestinationDisplay(
                 )
             }
 
-            entry<TripDetailsScreenKey> { key ->
+            entry<TripDetailsScreenKey>(metadata = whitePhonePage) { key ->
                 TripDetailsScreen(
                     tripId = key.tripId,
                     isDestinationActive = navigator.current == key,
@@ -241,6 +299,9 @@ private fun DestinationDisplay(
                     onOpenHistory = { navigation.finishReview(key) },
                     onReturnToOrigin = { navigation.finishReview(key) },
                     registerBackHandler = registerBack,
+                    onSystemBack = if (mobileCompass) {
+                        { if (navigator.current == key) navigation.returnToPlanner() }
+                    } else null,
                 )
             }
 
@@ -283,6 +344,9 @@ private fun DestinationDisplay(
                         transportRoutes = transportRoutes,
                         plannerSession = plannerSession,
                         isDestinationActive = navigator.current == CompassScreenKey,
+                        consumeRandomTripRequest = if (randomTripRequested && shakeToOpenCompass && canStartRandomTrip) {
+                            { randomTripRequested = false }
+                        } else null,
                         onReturnToMap = {
                             if (navigator.current == CompassScreenKey) {
                                 navigation.returnToPlanner(preserveReviewDraft = desktopLayout)
@@ -300,19 +364,18 @@ private fun DestinationDisplay(
                 )
             }
 
-            entry<TogetherScreenKey> {
+            entry<TogetherScreenKey>(metadata = scrollingPhonePage) {
                 val userId = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
                 // Guests have no group state; the screen shows them the sign-in invitation.
                 TogetherScreen(
                     viewModel = LocalTogetherViewModel.current,
                     currentUserId = userId,
-                    onGo = { navigation.returnToPlanner() },
                     onSignIn = { navigator.open(AuthScreenKey()) },
                     onOpenTrip = { trip -> navigation.openCurrentTrip(trip) },
                 )
             }
 
-            entry<ProfileScreenKey> {
+            entry<ProfileScreenKey>(metadata = scrollingPhonePage) {
                 val accountRepository = LocalAccountRepository.current
                 val authRepository = LocalAuthRepository.current
                 // Guests have no account repository, so they get no ViewModel.
@@ -339,7 +402,7 @@ private fun DestinationDisplay(
                 AboutScreen()
             }
 
-            entry<SettingsScreenKey> {
+            entry<SettingsScreenKey>(metadata = scrollingPhonePage) {
                 val accountRepository = LocalAccountRepository.current
                 val authRepository = LocalAuthRepository.current
                 // Guests have no account repository, so they get no ViewModel.
@@ -383,9 +446,10 @@ private fun DestinationDisplay(
 }
 
 @Composable
-private fun Modifier.standardRouteInsets(padding: PaddingValues?): Modifier =
+private fun Modifier.standardRouteInsets(padding: PaddingValues?, underTopBar: Boolean = false): Modifier =
     if (padding == null) this else {
-        navigationBarPadding(padding).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+        val routePadding = if (underTopBar) PaddingValues(bottom = padding.calculateBottomPadding()) else padding
+        navigationBarPadding(routePadding).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     }
 
 /** Selects the coordinated map crossfade, tab slide, or standard horizontal slide transition. */

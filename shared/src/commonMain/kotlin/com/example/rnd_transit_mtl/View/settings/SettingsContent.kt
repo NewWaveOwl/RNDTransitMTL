@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -37,7 +38,9 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.View.main.TripLabelValueField
 import com.example.rnd_transit_mtl.ViewModels.Settings.SaveStatus
 import com.example.rnd_transit_mtl.ViewModels.Settings.SettingsUIState
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.PageTitle
+import com.example.rnd_transit_mtl.layout.scrollablePhoneTopPadding
 import com.example.rnd_transit_mtl.model.Accounts.TransportModes
 import com.example.rnd_transit_mtl.navigation.SettingsScreenKey
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TransitFilledButton
@@ -50,7 +53,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 
 // Layout settings — dimensions in dp from SettingsUIDesign.png (412 px reference width).
 private val SettingsHorizontalPadding = 16.dp
-private val SettingsVerticalPadding = 16.dp
+private val SettingsVerticalPadding = 8.dp
 private val SettingsSectionSpacing = 16.dp
 private val TransportSectionInset = 8.dp
 private val TransportChipHeight = 44.dp
@@ -84,29 +87,20 @@ internal fun SettingsContent(
     onShakeToOpenCompassChange: (Boolean) -> Unit,
     onAvailableMinutesChange: (Int) -> Unit = {},
 ) {
-    if (com.example.rnd_transit_mtl.layout.LocalBrowserLayout.current) {
+    if (LocalBrowserLayout.current) {
         WebSettingsContent(state,newPassword,onModeSelected,onUsernameChange,onNewPasswordChange,onOpenTripPreferences,onSave,onAvailableMinutesChange)
         return
     }
-    Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle(title = SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+    Column(Modifier.fillMaxSize().background(Color.White)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(TransitWhite)
                 .verticalScroll(rememberScrollState())
+                .scrollablePhoneTopPadding()
                 .padding(horizontal = SettingsHorizontalPadding, vertical = SettingsVerticalPadding),
             verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
         ) {
-            Text(
-                "Settings",
-                color = TransitComplementary,
-                fontSize = 28.sp,
-                lineHeight = 36.sp,
-                fontWeight = FontWeight.Bold,
-            )
-
             TripLabelValueField(
                 label = "Default available time",
                 value = "${state.availableTime.duration.inWholeMinutes} minutes",
@@ -177,24 +171,20 @@ internal fun GuestSettingsContent(
     shakeToOpenCompass: Boolean,
     onShakeToOpenCompassChange: (Boolean) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle(title = SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+    val desktop = LocalBrowserLayout.current
+    Column(Modifier.fillMaxSize().background(if (desktop) TransitWhite else Color.White)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(TransitWhite)
                 .verticalScroll(rememberScrollState())
+                .scrollablePhoneTopPadding()
                 .padding(horizontal = SettingsHorizontalPadding, vertical = SettingsVerticalPadding),
             verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
         ) {
-            Text(
-                "Settings",
-                color = TransitComplementary,
-                fontSize = 28.sp,
-                lineHeight = 36.sp,
-                fontWeight = FontWeight.Bold,
-            )
+            if (desktop) {
+                PageTitle(SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
+            }
             CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
             Text(
                 "Sign in to manage account settings.",

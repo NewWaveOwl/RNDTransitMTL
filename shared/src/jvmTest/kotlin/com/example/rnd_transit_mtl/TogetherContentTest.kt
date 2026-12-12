@@ -83,7 +83,7 @@ class TogetherContentTest {
         }.use { screen ->
             screen.render("Together-guest.png")
             val texts = screen.texts()
-            listOf("Explore together", "Bring friends along", "Shared choices", "Game & quests preview").forEach {
+            listOf("explore together", "Bring friends along", "Shared choices", "Game & quests preview").forEach {
                 assertTrue(it in texts, "Missing \"$it\"")
             }
 

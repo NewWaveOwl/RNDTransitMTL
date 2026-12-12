@@ -95,20 +95,21 @@ class TripProposalContentTest {
                 scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
                 render(20)
             }
-            fun drag(distance: Float): Float {
+            fun drag(distance: Float, fastRelease: Boolean = false): Float {
                 val start = handle().boundsInRoot.center
                 scene.sendPointerEvent(PointerEventType.Press, start, timeMillis = time / 1_000_000)
                 repeat(6) { step ->
-                    time += 20_000_000L
+                    time += if (fastRelease) 12_000_000L else 20_000_000L
                     scene.sendPointerEvent(PointerEventType.Move, start.copy(y = start.y + distance * (step + 1) / 6),
                         timeMillis = time / 1_000_000)
                     render()
                 }
                 val inDrag = mapBottom()
+                if (!fastRelease) time += 100_000_000L
                 scene.sendPointerEvent(PointerEventType.Release, start.copy(y = start.y + distance),
                     timeMillis = time / 1_000_000 + 1)
                 render(20)
-                assertEquals(inDrag, mapBottom(), 1f)
+                if (!fastRelease) assertEquals(inDrag, mapBottom(), 1f)
                 return inDrag
             }
             try {
@@ -131,6 +132,10 @@ class TripProposalContentTest {
                 assertTrue(drag(-350f) < collapsedBottom)
                 assertEquals(expandedBottom, mapBottom(), 1f)
                 assertNotNull(primaryAction())
+
+                val beforeGlide = drag(60f, fastRelease = true)
+                assertTrue(mapBottom() > beforeGlide + 8f, "The sheet should keep moving after a flick")
+                assertTrue(mapBottom() - beforeGlide <= 147f, "The glide should stay bounded")
             } finally { scene.close() }
         }
     }
@@ -300,7 +305,8 @@ class TripProposalContentTest {
                 .map { it.text }
             assertFalse(reviewedHistoryPreviewTrip.description in texts)
             assertFalse("Trip destination" in texts)
-            assertEquals(1, texts.count { it == "Starting point" })
+            assertFalse("Starting point" in texts)
+            assertFalse(texts.any { it.contains("#${proposal.id.value.takeLast(3)}") })
             assertEquals(1, texts.count { it == "Walking" })
             assertEquals(1, texts.count { it == "30 min" })
             assertFalse("Bus" in texts)

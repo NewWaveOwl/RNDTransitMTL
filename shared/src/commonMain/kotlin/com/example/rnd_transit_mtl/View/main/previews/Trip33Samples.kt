@@ -27,7 +27,6 @@ private fun FailureSample(failure: Trip33Failure) {
             failure = failure,
             detail = message,
             requestSummary = "30 minutes · Walk + Bus · Current location",
-            originLabel = origin?.label ?: "Current location",
             pickingOrigin = picking,
             enabled = true,
             onChooseMap = { picking = true },

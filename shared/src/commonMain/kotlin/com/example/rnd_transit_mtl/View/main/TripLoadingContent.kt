@@ -45,7 +45,6 @@ import kotlinx.coroutines.delay
 
 // Layout settings — dp limits for the trip search loading overlay; shared max width is in TripLabelValueField.kt.
 private val LoadingPanelMaximumHeight = 300.dp
-private val LoadingFieldPadding = 16.dp
 private val LoadingPanelPadding = 24.dp
 private val LoadingPanelSpacing = 16.dp
 private val LoadingAttributionTopPadding = 90.dp
@@ -99,16 +98,6 @@ internal fun TripLoadingContent(
             ) {
                 FigmaOriginMap(origin = origin, enabled = allowMapGestures, modifier = Modifier.fillMaxSize())
             }
-
-            TripLabelValueField(
-                label = "Starting point",
-                value = liveOrigin?.label ?: origin?.label ?: "Search a place or address",
-                showLocationIcon = true,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(LoadingFieldPadding)
-                    .widthIn(max = ProposalPanelMaxWidth),
-            )
 
             if (!liveMap) {
                 SampleMapAttribution(

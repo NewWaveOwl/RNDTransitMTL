@@ -6,8 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,10 +48,13 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.rememberAnimatedMapPosition
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.transitions.tripPanelEntrance
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetMinimumHeight
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetMotion
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.rememberTripSheetNestedScrollConnection
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import com.example.rnd_transit_mtl.layout.LocalPhoneDirectionsLayout
+import com.example.rnd_transit_mtl.layout.PhonePageNavigationClearance
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_recenter
@@ -149,8 +155,9 @@ fun ActiveMapContent(
     } else {
         userPosition != null
     }
-    val reference = trip.id.value.takeLast(3)
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
+    val density = LocalDensity.current
+    val directionsLayout = LocalPhoneDirectionsLayout.current?.takeIf { !mainOverview && it.tripId == trip.id }
     val positionLabel = resolvePositionLabel(sampleStateLabel, simulationEnabled, locationState, userPosition, browser)
 
     var followPosition by rememberSaveable(trip.id) { mutableStateOf(false) }
@@ -188,6 +195,10 @@ fun ActiveMapContent(
                 expanded = directionsExpanded,
                 actionsEnabled = actionsEnabled,
                 onToggleExpanded = { directionsExpanded = !directionsExpanded },
+                flushToTop = directionsLayout != null,
+                modifier = if (directionsLayout == null) Modifier else Modifier.onSizeChanged {
+                    directionsLayout.height = with(density) { it.height.toDp() }
+                },
             )
         }
     }
@@ -221,11 +232,10 @@ fun ActiveMapContent(
     }
 
     val liveMap = LocalTransitMap.current != null
-    val density = LocalDensity.current
     var headerHeight by remember { mutableIntStateOf(0) }
     var panelHeight by remember { mutableIntStateOf(0) }
     var recenterRequest by remember(trip.id) { mutableIntStateOf(0) }
-    // A continuous saved fraction: release leaves the panel exactly where it was dragged.
+    // Save the continuous position independently for each trip.
     var panelExpansion by rememberSaveable(trip.id.value) { mutableFloatStateOf(1f) }
     val panelScroll = rememberScrollState()
 
@@ -235,19 +245,25 @@ fun ActiveMapContent(
         val panelRangePx = with(density) { (panelMaxHeight - panelMinHeight).toPx() }
         val panelVisibleHeight = panelMinHeight + (panelMaxHeight - panelMinHeight) * panelExpansion
         val mapInteractive = actionsEnabled && !confirmingCancel && !confirmingFinish
+        val motion = key(trip.id) { rememberTripSheetMotion(mapInteractive, panelRangePx) }
         val resizePanel: (Float) -> Float = { delta ->
             if (mapInteractive && panelRangePx > 0f) {
+                motion.stop()
                 val previous = panelExpansion
                 panelExpansion = (previous - delta / panelRangePx).coerceIn(0f, 1f)
                 (previous - panelExpansion) * panelRangePx
             } else 0f
         }
+        val flingPanel: (Float) -> Unit = { velocity ->
+            motion.fling(panelExpansion, velocity) { panelExpansion = it }
+        }
         val latestResizePanel by rememberUpdatedState(resizePanel)
         val panelNestedScroll = rememberTripSheetNestedScrollConnection(
-            panelScroll = panelScroll,
+            canScrollBackward = { panelScroll.canScrollBackward },
             dragEnabled = mapInteractive,
             panelExpansion = panelExpansion,
             resizePanel = resizePanel,
+            flingPanel = flingPanel,
         )
 
         ActiveMapSurface(
@@ -277,6 +293,7 @@ fun ActiveMapContent(
                         .tripPanelEntrance(liveMap, fromBottom = false),
                 ) {
                     directions()
+                    if (directionsLayout != null) Spacer(Modifier.height(PhonePageNavigationClearance))
 
                     Surface(
                         modifier = Modifier.padding(ActiveMapBadgePadding),
@@ -284,7 +301,7 @@ fun ActiveMapContent(
                         shape = RoundedCornerShape(ActiveMapBadgeCornerRadius),
                     ) {
                         Text(
-                            (if (simulationEnabled) "Sample trip · #$reference" else "Trip · #$reference") +
+                            "${if (simulationEnabled) "Sample trip" else "Trip"} · ${trip.title}" +
                                 positionLabel?.let { " · $it" }.orEmpty(),
                             color = TransitMain,
                             fontSize = 12.sp,
@@ -343,7 +360,6 @@ fun ActiveMapContent(
 
             ActiveMapBottomSheet(
                 trip = trip,
-                reference = reference,
                 fraction = fraction,
                 completed = completed,
                 mainOverview = mainOverview,
@@ -359,6 +375,8 @@ fun ActiveMapContent(
                 panelScroll = panelScroll,
                 panelNestedScroll = panelNestedScroll,
                 onResizePanel = { latestResizePanel(it) },
+                onPanelDragStart = motion::stop,
+                onPanelDragStop = flingPanel,
                 onPanelHeightChanged = { panelHeight = it },
                 onResume = onResume,
                 onPrimaryFinishAction = {
@@ -380,7 +398,7 @@ fun ActiveMapContent(
     val alwaysSaveCancellation = LocalCloudTrips.current != null
     if (confirmingCancel && !completed) {
         CancelTripConfirmationDialog(
-            reference = reference,
+            tripTitle = trip.title,
             alwaysSaveCancellation = alwaysSaveCancellation,
             actionsEnabled = actionsEnabled,
             onConfirmCancel = { keepInHistory ->
