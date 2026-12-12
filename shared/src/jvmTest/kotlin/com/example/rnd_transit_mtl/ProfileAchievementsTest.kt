@@ -50,7 +50,8 @@ class ProfileAchievementsTest {
                 return records
             }
 
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected cloud write")
         }
         var web by mutableStateOf(false)
         var session by mutableStateOf<AccountSession>(AccountSession.SignedIn("test-owner", "test@example.test"))
@@ -156,7 +157,8 @@ class ProfileAchievementsTest {
         val earned = initial.copy(earned = true, earnedUsers = 1, percentage = 10.0)
         val repository = object : AchievementRepository {
             override suspend fun list() = listOf(if (++calls == 1) initial else earned)
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected cloud write")
         }
         val badgeIds = setOf(initial.badge)
         val cache = ProfileAchievementCache("account:first", repository, settings)
@@ -190,7 +192,8 @@ class ProfileAchievementsTest {
         var serverRows = legacy.values.toList()
         val repository = object : AchievementRepository {
             override suspend fun list() = serverRows.also { calls++ }
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected cloud write")
         }
         val cache = ProfileAchievementCache(identity, repository, settings) { now }
         assertEquals(legacy, cache.rows)
@@ -232,7 +235,8 @@ class ProfileAchievementsTest {
                 return listOf(locked)
             }
 
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected cloud write")
         }
         val cache = ProfileAchievementCache("account:first", repository, PropertiesSettings(Properties()))
         val beforeSync = async { cache.refreshIfNeeded(setOf(locked.badge)) }

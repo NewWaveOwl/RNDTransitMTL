@@ -636,7 +636,7 @@ internal fun TransitOpeningScreen(
             val trip = wildExploration.asTrip(boundedMinutes, planner.walkingPreference, Clock.System.now().toEpochMilliseconds())
             if (tripsStore.recordCompletedExploration(trip) == TripActionResult.Applied) {
                 plannerSession.wildExploration = null
-                if (!simulated) wildAchievement?.unlock()
+                if (!simulated) wildAchievement?.unlock(trip.id)
                 navigation.openCompletedTrip(trip.id)
             }
         }

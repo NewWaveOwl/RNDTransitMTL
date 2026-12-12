@@ -292,13 +292,16 @@ internal fun App(
             val wildAwardPending = wildAchievement.needsSync
             LaunchedEffect(owner, achievementRepository, wildAwardPending, achievementCache) {
                 if (owner == null || achievementRepository == null || !wildAwardPending) return@LaunchedEffect
-                val notify = if (wildAchievement.unlockedInSession) {
-                    { badge: String -> badge == FIRST_WILD_MODE_BADGE }
-                } else null
+                val sourceId = wildAchievement.completionSourceInSession?.value
                 var retryDelay = 2_000L
                 while (!tryCloudAction {
-                    if (achievementCache == null) achievementRepository.recordWildModeCompletion(owner)
-                    else achievementCache.recordProgress(notify) { achievementRepository.recordWildModeCompletion(owner) }
+                    if (achievementCache == null) {
+                        achievementRepository.recordWildModeCompletion(owner, sourceId)
+                    } else {
+                        achievementCache.recordProgress(sourceId) {
+                            achievementRepository.recordWildModeCompletion(owner, sourceId)
+                        }
+                    }
                 }) {
                     delay(retryDelay)
                     retryDelay = (retryDelay * 2).coerceAtMost(30_000L)

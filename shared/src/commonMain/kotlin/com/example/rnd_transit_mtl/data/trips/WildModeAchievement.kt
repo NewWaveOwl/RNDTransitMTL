@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.example.rnd_transit_mtl.model.ids.TripId
 import com.russhwolf.settings.Settings
 
 internal const val FIRST_WILD_MODE_BADGE = "first_wild_mode"
@@ -22,13 +23,13 @@ internal class WildModeAchievement(
     })
     val earned: Boolean get() = status != Status.Locked
     val needsSync: Boolean get() = status == Status.Earned
-    var unlockedInSession = false
+    var completionSourceInSession: TripId? = null
         private set
 
-    fun unlock() {
+    fun unlock(source: TripId? = null) {
         if (earned) return
         save(Status.Earned)
-        unlockedInSession = true
+        completionSourceInSession = source
         onUnlocked()
     }
 

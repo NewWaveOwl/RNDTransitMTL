@@ -131,10 +131,8 @@ internal class CloudTrips(
 
     private suspend fun persistFinalTrip(trip: Trip) {
         val stored = if (achievementCache != null && trip.status == TripStatus.Completed) {
-            val notify = if (store.completedInSession(trip.id)) {
-                { badge: String -> badge != FIRST_WILD_MODE_BADGE }
-            } else null
-            achievementCache.recordProgress(notify) { repository.saveFinalTrip(trip) }
+            val sourceId = trip.id.value.takeIf { store.completedInSession(trip.id) }
+            achievementCache.recordProgress(sourceId) { repository.saveFinalTrip(trip) }
         } else {
             repository.saveFinalTrip(trip)
         }
