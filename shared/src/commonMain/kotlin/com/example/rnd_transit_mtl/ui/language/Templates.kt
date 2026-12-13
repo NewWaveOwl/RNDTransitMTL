@@ -6,6 +6,10 @@ import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import org.jetbrains.compose.resources.stringResource as composeString
 import rnd_transit_mtl.shared.generated.resources.*
 
+private val goWord = Regex("""\bgo\b""")
+
+private fun String.webCopy(): String = lowercase().replace(goWord, "GO")
+
 /** Lowercase only translated interface copy on web. Insert names, codes and other data afterwards. */
 @Composable
 internal fun stringResource(resource: StringResource): String {
@@ -15,7 +19,7 @@ internal fun stringResource(resource: StringResource): String {
         Res.string.map_attribution, Res.string.map_attribution_sample, Res.string.nav_rnd_transit_logo,
         Res.string.cardinal_n, Res.string.cardinal_ne, Res.string.cardinal_e, Res.string.cardinal_se,
         Res.string.cardinal_s, Res.string.cardinal_sw, Res.string.cardinal_w, Res.string.cardinal_nw -> text
-        else -> text.lowercase()
+        else -> text.webCopy()
     }
 }
 
@@ -39,5 +43,5 @@ private fun blank(index: Int) = "\u0000$index\u0000"
 @Composable
 fun template(resource: StringResource, argCount: Int): Template =
     Template(composeString(resource, *Array<Any>(argCount) { blank(it) }).let {
-        if (LocalBrowserPlatform.current) it.lowercase() else it
+        if (LocalBrowserPlatform.current) it.webCopy() else it
     })
