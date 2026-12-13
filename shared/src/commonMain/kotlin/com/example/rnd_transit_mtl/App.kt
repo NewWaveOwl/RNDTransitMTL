@@ -128,6 +128,7 @@ fun App(
     generationRequiresAuth: Boolean = true,
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
+    onAchievementResult: ((String?) -> Unit)? = null,
 ) {
     App(
         authRepository = remember { SupabaseAuthRepository() },
@@ -137,6 +138,7 @@ fun App(
         generationRequiresAuth = generationRequiresAuth,
         achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
         achievementPreviewsEnabled = achievementPreviewsEnabled,
+        onAchievementResult = onAchievementResult,
         reduceMotion = reduceMotion,
     )
 }
@@ -151,6 +153,7 @@ internal fun App(
     achievementRepository: AchievementRepository? = null,
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
+    onAchievementResult: ((String?) -> Unit)? = null,
 ) {
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
@@ -475,6 +478,16 @@ internal fun App(
                         },
                     )
                 } else {
+                    if (onAchievementResult != null) {
+                        AchievementShare(
+                            guest = owner == null,
+                            progress = tripsStore.state.value.guestAchievements,
+                            wild = wildAchievement.earned,
+                            repository = remember(owner) { owner?.let { tripRepository?.invoke(UserId(it)) } },
+                            achievements = achievementRepository,
+                            respond = onAchievementResult,
+                        )
+                    }
                     val lifecycle = LocalLifecycleOwner.current.lifecycle
                     val lifecycleState by lifecycle.currentStateAsState()
                     val foreground = lifecycleState.isAtLeast(Lifecycle.State.STARTED)

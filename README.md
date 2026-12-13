@@ -10,6 +10,9 @@ round-trip and return journeys, Supabase account sign-in, persistent trips and
 reviews, and History. Android is the primary development target; Desktop, Web, and
 iOS targets are also included in the project.
 
+The optional [Achievement Tracker](launchers/artiom_achivments/README.txt) Android
+companion shows personal statistics, seven profile badges and a global leaderboard.
+
 ## What you can do
 
 - Choose your starting point on the map or use your device location.

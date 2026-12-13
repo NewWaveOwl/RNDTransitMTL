@@ -1,6 +1,7 @@
 package com.example.rnd_transit_mtl
 
 import android.animation.ValueAnimator
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -38,7 +39,10 @@ class MainActivity : ComponentActivity() {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
 
-        val showStartup = savedInstanceState == null &&
+        val trackerRequest = callingPackage == "com.example.achievementtracker" &&
+            intent.action == Intent.ACTION_VIEW &&
+            intent.dataString == "rndtransit://achievements/history?sendResult=true"
+        val showStartup = !trackerRequest && savedInstanceState == null &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
         val metadata = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
         val generationEndpoint = metadata?.getString("com.example.rnd_transit_mtl.GENERATION_ENDPOINT")
@@ -56,6 +60,10 @@ class MainActivity : ComponentActivity() {
                         generationEndpoint = generationEndpoint,
                         generationRequiresAuth = generationRequiresAuth,
                         achievementPreviewsEnabled = BuildConfig.DEBUG,
+                        onAchievementResult = if (!trackerRequest) null else { data ->
+                            if (data != null) setResult(RESULT_OK, Intent().putExtra("resultData", data))
+                            finish()
+                        },
                     )
                     if (showStartup) AnimatedStartupOverlay(readyToReveal = { mapReady })
                 }
