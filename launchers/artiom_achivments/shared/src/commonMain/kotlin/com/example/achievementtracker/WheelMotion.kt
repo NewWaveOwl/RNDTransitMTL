@@ -23,3 +23,12 @@ internal fun wheelScale(offset: Float) =
 // Move neighbouring icons outward to make space for the larger centre icon.
 internal fun wheelShift(offset: Float) =
     .13f * offset.coerceIn(-1f, 1f) * smoothStep(2f - abs(offset))
+
+
+// Measure in page widths from the middle of the viewport. Each tap belongs to the
+// nearest painted icon, including its horizontal shift during an animation.
+internal fun wheelTapOffset(touch: Float, fraction: Float): Int =
+    (-3..3).minBy { index ->
+        val offset = index - fraction
+        abs(touch - offset - wheelShift(offset))
+    }

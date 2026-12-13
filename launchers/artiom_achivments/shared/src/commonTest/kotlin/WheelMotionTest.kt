@@ -22,6 +22,21 @@ class WheelMotionTest {
         }
     }
 
+    @Test fun tapsSelectVisibleIconsAtRestAndDuringScrolling() {
+        for (step in -50..50) {
+            val fraction = step / 100f
+            for (page in -2..2) {
+                val offset = page - fraction
+                val centre = offset + wheelShift(offset)
+                for (touch in listOf(centre - .25f, centre, centre + .25f)) {
+                    assertEquals(page, wheelTapOffset(touch, fraction))
+                }
+            }
+        }
+        assertEquals(-1, wheelTapOffset(-.1f, -.5f))
+        assertEquals(1, wheelTapOffset(.1f, .5f))
+    }
+
     @Test fun iconsStaySeparatedAndExchangeHighlightSmoothly() {
         for (step in -200..100) {
             val x = step / 100f

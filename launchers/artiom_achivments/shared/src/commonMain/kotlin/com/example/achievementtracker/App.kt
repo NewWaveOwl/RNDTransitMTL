@@ -8,7 +8,13 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
@@ -225,8 +231,9 @@ private val Ranking.icon get() = when (this) {
 @Composable
 private fun IconWheel(pager: PagerState, ranking: Ranking) {
     val scope = rememberCoroutineScope()
-    fun go(page: Int) {
+    fun go(page: Int, afterTouch: Boolean = false) {
         scope.launch {
+            if (afterTouch) withFrameNanos { }
             pager.animateScrollToPage(page.coerceIn(0, pager.pageCount - 1), animationSpec = wheelTap)
         }
     }
@@ -234,8 +241,28 @@ private fun IconWheel(pager: PagerState, ranking: Ranking) {
         PageArrow(false) { go(pager.currentPage - 1) }
         BoxWithConstraints(Modifier.weight(1f)) {
             val slot = maxWidth / 5
-            // Keep all five tap targets inside the pager viewport, including the outer icons.
-            HorizontalPager(pager, Modifier.fillMaxWidth().height(84.dp), pageSize = PageSize.Fixed(slot),
+            val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+            val wheel = Modifier.fillMaxWidth().height(84.dp).pointerInput(pager, direction) {
+                awaitEachGesture {
+                    // Capture the icon under the finger before the pager can stop a fling
+                    // or move the page away from the original touch point.
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val touch = direction * (down.position.x - size.width / 2f) / pager.layoutInfo.pageSize.coerceAtLeast(1)
+                    val target = pager.currentPage + wheelTapOffset(touch, pager.currentPageOffsetFraction)
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.singleOrNull() ?: break
+                        if (change.id != down.id || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                        if (!change.pressed) {
+                            change.consume()
+                            // Let the pager release its drag before starting the selected animation.
+                            go(target, afterTouch = true)
+                            break
+                        }
+                    }
+                }
+            }
+            HorizontalPager(pager, wheel, pageSize = PageSize.Fixed(slot),
                 flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = wheelSnap),
                 snapPosition = SnapPosition.Center) { page ->
                 val item = Ranking.entries[page % Ranking.entries.size]

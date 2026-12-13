@@ -77,7 +77,7 @@ internal enum class Ranking(val key: String, val title: String, val unit: String
     Bus("bus", "bus distance"),
     Time("time", "route time", "time"),
     Trips("trips", "most trips", "trips"),
-    Badges("badges", "achievements", "badges");
+    Badges("badges", "most achievements", "badges");
 
     fun format(score: Double): String = when (this) {
         Trips, Badges -> score.toLong().toString()
