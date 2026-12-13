@@ -66,6 +66,14 @@ To enable CompassRemote links, set the `compass-remote-origin` meta tag in the s
 the deployed planner opens normally and does not initiate a compass exchange.
 Local debug builds on loopback still use port 8081 for CompassRemote.
 
+To let the Travel Journal launcher fetch the trip history, set the
+`travel-journal-origin` meta tag to Travel Journal's HTTPS origin. History is only
+sent back to that origin, never to CompassRemote's. With no Travel Journal origin,
+`#/history/confirm` opens the planner normally and shares nothing. Local debug
+builds on loopback use port 8081, where Travel Journal's dev server runs. On
+Android, only the `com.example.launcherapp_a4` app, signed with the same
+certificate as RND Transit, receives the history.
+
 From the repository root, build the web distribution and serve it with Caddy 2:
 
 ```sh

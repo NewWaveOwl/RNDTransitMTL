@@ -42,7 +42,7 @@ internal fun HistoryShare(
         val snapshot = store.state.value
         val local = snapshot.completedTrips + snapshot.cancelledTrips
         var cloudTrips = emptyList<Trip>()
-        failed = cloud != null && !tryCloudAction { cloudTrips = cloud.history() }
+        failed = cloud != null && !tryCloudAction { cloudTrips = cloud.allHistory() }
         if (!failed) respond(historyResultPayload((local + cloudTrips).distinctBy { it.id }))
     }
     val busy = attempt > 0 && !failed

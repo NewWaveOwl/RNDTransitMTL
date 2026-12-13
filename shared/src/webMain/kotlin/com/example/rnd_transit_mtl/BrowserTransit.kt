@@ -79,12 +79,15 @@ fun BrowserApp(
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
     compassRemoteOrigin: String? = null,
+    travelJournalOrigin: String? = null,
 ) {
     val location = remember { BrowserLocation() }
     val headings = remember { browserCompassHeadings() }
     val compassPermission = remember { browserCompassPermissionRequest() }
     val compassLaunch = remember { window.location.hash.substringBefore('?') }
     val remoteUrl = compassRemoteOrigin?.let { "${it.trimEnd('/')}/" }
+    // Trip history only goes back to Travel Journal's own origin, never to CompassRemote.
+    val journalUrl = travelJournalOrigin?.let { "${it.trimEnd('/')}/" }
     if (remoteUrl != null && (compassLaunch == "#/compass" || compassLaunch == "#/compass/confirm")) {
         CompositionLocalProvider(
             LocalBrowserPlatform provides true,
@@ -178,10 +181,10 @@ fun BrowserApp(
             generationEndpoint = generationEndpoint,
             achievementPreviewsEnabled = achievementPreviewsEnabled,
             reduceMotion = reduceMotion,
-            onHistoryResult = if (remoteUrl != null && compassLaunch == "#/history/confirm") {
+            onHistoryResult = if (journalUrl != null && compassLaunch == "#/history/confirm") {
                 { data ->
                     window.location.replace(
-                        if (data == null) remoteUrl else "${remoteUrl}#/callback?result=${encodeURIComponent(data)}"
+                        if (data == null) journalUrl else "${journalUrl}#/callback?result=${encodeURIComponent(data)}"
                     )
                 }
             } else null,

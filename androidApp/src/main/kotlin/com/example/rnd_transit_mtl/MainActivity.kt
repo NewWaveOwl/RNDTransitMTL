@@ -23,14 +23,20 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.ProvideAndroidTran
 
 private const val TabletMinimumWidthDp = 600
 private const val TrackerPackage = "com.example.achievementtracker"
+private const val JournalPackage = "com.example.launcherapp_a4"
 
 /**
  * Android entry activity for the shared transit application.
  */
 class MainActivity : ComponentActivity() {
-    private fun isTrustedTracker(): Boolean =
-        callingPackage == TrackerPackage &&
-            packageManager.checkSignatures(packageName, TrackerPackage) == PackageManager.SIGNATURE_MATCH
+    private fun isTrustedTracker(): Boolean = isTrustedCaller(TrackerPackage)
+
+    /** Trip history goes only to the Travel Journal launcher, signed with this app's certificate. */
+    private fun isTrustedJournal(): Boolean = isTrustedCaller(JournalPackage)
+
+    private fun isTrustedCaller(expectedPackage: String): Boolean =
+        callingPackage == expectedPackage &&
+            packageManager.checkSignatures(packageName, expectedPackage) == PackageManager.SIGNATURE_MATCH
 
     /**
      * Enables edge-to-edge display and hosts the shared application.
@@ -54,6 +60,11 @@ class MainActivity : ComponentActivity() {
         }
         val historyRequest = intent.action == Intent.ACTION_VIEW &&
             intent.dataString == "rndtransit://launch/history/confirm"
+        if (historyRequest && !isTrustedJournal()) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
         val showStartup = !trackerRequest && !historyRequest && savedInstanceState == null &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
         val metadata = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
@@ -87,7 +98,9 @@ class MainActivity : ComponentActivity() {
                             finish()
                         },
                         onHistoryResult = if (!historyRequest) null else { data ->
-                            if (data != null) setResult(RESULT_OK, Intent().putExtra("resultData", data))
+                            if (data != null && isTrustedJournal()) {
+                                setResult(RESULT_OK, Intent().putExtra("resultData", data))
+                            }
                             finish()
                         },
                         onCompassTripHeading = if (compassLaunch == "/compass/trip") ::returnCompassHeading else null,
