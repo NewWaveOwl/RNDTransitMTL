@@ -133,10 +133,10 @@ internal fun TripProposalContent(
                     trip = trip,
                     progress = 0f,
                     recenterRequest = recenterRequest,
-                    topInset = with(density) { headerHeight.toDp() },
+                    topInset = if (generationError == null) 0.dp else with(density) { headerHeight.toDp() },
                     bottomInset = with(density) { if (hostedMap) panelHeight.toDp() else 0.dp },
                     sharedTripFlow = true,
-                    cameraInsetsReady = headerHeight > 0 && panelHeight > 0,
+                    cameraInsetsReady = panelHeight > 0 && (generationError == null || headerHeight > 0),
                 ),
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -168,14 +168,9 @@ internal fun TripProposalContent(
                         Text(generationError, color = TransitMain, modifier = Modifier.padding(ProposalSheetPadding))
                     }
                 }
-                TripLabelValueField(
-                    label = stringResource(Res.string.label_starting_point),
-                    value = trip.origin.label,
-                    showLocationIcon = true,
-                )
                 Surface(shape = RoundedCornerShape(16.dp), color = TransitWhite) {
                     Text(
-                        text = "${stringResource(if (trip.routedDurationSeconds != null) Res.string.proposal_generated_trip else Res.string.proposal_sample_trip)} · #${trip.id.value.takeLast(3)}",
+                        text = "${stringResource(if (trip.routedDurationSeconds != null) Res.string.proposal_generated_trip else Res.string.proposal_sample_trip)} · ${trip.title}",
                         color = TransitMain,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,

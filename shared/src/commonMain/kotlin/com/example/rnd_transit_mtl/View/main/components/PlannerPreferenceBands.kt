@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ViewModels.main.isPlannerTransportAvailable
 import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.stringResource
@@ -124,7 +126,7 @@ internal fun LazyListScope.PlannerPreferenceBands(
                 val order = listOf("walk", "bike", "bus", "metro", "train", "rem")
                 val ordered = transportTypes.sortedBy { order.indexOf(it.id.value).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
                 ordered.chunked(TransportGridColumnCount).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PreferenceChoiceSpacing * scale)) {
+                    PreferenceChoiceRow(scale) {
                         row.forEach { transport ->
                             val available = isPlannerTransportAvailable(transport.id)
                             val selected = available && transport.id in selectedTransportIds
@@ -139,7 +141,10 @@ internal fun LazyListScope.PlannerPreferenceBands(
                                     else onToggleTransport(transport.id)
                                 }, scale, Modifier.fillMaxWidth(TransportButtonWidthFraction),
                                     dropdownExpanded = if (available && transport.usesRoutes) expandedTransportId == transport.id else null,
-                                    unavailable = !available)
+                                    unavailable = !available,
+                                    fullZoneLabel = if (available && transport.usesRoutes) {
+                                        "$title ${MainPlannerViewModel.zoneIds.joinToString(", ")}"
+                                    } else null)
                             }
                         }
                         repeat(TransportGridColumnCount - row.size) { Spacer(Modifier.weight(1f)) }
@@ -170,10 +175,8 @@ internal fun LazyListScope.PlannerPreferenceBands(
             exit = preferenceDropdownExit()
         ) {
             PreferenceBand(TransitComplementary, scale) {
-                BandTitle(stringResource(Res.string.planner_walking_preferences), TransitWhite, scale)
-                Text(stringResource(Res.string.planner_choose_pace), color = TransitWhite, fontSize = 13.sp * scale,
-                    lineHeight = 18.sp * scale)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PreferenceChoiceSpacing * scale)) {
+                BandTitle(stringResource(Res.string.planner_choose_pace), TransitWhite, scale)
+                PreferenceChoiceRow(scale) {
                     MainPlannerViewModel.walkingPreferences.forEach { preference ->
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                             PlannerChoice(walkingPaceLabel(preference), preference == walkingPreference, enabled && TransportId("walk") in selectedTransportIds,
@@ -188,9 +191,8 @@ internal fun LazyListScope.PlannerPreferenceBands(
         PreferenceBand(TransitMain, scale) {
             Text(stringResource(Res.string.planner_kind_of_random), color = TransitWhite, fontSize = 22.sp * scale,
                 lineHeight = 31.sp * scale, fontWeight = FontWeight.Bold)
-            Text(stringResource(Res.string.planner_attractions), color = TransitWhite, fontSize = 14.sp * scale, fontWeight = FontWeight.Bold)
             ChoiceGrid(MainPlannerViewModel.attractionIds, selectedAttractionIds, enabled, onToggleAttraction, scale) { attractionLabel(it) }
-            Text(stringResource(Res.string.planner_sample_note),
+            Text(stringResource(Res.string.planner_interests_note),
                 color = TransitWhite, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -215,7 +217,7 @@ internal fun LazyListScope.PlannerTripTypeBand(scale: Float, roundTrip: Boolean,
     item(key = "trip-type") {
         PreferenceBand(TransitComplementary, scale) {
             BandTitle(stringResource(Res.string.planner_trip_type), TransitWhite, scale)
-            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(PreferenceChoiceSpacing * scale)) {
+            PreferenceChoiceRow(scale, Modifier.selectableGroup()) {
                 listOf(false to stringResource(Res.string.planner_one_way), true to stringResource(Res.string.planner_round_trip)).forEach { (value, label) ->
                     PlannerChoice(label, roundTrip == value, enabled, { onRoundTripChange(value) },
                         scale, Modifier.weight(1f), Role.RadioButton)
@@ -303,9 +305,13 @@ private fun TransitZoneDropdown(
 @Composable
 private fun PreferenceBand(color: Color, scale: Float, modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit) {
+    val desktop = LocalBrowserLayout.current
+    val horizontal = if (desktop) PreferenceBandHorizontalPadding else PhonePageInset
+    val vertical = if (desktop) PreferenceBandVerticalPadding else PhoneSectionSpacing
     Column(modifier.fillMaxWidth().background(color)
-        .padding(horizontal = PreferenceBandHorizontalPadding * scale, vertical = PreferenceBandVerticalPadding * scale),
-        verticalArrangement = Arrangement.spacedBy(PreferenceChoiceSpacing * scale), content = content)
+        .padding(horizontal = horizontal * scale, vertical = vertical * scale),
+        verticalArrangement = Arrangement.spacedBy((if (desktop) PreferenceChoiceSpacing else PhoneTightSpacing) * scale),
+        content = content)
 }
 
 /** Figma band heading.
@@ -333,7 +339,7 @@ private fun <T> ChoiceGrid(ids: List<T>, selected: List<T>, enabled: Boolean,
     onToggle: (T) -> Unit, scale: Float,
     buttonWidthFraction: Float = AttractionButtonWidthFraction, label: @Composable (T) -> String = { it.toString() }) {
     ids.chunked(PreferenceGridColumnCount).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PreferenceChoiceSpacing * scale)) {
+        PreferenceChoiceRow(scale) {
             row.forEach { id ->
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     PlannerChoice(label(id), id in selected, enabled, { onToggle(id) }, scale,
@@ -345,7 +351,21 @@ private fun <T> ChoiceGrid(ids: List<T>, selected: List<T>, enabled: Boolean,
     }
 }
 
-/** Accessible 44 px Figma choice; its row supplies the responsive width.
+@Composable
+private fun PreferenceChoiceRow(
+    scale: Float,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val height = if (LocalBrowserLayout.current) Modifier else Modifier.height(IntrinsicSize.Min)
+    Row(
+        modifier.fillMaxWidth().then(height),
+        horizontalArrangement = Arrangement.spacedBy(PreferenceChoiceSpacing * scale),
+        content = content,
+    )
+}
+
+/** Accessible preference choice. Its row supplies the responsive width and shared height.
  * @param label Visible label, including selected zones for enabled transit modes.
  * @param selected Whether the choice is selected.
  * @param enabled Whether interaction is allowed.
@@ -355,17 +375,24 @@ private fun <T> ChoiceGrid(ids: List<T>, selected: List<T>, enabled: Boolean,
  * @param role Checkbox for multi-select choices, radio button for walking style.
  * @param dropdownExpanded Null for ordinary choices; otherwise controls the transit expansion indicator.
  * @param unavailable Figma State=Disabled (85:94): white/blue chip at 45% opacity.
+ * @param fullZoneLabel Reserves the phone row height before changing the zone selection.
  */
 @Composable
 private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit,
     scale: Float, modifier: Modifier = Modifier, role: Role = Role.Checkbox,
-    dropdownExpanded: Boolean? = null, unavailable: Boolean = false) {
+    dropdownExpanded: Boolean? = null, unavailable: Boolean = false, fullZoneLabel: String? = null) {
     val expanded = dropdownExpanded == true
     val notAvailable = stringResource(Res.string.nav_not_available_yet)
     val zoneToggleLabel = stringResource(if (dropdownExpanded == true) Res.string.planner_close_zones else Res.string.planner_open_zones)
     val zoneState = stringResource(if (selected) Res.string.planner_included else Res.string.planner_not_included) +
         stringResource(if (dropdownExpanded == true) Res.string.planner_zones_expanded else Res.string.planner_zones_collapsed)
     val animateTransportFill = dropdownExpanded != null
+    val desktop = LocalBrowserLayout.current
+    val height = if (desktop) {
+        Modifier.height(PreferenceChoiceHeight * scale)
+    } else {
+        Modifier.fillMaxHeight().heightIn(min = PhoneTouchTarget)
+    }
     val selectionFill by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = tween(if (animateTransportFill) TRANSPORT_SELECTION_FILL_ANIMATION_DURATION_MILLIS else 0,
@@ -373,7 +400,7 @@ private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, on
         label = "Transport selection radial fill"
     )
     Surface(
-        modifier = modifier.height(PreferenceChoiceHeight * scale)
+        modifier = modifier.then(height)
             .graphicsLayer { alpha = if (unavailable) 0.45f else 1f }
             .then(if (unavailable) Modifier.semantics { stateDescription = notAvailable } else Modifier)
             .then(if (dropdownExpanded == null) {
@@ -414,11 +441,21 @@ private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, on
                     }
                 }
             } else Modifier)
-            .padding(horizontal = PreferenceChoiceHorizontalPadding * scale, vertical = PreferenceChoiceVerticalPadding * scale),
+            .padding(
+                horizontal = (if (desktop) PreferenceChoiceHorizontalPadding else PhoneTightSpacing) * scale,
+                vertical = (if (desktop) PreferenceChoiceVerticalPadding else PhoneTightSpacing) * scale,
+            ),
             contentAlignment = Alignment.Center) {
+            if (!desktop && fullZoneLabel != null && fullZoneLabel != label) {
+                Text(
+                    fullZoneLabel, Modifier.clearAndSetSemantics {},
+                    color = Color.Transparent, fontSize = 14.sp * scale, lineHeight = 20.sp * scale,
+                    fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                )
+            }
             Text(label, fontSize = 14.sp * scale, lineHeight = 20.sp * scale,
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                maxLines = if (desktop) 1 else Int.MAX_VALUE, softWrap = !desktop, overflow = TextOverflow.Ellipsis)
         }
     }
 }

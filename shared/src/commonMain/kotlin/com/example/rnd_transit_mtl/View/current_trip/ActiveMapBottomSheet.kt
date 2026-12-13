@@ -53,7 +53,6 @@ private val ActiveSheetActionSpacing = 12.dp
  * Continuously draggable bottom sheet displaying active trip progress, status notes, and controls.
  *
  * @param trip Stored active trip record.
- * @param reference Short trip reference suffix.
  * @param fraction Bounded completion progress from 0 to 1.
  * @param completed Whether progress has reached 100%.
  * @param mainOverview Whether rendered in Main's resume-overview mode.
@@ -69,6 +68,8 @@ private val ActiveSheetActionSpacing = 12.dp
  * @param panelScroll Scroll state shared with nested-scroll drag coordination.
  * @param panelNestedScroll Nested scroll connection converting edge scrolls into sheet dragging.
  * @param onResizePanel Drag delta handler returning consumed vertical pixels.
+ * @param onPanelDragStart Stops ongoing movement when the sheet is grabbed.
+ * @param onPanelDragStop Receives the release velocity in pixels per second.
  * @param onPanelHeightChanged Called with the measured pixel height of the visible sheet.
  * @param onResume Called when the user resumes the active trip from Main overview.
  * @param onPrimaryFinishAction Called when the user taps Review trip, I'm back, or Finish trip.
@@ -79,7 +80,6 @@ private val ActiveSheetActionSpacing = 12.dp
 @Composable
 internal fun ActiveMapBottomSheet(
     trip: Trip,
-    reference: String,
     fraction: Float,
     completed: Boolean,
     mainOverview: Boolean,
@@ -95,6 +95,8 @@ internal fun ActiveMapBottomSheet(
     panelScroll: ScrollState,
     panelNestedScroll: NestedScrollConnection,
     onResizePanel: (Float) -> Float,
+    onPanelDragStart: () -> Unit,
+    onPanelDragStop: (Float) -> Unit,
     onPanelHeightChanged: (Int) -> Unit,
     onResume: () -> Unit,
     onPrimaryFinishAction: () -> Unit,
@@ -117,6 +119,8 @@ internal fun ActiveMapBottomSheet(
                 state = rememberDraggableState { onResizePanel(it) },
                 orientation = Orientation.Vertical,
                 enabled = mapInteractive,
+                onDragStarted = { onPanelDragStart() },
+                onDragStopped = { onPanelDragStop(it) },
             )
             .semantics {
                 contentDescription = textPanel
@@ -162,7 +166,7 @@ internal fun ActiveMapBottomSheet(
                     )
                 }
                 Text(
-                    stringResource(if (isReturn) Res.string.trip_return_reference else Res.string.trip_current_reference, reference),
+                    stringResource(if (isReturn) Res.string.trip_return_reference else Res.string.trip_current_reference, trip.title),
                     color = TransitWhite,
                     fontSize = 14.sp,
                 )

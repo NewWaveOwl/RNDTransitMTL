@@ -23,6 +23,12 @@ import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.settings_guest_sign_in_hint
 import rnd_transit_mtl.shared.generated.resources.settings_sign_in
 import rnd_transit_mtl.shared.generated.resources.settings_title
+import androidx.compose.ui.graphics.Color
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.scrollablePhoneTopPadding
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 
 /**
  * Guest fallback for Settings when no signed-in account repository is available.
@@ -35,25 +41,26 @@ internal fun GuestSettingsContent(
     shakeToOpenCompass: Boolean,
     onShakeToOpenCompassChange: (Boolean) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle(title = stringResource(SettingsScreenKey.screenTitle), layoutScale = 1f, highlighted = false)
+    val desktop = LocalBrowserLayout.current
+    Column(Modifier.fillMaxSize().background(if (desktop) TransitWhite else Color.White)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(TransitWhite)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = SettingsHorizontalPadding, vertical = SettingsVerticalPadding),
-            verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
+                .scrollablePhoneTopPadding()
+                .padding(
+                    horizontal = if (desktop) SettingsHorizontalPadding else PhonePageInset,
+                    vertical = PhoneSectionSpacing,
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (desktop) SettingsSectionSpacing else PhoneSectionSpacing),
         ) {
-            Text(
-                stringResource(Res.string.settings_title),
-                color = TransitComplementary,
-                fontSize = 28.sp,
-                lineHeight = 36.sp,
-                fontWeight = FontWeight.Bold,
-            )
+            if (desktop) {
+                PageTitle(title = stringResource(SettingsScreenKey.screenTitle), layoutScale = 1f, highlighted = false)
+            }
             CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
+
+            CompassSoundSetting()
 
             AppUnitSetting()
 
@@ -67,7 +74,7 @@ internal fun GuestSettingsContent(
             TransitOutlineButton(
                 stringResource(Res.string.settings_sign_in),
                 onClick = onSignIn,
-                height = SettingsButtonHeight,
+                height = if (desktop) SettingsButtonHeight else PhoneTouchTarget,
                 fontSize = 15.sp,
             )
         }

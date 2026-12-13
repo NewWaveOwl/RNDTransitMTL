@@ -12,6 +12,7 @@
     <string name="settings_guest_sign_in_hint">Sign in to manage account settings.</string>
     <string name="settings_sign_in">Sign in</string>
     <string name="settings_shake_to_open_compass">Shake to open Compass</string>
+    <string name="settings_compass_sounds">Compass sounds</string>
     <string name="settings_account">Account</string>
     <string name="settings_email">Email</string>
     <string name="settings_view_profile">View profile</string>
@@ -55,9 +56,13 @@
     <string name="nav_expanded">Expanded</string>
     <string name="nav_collapsed">Collapsed</string>
     <string name="nav_open_map">Open map</string>
+    <string name="nav_open_profile">Open profile</string>
+    <string name="nav_expand">Expand navigation</string>
+    <string name="nav_collapse">Collapse navigation</string>
+    <string name="nav_reset_profile_position">Reset profile position</string>
     <string name="nav_close_menu">Close menu</string>
     <string name="nav_no_trip_started">No trip started yet.</string>
-    <string name="shared_explore_together">Explore together</string>
+    <string name="shared_explore_together">explore together</string>
     <string name="shared_explore_together_body">Agree on time and transport before generating one shared trip.</string>
     <string name="shared_set_choices">Set shared choices</string>
     <string name="shared_choices">Shared choices</string>
@@ -128,10 +133,11 @@
 
     <string name="planner_types_of_transport">Types of transport</string>
     <string name="planner_walking_preferences">Walking preferences</string>
-    <string name="planner_choose_pace">Choose your pace.</string>
-    <string name="planner_kind_of_random">Make it your kind of random.</string>
+    <string name="planner_choose_pace">Choose your pace</string>
+    <string name="planner_kind_of_random">Make it your kind of random</string>
     <string name="planner_attractions">Attractions</string>
     <string name="planner_sample_note">Sample routes don’t yet reflect walking pace, bike speed, or attraction preferences.</string>
+    <string name="planner_interests_note">The number of interests you select currently affects how many stops a round trip includes</string>
     <string name="planner_more_in_settings">More preferences in Settings</string>
     <string name="planner_trip_type">Trip type</string>
     <string name="planner_one_way">One way</string>
@@ -168,6 +174,9 @@
     <string name="origin_tap_to_pin">Tap to place a pin. Drag to move the map.</string>
     <string name="origin_use_my_location">Use my location</string>
     <string name="origin_choices_kept">Your %1$d-minute and transport choices are kept.</string>
+    <string name="origin_panel_picker">Location picker panel</string>
+    <string name="origin_panel_options">Location options panel</string>
+    <string name="origin_choose_starting_point">Choose a starting point</string>
     <string name="generation_map_preparing">The map is preparing. Please try again.</string>
     <string name="generation_choose_transport">Choose at least one transport type.</string>
     <string name="generation_choose_zone">Choose at least one transit zone for %1$s.</string>
@@ -195,7 +204,7 @@
     <string name="loading_wild_pace">%1$d min · %2$s pace</string>
     <string name="loading_cancel_search">Cancel search</string>
     <string name="route_shape">Route shape</string>
-    <string name="route_shape_body">Choose how direct or winding your route feels.</string>
+    <string name="route_shape_body">Choose how direct or winding your route feels</string>
     <string name="route_shape_toward_straight">%1$d of 100, toward Straight</string>
     <string name="route_shape_toward_puzzled">%1$d of 100, toward Puzzled</string>
     <string name="route_shape_default">Default</string>
@@ -222,7 +231,7 @@
     <string name="sheet_toggle">Expand or collapse preferences</string>
     <string name="sheet_expand">Expand preferences</string>
     <string name="sheet_collapse">Collapse preferences</string>
-    <string name="sheet_state_main">Main</string>
+    <string name="sheet_state_main">Partially open</string>
     <string name="sheet_state_routes">Routes</string>
     <string name="sheet_state_preferences">Preferences</string>
     <string name="sheet_state_collapsed">Collapsed</string>
@@ -266,6 +275,7 @@
     <string name="fallback_body_check">Correct the request and try again.</string>
     <string name="fallback_request_unchanged">Your request is unchanged</string>
     <string name="fallback_back_to_planner">Back to planner</string>
+    <string name="fallback_change_start">Change starting point</string>
     <string name="action_try_again">Try again</string>
     <string name="fallback_adjust">Adjust time or modes</string>
     <string name="fallback_edit_settings">Edit trip settings</string>
@@ -293,6 +303,8 @@
     <string name="cardinal_nw">NW</string>
     <string name="compass_hide_controls">Hide compass controls</string>
     <string name="compass_show_controls">Show compass controls</string>
+    <string name="compass_hide_controls_short">Hide controls</string>
+    <string name="compass_show_controls_short">Show controls</string>
     <string name="compass_distance_heading">Straight-line distance · %1$s %2$d°</string>
     <string name="compass_distance">Straight-line distance</string>
     <string name="compass_straight_line_distance">Straight-line distance · %1$s</string>
@@ -305,6 +317,7 @@
     <string name="location_low_accuracy">Low accuracy</string>
     <string name="compass_waiting_accuracy">Waiting for a more accurate location</string>
     <string name="compass_heading_unavailable">Device heading unavailable</string>
+    <string name="compass_enable_heading">Enable device heading</string>
     <string name="compass_find_direction">Find your next direction</string>
     <string name="compass_follow_curiosity">Follow your curiosity</string>
     <string name="compass_finding_mystery">Finding a mystery point</string>
@@ -347,8 +360,8 @@
     <!-- Active trip -->
     <string name="trip_progress_panel">Trip progress panel</string>
     <string name="percent_open">%1$d percent open</string>
-    <string name="trip_return_reference">Return trip · #%1$s</string>
-    <string name="trip_current_reference">Current trip · #%1$s</string>
+    <string name="trip_return_reference">Return trip · %1$s</string>
+    <string name="trip_current_reference">Current trip · %1$s</string>
     <string name="trip_still_running">Your adventure is still running</string>
     <string name="trip_returning">Returning to your start</string>
     <string name="trip_progress_paused">Trip progress paused</string>
@@ -357,8 +370,8 @@
     <string name="trip_finish_before_new">Finish or cancel this trip before generating another.</string>
     <string name="trip_back_at_start">I'm back at the start</string>
     <string name="trip_information">Trip information</string>
-    <string name="trip_sample_reference">Sample trip · #%1$s</string>
-    <string name="trip_reference">Trip · #%1$s</string>
+    <string name="trip_sample_reference">Sample trip · %1$s</string>
+    <string name="trip_reference">Trip · %1$s</string>
     <string name="recenter_on_position">Recenter on current position</string>
     <string name="location_last_known">Last known position</string>
     <string name="location_low_gps">Low GPS accuracy</string>
@@ -366,8 +379,8 @@
     <string name="location_paused">Position paused</string>
     <string name="location_allow_for_directions">Allow location to see directions</string>
     <string name="trip_route">Trip route</string>
-    <string name="cancel_saves">This ends trip #%1$s and saves it to your History.</string>
-    <string name="cancel_ask_save">This ends trip #%1$s. Do you want to save it to your History? Your planner choices stay saved either way.</string>
+    <string name="cancel_saves">This ends %1$s and saves it to your History.</string>
+    <string name="cancel_ask_save">This ends %1$s. Do you want to save it to your History? Your planner choices stay saved either way.</string>
     <string name="cancel_title">Cancel this adventure?</string>
     <string name="cancel_and_save">Cancel and save to History</string>
     <string name="cancel_without_saving">Cancel without saving</string>
@@ -390,9 +403,9 @@
     <string name="location_check_route">Check your route</string>
     <string name="location_permission_needed">Location permission needed</string>
     <string name="location_tap_recenter">Tap recenter to allow location access.</string>
-    <string name="back_finished">You're back · Trip #%1$s finished</string>
+    <string name="back_finished">%1$s finished</string>
     <string name="back_title">You're back at the start!</string>
-    <string name="back_body">Trip finished and saved. Would you like to review your adventure?</string>
+    <string name="back_body">%1$s is saved. Would you like to review your adventure?</string>
     <string name="trip_review">Trip Review</string>
     <string name="action_skip">Skip</string>
     <string name="distance_demo">%1$s demo</string>
@@ -405,7 +418,8 @@
     <string name="return_title_same">Back with the same transport</string>
     <string name="return_title_none">No return route found</string>
     <string name="return_saved_try_again">Your trip and starting point are saved. Try again.</string>
-    <string name="completion_reached">Trip #%1$s · Destination reached</string>
+    <string name="completion_reached">%1$s · Destination reached</string>
+    <string name="completion_summary">%1$s · %2$s · %3$s saved</string>
     <string name="completion_total">Total %1$s</string>
     <string name="completion_estimated_distance">Estimated · %1$s</string>
     <string name="completion_title">Adventure complete!</string>
@@ -426,11 +440,11 @@
     <string name="stat_average_speed">Average speed</string>
     <string name="stat_fastest_speed">Fastest speed</string>
     <string name="stat_not_recorded">Not recorded</string>
-    <string name="return_to_start_reference">Return to starting point · Trip #%1$s</string>
-    <string name="return_saved_expand">Trip #%1$s is saved. Expand for return options.</string>
-    <string name="return_saved_review_after">Trip #%1$s is saved: %2$s. Review it after you return.</string>
+    <string name="return_to_start_reference">Return to starting point · %1$s</string>
+    <string name="return_saved_expand">%1$s is saved. Expand for return options.</string>
+    <string name="return_saved_review_after">%1$s is saved: %2$s. Review it after you return.</string>
     <string name="return_destination">Destination: %1$s</string>
-    <string name="return_saved_short">Trip #%1$s · %2$s saved</string>
+    <string name="return_saved_short">%1$s · %2$s saved</string>
     <string name="return_comparing">Comparing available routes and transport combinations.</string>
     <string name="return_using_outbound">Using the transport selected for your outbound trip.</string>
     <string name="return_cancel">Cancel return</string>
@@ -662,7 +676,7 @@
     <string name="summary_comment">Comment</string>
     <string name="summary_no_comment">No written comment.</string>
     <string name="summary_review_photo">Review photo</string>
-    <string name="details_saved_trip_reference">Saved trip · #%1$s</string>
+    <string name="details_saved_trip_reference">Saved trip · %1$s</string>
     <string name="details_status_cancelled">Cancelled · %1$s</string>
     <string name="details_status_completed">Completed · %1$s</string>
     <string name="details_minutes_distance">%1$d min · %2$s</string>
@@ -810,7 +824,7 @@
     <string name="together_finished_host">You finished. The group ends when everyone has, or when you leave.</string>
     <string name="together_finished_member">You finished. The group ends when everyone has finished the trip.</string>
     <string name="together_host_group">%1$s's group</string>
-    <string name="together_title">Explore together</string>
+    <string name="together_title">explore together</string>
     <string name="together_shared_choices">Shared choices</string>
     <string name="together_shared_body">Time, modes and restrictions are agreed before one shared trip is generated.</string>
     <string name="together_game_preview">Game &amp; quests preview</string>
@@ -880,7 +894,7 @@
     <string name="badge_wild_mode">First Wild Mode trip</string>
     <string name="badge_earned_share">%1$s% of RND Transit users have earned this achievement</string>
     <string name="badge_stats_unavailable">Achievement stats are currently unavailable</string>
-    <string name="achievements_title">Achievements</string>
+    <string name="achievements_title">achievements</string>
     <string name="achievements_load_failed">Couldn’t load achievements</string>
     <string name="achievements_refresh_failed">Couldn’t refresh achievements</string>
     <string name="achievements_loading">Loading achievements…</string>
@@ -895,6 +909,8 @@
     <string name="profile_totals_failed">Couldn’t load trip totals. Retry</string>
     <string name="profile_totals_loading">Loading trip totals…</string>
     <string name="achievement_close_detail">Close achievement detail</string>
+    <string name="achievement_unlocked">ACHIEVEMENT UNLOCKED</string>
+    <string name="achievement_earned_short">%1$s% of users earned this</string>
 
     <plurals name="profile_totals">
         <item quantity="one">%1$d completed trip · %2$s</item>

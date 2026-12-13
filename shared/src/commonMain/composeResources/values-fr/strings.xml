@@ -12,6 +12,7 @@
     <string name="settings_guest_sign_in_hint">Connectez-vous pour gérer les paramètres du compte.</string>
     <string name="settings_sign_in">Se connecter</string>
     <string name="settings_shake_to_open_compass">Secouer pour ouvrir la boussole</string>
+    <string name="settings_compass_sounds">Sons de la boussole</string>
     <string name="settings_account">Compte</string>
     <string name="settings_email">Courriel</string>
     <string name="settings_view_profile">Voir le profil</string>
@@ -55,9 +56,13 @@
     <string name="nav_expanded">Développé</string>
     <string name="nav_collapsed">Réduit</string>
     <string name="nav_open_map">Ouvrir la carte</string>
+    <string name="nav_open_profile">Ouvrir le profil</string>
+    <string name="nav_expand">Agrandir la navigation</string>
+    <string name="nav_collapse">Réduire la navigation</string>
+    <string name="nav_reset_profile_position">Replacer le bouton du profil</string>
     <string name="nav_close_menu">Fermer le menu</string>
     <string name="nav_no_trip_started">Aucun trajet commencé pour l’instant.</string>
-    <string name="shared_explore_together">Explorer ensemble</string>
+    <string name="shared_explore_together">explorer ensemble</string>
     <string name="shared_explore_together_body">Entendez-vous sur le temps et le transport avant de générer un trajet partagé.</string>
     <string name="shared_set_choices">Définir les choix communs</string>
     <string name="shared_choices">Choix communs</string>
@@ -128,10 +133,11 @@
 
     <string name="planner_types_of_transport">Types de transport</string>
     <string name="planner_walking_preferences">Préférences de marche</string>
-    <string name="planner_choose_pace">Choisissez votre rythme.</string>
-    <string name="planner_kind_of_random">Un hasard à votre image.</string>
+    <string name="planner_choose_pace">Choisissez votre rythme</string>
+    <string name="planner_kind_of_random">Un hasard à votre image</string>
     <string name="planner_attractions">Attraits</string>
     <string name="planner_sample_note">Les itinéraires d’exemple ne tiennent pas encore compte du rythme de marche, de la vitesse à vélo ni des attraits choisis.</string>
+    <string name="planner_interests_note">Le nombre d’intérêts choisis détermine pour l’instant le nombre d’arrêts d’un trajet aller-retour</string>
     <string name="planner_more_in_settings">Plus de préférences dans les paramètres</string>
     <string name="planner_trip_type">Type de trajet</string>
     <string name="planner_one_way">Aller simple</string>
@@ -168,6 +174,9 @@
     <string name="origin_tap_to_pin">Touchez pour placer une épingle. Glissez pour déplacer la carte.</string>
     <string name="origin_use_my_location">Utiliser ma position</string>
     <string name="origin_choices_kept">Vos choix de %1$d minutes et de transport sont conservés.</string>
+    <string name="origin_panel_picker">Panneau de choix du lieu</string>
+    <string name="origin_panel_options">Panneau des options de lieu</string>
+    <string name="origin_choose_starting_point">Choisissez un point de départ</string>
     <string name="generation_map_preparing">La carte se prépare. Réessayez.</string>
     <string name="generation_choose_transport">Choisissez au moins un type de transport.</string>
     <string name="generation_choose_zone">Choisissez au moins une zone de transport pour %1$s.</string>
@@ -195,7 +204,7 @@
     <string name="loading_wild_pace">%1$d min · rythme %2$s</string>
     <string name="loading_cancel_search">Annuler la recherche</string>
     <string name="route_shape">Forme de l’itinéraire</string>
-    <string name="route_shape_body">Choisissez si votre itinéraire est direct ou sinueux.</string>
+    <string name="route_shape_body">Choisissez si votre itinéraire est direct ou sinueux</string>
     <string name="route_shape_toward_straight">%1$d sur 100, vers Direct</string>
     <string name="route_shape_toward_puzzled">%1$d sur 100, vers Sinueux</string>
     <string name="route_shape_default">Par défaut</string>
@@ -222,7 +231,7 @@
     <string name="sheet_toggle">Afficher ou masquer les préférences</string>
     <string name="sheet_expand">Afficher les préférences</string>
     <string name="sheet_collapse">Masquer les préférences</string>
-    <string name="sheet_state_main">Principal</string>
+    <string name="sheet_state_main">Partiellement ouvert</string>
     <string name="sheet_state_routes">Itinéraires</string>
     <string name="sheet_state_preferences">Préférences</string>
     <string name="sheet_state_collapsed">Réduit</string>
@@ -266,6 +275,7 @@
     <string name="fallback_body_check">Corrigez la demande et réessayez.</string>
     <string name="fallback_request_unchanged">Votre demande n’a pas changé</string>
     <string name="fallback_back_to_planner">Retour au planificateur</string>
+    <string name="fallback_change_start">Changer le point de départ</string>
     <string name="action_try_again">Réessayer</string>
     <string name="fallback_adjust">Ajuster le temps ou les modes</string>
     <string name="fallback_edit_settings">Modifier les réglages du trajet</string>
@@ -293,6 +303,8 @@
     <string name="cardinal_nw">NO</string>
     <string name="compass_hide_controls">Masquer les commandes de la boussole</string>
     <string name="compass_show_controls">Afficher les commandes de la boussole</string>
+    <string name="compass_hide_controls_short">Masquer les commandes</string>
+    <string name="compass_show_controls_short">Afficher les commandes</string>
     <string name="compass_distance_heading">Distance à vol d’oiseau · %1$s %2$d°</string>
     <string name="compass_distance">Distance à vol d’oiseau</string>
     <string name="compass_straight_line_distance">Distance à vol d’oiseau · %1$s</string>
@@ -305,6 +317,7 @@
     <string name="location_low_accuracy">Précision faible</string>
     <string name="compass_waiting_accuracy">En attente d’une position plus précise</string>
     <string name="compass_heading_unavailable">Orientation de l’appareil indisponible</string>
+    <string name="compass_enable_heading">Activer l’orientation de l’appareil</string>
     <string name="compass_find_direction">Trouvez votre prochaine direction</string>
     <string name="compass_follow_curiosity">Suivez votre curiosité</string>
     <string name="compass_finding_mystery">Recherche d’un point mystère</string>
@@ -347,8 +360,8 @@
     <!-- Active trip -->
     <string name="trip_progress_panel">Panneau de progression du trajet</string>
     <string name="percent_open">Ouvert à %1$d pour cent</string>
-    <string name="trip_return_reference">Trajet de retour · #%1$s</string>
-    <string name="trip_current_reference">Trajet en cours · #%1$s</string>
+    <string name="trip_return_reference">Trajet de retour · %1$s</string>
+    <string name="trip_current_reference">Trajet en cours · %1$s</string>
     <string name="trip_still_running">Votre aventure est toujours en cours</string>
     <string name="trip_returning">Retour vers votre départ</string>
     <string name="trip_progress_paused">Progression du trajet en pause</string>
@@ -357,8 +370,8 @@
     <string name="trip_finish_before_new">Terminez ou annulez ce trajet avant d’en générer un autre.</string>
     <string name="trip_back_at_start">Je suis revenu au départ</string>
     <string name="trip_information">Informations sur le trajet</string>
-    <string name="trip_sample_reference">Trajet d’exemple · #%1$s</string>
-    <string name="trip_reference">Trajet · #%1$s</string>
+    <string name="trip_sample_reference">Trajet d’exemple · %1$s</string>
+    <string name="trip_reference">Trajet · %1$s</string>
     <string name="recenter_on_position">Recentrer sur la position actuelle</string>
     <string name="location_last_known">Dernière position connue</string>
     <string name="location_low_gps">Précision GPS faible</string>
@@ -366,8 +379,8 @@
     <string name="location_paused">Position en pause</string>
     <string name="location_allow_for_directions">Autorisez la localisation pour voir l’itinéraire</string>
     <string name="trip_route">Itinéraire du trajet</string>
-    <string name="cancel_saves">Cela termine le trajet #%1$s et l’enregistre dans votre historique.</string>
-    <string name="cancel_ask_save">Cela termine le trajet #%1$s. Voulez-vous l’enregistrer dans votre historique? Vos choix de planification restent enregistrés dans tous les cas.</string>
+    <string name="cancel_saves">Cela termine %1$s et l’enregistre dans votre historique.</string>
+    <string name="cancel_ask_save">Cela termine %1$s. Voulez-vous l’enregistrer dans votre historique? Vos choix de planification restent enregistrés dans tous les cas.</string>
     <string name="cancel_title">Annuler cette aventure?</string>
     <string name="cancel_and_save">Annuler et enregistrer dans l’historique</string>
     <string name="cancel_without_saving">Annuler sans enregistrer</string>
@@ -390,9 +403,9 @@
     <string name="location_check_route">Vérifiez votre itinéraire</string>
     <string name="location_permission_needed">Autorisation de localisation nécessaire</string>
     <string name="location_tap_recenter">Touchez recentrer pour autoriser l’accès à la position.</string>
-    <string name="back_finished">Vous êtes revenu · Trajet #%1$s terminé</string>
+    <string name="back_finished">%1$s terminé</string>
     <string name="back_title">Vous êtes revenu au départ!</string>
-    <string name="back_body">Trajet terminé et enregistré. Voulez-vous évaluer votre aventure?</string>
+    <string name="back_body">%1$s est enregistré. Voulez-vous évaluer votre aventure?</string>
     <string name="trip_review">Évaluation du trajet</string>
     <string name="action_skip">Passer</string>
     <string name="distance_demo">%1$s (démo)</string>
@@ -405,7 +418,8 @@
     <string name="return_title_same">Retour avec le même transport</string>
     <string name="return_title_none">Aucun itinéraire de retour trouvé</string>
     <string name="return_saved_try_again">Votre trajet et votre point de départ sont enregistrés. Réessayez.</string>
-    <string name="completion_reached">Trajet #%1$s · Destination atteinte</string>
+    <string name="completion_reached">%1$s · Destination atteinte</string>
+    <string name="completion_summary">%1$s · %2$s · %3$s enregistré</string>
     <string name="completion_total">Total %1$s</string>
     <string name="completion_estimated_distance">Estimé · %1$s</string>
     <string name="completion_title">Aventure terminée!</string>
@@ -426,11 +440,11 @@
     <string name="stat_average_speed">Vitesse moyenne</string>
     <string name="stat_fastest_speed">Vitesse maximale</string>
     <string name="stat_not_recorded">Non enregistrée</string>
-    <string name="return_to_start_reference">Retour au point de départ · Trajet #%1$s</string>
-    <string name="return_saved_expand">Le trajet #%1$s est enregistré. Développez pour les options de retour.</string>
-    <string name="return_saved_review_after">Le trajet #%1$s est enregistré : %2$s. Évaluez-le après votre retour.</string>
+    <string name="return_to_start_reference">Retour au point de départ · %1$s</string>
+    <string name="return_saved_expand">%1$s est enregistré. Développez pour les options de retour.</string>
+    <string name="return_saved_review_after">%1$s est enregistré : %2$s. Évaluez-le après votre retour.</string>
     <string name="return_destination">Destination : %1$s</string>
-    <string name="return_saved_short">Trajet #%1$s · %2$s enregistré</string>
+    <string name="return_saved_short">%1$s · %2$s enregistré</string>
     <string name="return_comparing">Comparaison des itinéraires et des combinaisons de transport.</string>
     <string name="return_using_outbound">Avec le transport choisi pour votre trajet aller.</string>
     <string name="return_cancel">Annuler le retour</string>
@@ -662,7 +676,7 @@
     <string name="summary_comment">Commentaire</string>
     <string name="summary_no_comment">Aucun commentaire écrit.</string>
     <string name="summary_review_photo">Photo de l’évaluation</string>
-    <string name="details_saved_trip_reference">Trajet enregistré · #%1$s</string>
+    <string name="details_saved_trip_reference">Trajet enregistré · %1$s</string>
     <string name="details_status_cancelled">Annulé · %1$s</string>
     <string name="details_status_completed">Terminé · %1$s</string>
     <string name="details_minutes_distance">%1$d min · %2$s</string>
@@ -810,7 +824,7 @@
     <string name="together_finished_host">Vous avez terminé. Le groupe se termine quand tout le monde a fini, ou quand vous partez.</string>
     <string name="together_finished_member">Vous avez terminé. Le groupe se termine quand tout le monde a fini le trajet.</string>
     <string name="together_host_group">Groupe de %1$s</string>
-    <string name="together_title">Explorer ensemble</string>
+    <string name="together_title">explorer ensemble</string>
     <string name="together_shared_choices">Choix partagés</string>
     <string name="together_shared_body">Le temps, les modes et les restrictions sont convenus avant de générer un trajet partagé.</string>
     <string name="together_game_preview">Aperçu des jeux et quêtes</string>
@@ -880,7 +894,7 @@
     <string name="badge_wild_mode">Premier trajet en mode sauvage</string>
     <string name="badge_earned_share">%1$s % des utilisateurs de RND Transit ont obtenu ce succès</string>
     <string name="badge_stats_unavailable">Les statistiques des succès sont indisponibles pour le moment</string>
-    <string name="achievements_title">Succès</string>
+    <string name="achievements_title">succès</string>
     <string name="achievements_load_failed">Impossible de charger les succès</string>
     <string name="achievements_refresh_failed">Impossible d’actualiser les succès</string>
     <string name="achievements_loading">Chargement des succès…</string>
@@ -895,6 +909,8 @@
     <string name="profile_totals_failed">Impossible de charger les totaux. Réessayer</string>
     <string name="profile_totals_loading">Chargement des totaux…</string>
     <string name="achievement_close_detail">Fermer le détail du succès</string>
+    <string name="achievement_unlocked">SUCCÈS DÉBLOQUÉ</string>
+    <string name="achievement_earned_short">%1$s % des utilisateurs l’ont obtenu</string>
 
     <plurals name="profile_totals">
         <item quantity="one">%1$d trajet terminé · %2$s</item>

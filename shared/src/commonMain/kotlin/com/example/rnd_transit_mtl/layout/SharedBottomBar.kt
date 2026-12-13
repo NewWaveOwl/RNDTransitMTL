@@ -25,7 +25,7 @@ import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
 // Layout settings — dimensions are in dp.
-private val BottomBarMinimumHeight = 72.dp
+internal val BottomBarMinimumHeight = 72.dp
 private val BottomTabMinimumHeight = 64.dp
 private val BottomTabTopPadding = 4.dp
 private val BottomIndicatorWidth = 64.dp

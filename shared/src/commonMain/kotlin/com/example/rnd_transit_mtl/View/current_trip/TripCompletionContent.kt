@@ -107,7 +107,7 @@ internal fun TripCompletionContent(
         collapsedContent = {
             Text(stringResource(Res.string.completion_title), color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
-                "${journeyDistance(statistics.distanceKm, LocalDistanceFormat.current)} · ${journeyMinutes(statistics.durationSeconds)} · Trip #${trip.id.value.takeLast(3)} saved",
+                stringResource(Res.string.completion_summary, journeyDistance(statistics.distanceKm, LocalDistanceFormat.current), journeyMinutes(statistics.durationSeconds), trip.title),
                 color = TransitWhite,
                 fontSize = 12.sp,
             )
@@ -131,7 +131,7 @@ internal fun TripCompletionContent(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
                     )
-                    Text(stringResource(Res.string.completion_reached, trip.id.value.takeLast(3)), color = TransitWhite, fontSize = 12.sp)
+                    Text(stringResource(Res.string.completion_reached, trip.title), color = TransitWhite, fontSize = 12.sp)
                 }
             }
             CompletionMetrics(trip, statistics, enabled)

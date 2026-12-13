@@ -19,6 +19,7 @@ import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.View.settings.SettingsContent.AppUnitSetting
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.CompassSoundSetting
 
 @Composable
 internal fun WebSettingsContent(state: SettingsUIState,password: String,
@@ -49,6 +50,7 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,
                 HorizontalDivider()
                 LanguageSetting()
                 AppUnitSetting()
+                CompassSoundSetting()
                 OutlinedButton(onClick = onPlanner) { Text(stringResource(Res.string.settings_open_trip_preferences)) }
                 OutlinedButton(onClick = { nav.navigate(ProfileScreenKey) }) { Text(stringResource(Res.string.settings_view_profile)) }
             }

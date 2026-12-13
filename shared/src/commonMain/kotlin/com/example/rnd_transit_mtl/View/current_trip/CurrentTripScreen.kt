@@ -43,6 +43,7 @@ import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.TripJourneyKind
 import com.example.rnd_transit_mtl.navigation.HistoryScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.simulation.ActiveTripSimulation
 import com.example.rnd_transit_mtl.simulation.GROUP_TRIP_PLAYBACK_MILLIS
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
@@ -136,6 +137,12 @@ fun CurrentTripScreen(
         })
     }
     val returnState by returnModel.state.collectAsStateWithLifecycle()
+    val phoneLayout = !LocalBrowserLayout.current
+    val latestReturnToPlanner by rememberUpdatedState(onReturnToPlanner)
+    fun cancelReturn() {
+        returnModel.cancelReturn()
+        if (phoneLayout && isDestinationActive) latestReturnToPlanner()
+    }
     // Only the group's host starts trips, and a group trip ends with the group.
     val togetherViewModel = LocalTogetherViewModel.current
     val togetherState = togetherViewModel?.state?.collectAsStateWithLifecycle()?.value
@@ -166,7 +173,7 @@ fun CurrentTripScreen(
     NavigationBackHandler(
         state = returnBackState,
         isBackEnabled = isDestinationActive && completedTrip != null && returnState.phase != ReturnPhase.Arrival,
-        onBackCompleted = { returnModel.cancelReturn() },
+        onBackCompleted = { cancelReturn() },
     )
 
     val storedTrip = activeState?.trip ?: completedTrip
@@ -223,7 +230,6 @@ fun CurrentTripScreen(
     val latestSimulationRunningAllowed by rememberUpdatedState(simulationRunningAllowed)
     val latestReviewRequest by rememberUpdatedState(onReviewRequested)
     val latestLeave by rememberUpdatedState(onLeave)
-    val latestReturnToPlanner by rememberUpdatedState(onReturnToPlanner)
 
     fun isInteractiveNow(): Boolean =
         latestDestinationActive && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
@@ -288,6 +294,8 @@ fun CurrentTripScreen(
                     enabled = actionsEnabled,
                     modifier = modifier,
                     errorMessage = operationMessage?.let { translatedMessage(it) },
+                    tripTitle = completedTrip.journey.outboundTripId
+                        ?.let(tripsStore::findTrip)?.title ?: completedTrip.title,
                 )
             } else {
                 TripReturnFlowContent(
@@ -302,6 +310,10 @@ fun CurrentTripScreen(
                         }
                     },
                     onCancel = {
+                        cancelReturn()
+                        operationMessage = null
+                    },
+                    onChangeOption = {
                         returnModel.cancelReturn()
                         operationMessage = null
                     },

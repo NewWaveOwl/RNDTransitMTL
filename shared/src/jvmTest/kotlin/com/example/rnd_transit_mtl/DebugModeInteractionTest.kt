@@ -22,7 +22,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripScreen
-import com.example.rnd_transit_mtl.layout.SharedTopBarContent
+import com.example.rnd_transit_mtl.layout.PhoneNavigation
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.PlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
@@ -106,7 +106,17 @@ class DebugModeInteractionTest {
         UiHost {
             CompositionLocalProvider(LocalDebugModeState provides debugMode) {
                 RNDTransitTheme {
-                    SharedTopBarContent(currentKey) { homeRequests++ }
+                    PhoneNavigation(
+                        planner = false,
+                        origin = null,
+                        expanded = true,
+                        onExpandedChange = {},
+                        onMap = { homeRequests++ },
+                        onProfile = {},
+                        onHistory = {},
+                        onSettings = {},
+                        navigationKey = currentKey,
+                    )
                     DebugModeDialog(debugMode)
                 }
             }

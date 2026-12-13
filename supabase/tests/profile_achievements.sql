@@ -40,6 +40,9 @@ begin
     if (select count(*) from public.profile_achievements()
         where earned and percentage = 50 and total_users = 2 and earned_users = 1 and badge <> 'group') <> 5 then
         raise exception 'Completion rules, night timezone, or aggregate counts incorrect'; end if;
+    if (select count(*) from public.profile_achievement_awards(
+        array(select id from public.trips))) <> 5 then
+        raise exception 'Trip writes did not record the source of each award'; end if;
     if has_table_privilege('authenticated', 'achievement_private.awards', 'INSERT') then
         raise exception 'Client can issue awards'; end if;
 end;
@@ -74,11 +77,22 @@ begin
 end;
 $$;
 set local role authenticated;
+select set_config('test.award_source_ids', array(select id from public.trips)::text, true);
 delete from public.trips;
+do $$
+begin
+    if (select count(*) from public.profile_achievement_awards(
+        current_setting('test.award_source_ids')::uuid[])) <> 5 then
+        raise exception 'Deleting History also removed the earning-event receipts'; end if;
+end;
+$$;
 select set_config('request.jwt.claims',
     '{"role":"authenticated","sub":"95000000-0000-4000-8000-000000000003","is_anonymous":false}', true);
 do $$
 begin
+    if exists (select 1 from public.profile_achievement_awards(
+        current_setting('test.award_source_ids')::uuid[])) then
+        raise exception 'Another account can read the earning-event receipts'; end if;
     if (select count(*) from public.profile_achievements() where not earned and earned_users = 1) <> 5 then
         raise exception 'Awards leaked between accounts or were lost when history was deleted'; end if;
 end;
@@ -140,8 +154,20 @@ begin
     end if;
 end;
 $$;
+select public.record_wild_mode_completion(
+    '95000000-0000-4000-8000-000000000002', '95000000-0000-4000-8000-000000000011');
+select public.record_wild_mode_completion(
+    '95000000-0000-4000-8000-000000000002', '95000000-0000-4000-8000-000000000012');
 select public.record_wild_mode_completion('95000000-0000-4000-8000-000000000002');
-select public.record_wild_mode_completion('95000000-0000-4000-8000-000000000002');
+do $$
+begin
+    if (select count(*) from public.profile_achievement_awards(
+        array['95000000-0000-4000-8000-000000000011'::uuid]) where badge = 'first_wild_mode') <> 1 or
+        exists (select 1 from public.profile_achievement_awards(
+            array['95000000-0000-4000-8000-000000000012'::uuid])) then
+        raise exception 'Wild Mode replay changed the original earning-event receipt'; end if;
+end;
+$$;
 do $$
 begin
     if not exists (select 1 from public.profile_achievements()
@@ -154,6 +180,8 @@ set local role anon;
 do $$
 begin
     if has_function_privilege('anon', 'public.record_wild_mode_completion(uuid)', 'EXECUTE') or
+        has_function_privilege('anon', 'public.record_wild_mode_completion(uuid,uuid)', 'EXECUTE') or
+        has_function_privilege('anon', 'public.profile_achievement_awards(uuid[])', 'EXECUTE') or
         not exists (select 1 from public.profile_achievements()
             where badge = 'first_wild_mode' and not earned and earned_users = 1) then
         raise exception 'Public Wild Mode grant or aggregate count incorrect'; end if;

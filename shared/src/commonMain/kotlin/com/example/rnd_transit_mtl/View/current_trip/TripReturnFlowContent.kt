@@ -108,6 +108,7 @@ internal fun TripReturnFlowContent(
     enabled: Boolean,
     onFind: (ReturnTransportOption) -> Unit,
     onCancel: () -> Unit,
+    onChangeOption: () -> Unit,
     onStart: () -> Unit,
     onReview: () -> Unit,
     onSkip: () -> Unit,
@@ -140,7 +141,7 @@ internal fun TripReturnFlowContent(
                 if (returnUnavailableMessage != null) {
                     Text(returnUnavailableMessage, color = TransitWhite, fontSize = 14.sp)
                 } else {
-                    Text(stringResource(Res.string.return_to_start_reference, outbound.id.value.takeLast(3)), color = TransitWhite, fontSize = 14.sp)
+                    Text(stringResource(Res.string.return_to_start_reference, outbound.title), color = TransitWhite, fontSize = 14.sp)
                     ReturnOptionControl(enabled, onFind)
                 }
             },
@@ -170,7 +171,7 @@ internal fun TripReturnFlowContent(
         collapsedContent = {
             JourneyHeading(title)
             Text(
-                stringResource(Res.string.return_saved_expand, outbound.id.value.takeLast(3)),
+                stringResource(Res.string.return_saved_expand, outbound.title),
                 color = TransitWhite,
                 fontSize = 12.sp,
             )
@@ -180,8 +181,8 @@ internal fun TripReturnFlowContent(
         when {
             finding -> ReturnFindingBody(outbound, state, enabled, onCancel)
             state.phase == ReturnPhase.Ready && proposal != null ->
-                ReturnReadyBody(outbound, proposal, state, enabled, errorMessage, onStart, onCancel)
-            else -> ReturnUnavailableBody(outbound, state, enabled, onFind, onCancel)
+                ReturnReadyBody(outbound, proposal, state, enabled, errorMessage, onStart, onChangeOption)
+            else -> ReturnUnavailableBody(outbound, state, enabled, onFind, onChangeOption)
         }
     }
 }
@@ -268,7 +269,7 @@ private fun ReturnReadyBody(
         }
     }
     Text(
-        stringResource(Res.string.return_saved_review_after, outbound.id.value.takeLast(3), journeyDistance(outbound.distanceKm, LocalDistanceFormat.current)),
+        stringResource(Res.string.return_saved_review_after, outbound.title, journeyDistance(outbound.distanceKm, LocalDistanceFormat.current)),
         color = TransitWhite,
         fontSize = 12.sp,
     )
@@ -294,7 +295,7 @@ private fun ReturnUnavailableBody(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
     Text(
-        stringResource(Res.string.return_saved_short, outbound.id.value.takeLast(3), journeyDistance(outbound.distanceKm, LocalDistanceFormat.current)),
+        stringResource(Res.string.return_saved_short, outbound.title, journeyDistance(outbound.distanceKm, LocalDistanceFormat.current)),
         color = TransitWhite,
         fontSize = 12.sp,
     )

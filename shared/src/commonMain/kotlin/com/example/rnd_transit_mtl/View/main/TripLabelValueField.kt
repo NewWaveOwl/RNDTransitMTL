@@ -128,6 +128,7 @@ internal fun TripLabelValueField(
  * @param primary Whether to use the blue primary style.
  * @param onClick Requests the parent-owned action.
  * @param modifier Parent layout constraints.
+ * @param enabled Whether the action accepts input.
  */
 @Composable
 internal fun ProposalButton(
@@ -135,9 +136,11 @@ internal fun ProposalButton(
     primary: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.fillMaxWidth().heightIn(min = ProposalButtonMinimumHeight),
         shape = RoundedCornerShape(ProposalButtonCornerRadius),
         border = if (primary) null else BorderStroke(1.dp, TransitMain),

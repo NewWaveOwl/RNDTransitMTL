@@ -129,7 +129,6 @@ internal fun WildExplorationMap(
     onToggleSimulation: (() -> Unit)?,
 ) {
     var panelHeight by remember { mutableIntStateOf(0) }
-    var originFieldHeight by remember { mutableIntStateOf(0) }
     val origin = exploration.origin
     val distance = LocalDistanceFormat.current.shortDistance((simulatedPosition ?: origin.point).distanceMetersTo(exploration.destination))
     val distanceLabel = when (simulatedPosition) {
@@ -143,17 +142,11 @@ internal fun WildExplorationMap(
                 browsing = true, sharedTripFlow = true, pin = origin.point,
                 directionLine = listOf(origin.point, exploration.destination),
                 userPosition = simulatedPosition,
-                topInset = with(LocalDensity.current) { originFieldHeight.toDp() },
                 bottomInset = with(LocalDensity.current) { panelHeight.toDp() },
-                cameraInsetsReady = originFieldHeight > 0 && panelHeight > 0,
+                cameraInsetsReady = panelHeight > 0,
             ),
             modifier = Modifier.fillMaxSize(),
             bundledMap = { FigmaOriginMap(origin = null, enabled = false, modifier = Modifier.fillMaxSize()) },
-        )
-        TripLabelValueField(
-            label = stringResource(Res.string.label_starting_point), value = origin.label, showLocationIcon = true,
-            modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { originFieldHeight = it.height }
-                .padding(16.dp).widthIn(max = ProposalPanelMaxWidth),
         )
         Column(
             Modifier.align(Alignment.BottomCenter).widthIn(max = ProposalPanelMaxWidth).fillMaxWidth()

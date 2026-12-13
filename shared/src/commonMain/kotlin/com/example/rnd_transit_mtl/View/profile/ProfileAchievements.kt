@@ -3,10 +3,10 @@ package com.example.rnd_transit_mtl.View.profile
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -15,10 +15,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -44,7 +44,7 @@ import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.StringResource
 
-private enum class Badge(val id: String, val label: StringResource, val active: DrawableResource, val locked: DrawableResource) {
+internal enum class Badge(val id: String, val label: StringResource, val active: DrawableResource, val locked: DrawableResource) {
     FirstTrip("first_trip", Res.string.badge_first_trip, Res.drawable.web_badge_first_trip_active, Res.drawable.web_badge_first_trip_inactive),
     FirstKm("first_km", Res.string.badge_first_km, Res.drawable.web_badge_first_km_active, Res.drawable.web_badge_first_km_inactive),
     HundredKm("hundred_km", Res.string.badge_hundred_km, Res.drawable.web_badge_hundred_km_active, Res.drawable.web_badge_hundred_km_inactive),
@@ -63,7 +63,7 @@ private fun achievementDetail(stat: ProfileAchievement?): String {
 }
 
 // Servers can still return the original badges during a staggered Wild Mode rollout.
-private val requiredBadges = Badge.entries.filterNot { it == Badge.WildMode }.map { it.id }
+internal val requiredProfileBadges = Badge.entries.filterNot { it == Badge.WildMode }.map { it.id }
 
 @Composable
 internal fun ProfileAchievements(web: Boolean) {
@@ -78,8 +78,8 @@ internal fun ProfileAchievements(web: Boolean) {
         if (cache == null) return@LaunchedEffect
         while (true) {
             failed = false
-            failed = !tryCloudAction { cache.refreshIfNeeded(requiredBadges) }
-            val nextRefresh = if (failed) PROFILE_ACHIEVEMENT_REFRESH_MILLIS else cache.millisUntilRefresh(requiredBadges)
+            failed = !tryCloudAction { cache.refreshIfNeeded(requiredProfileBadges) }
+            val nextRefresh = if (failed) PROFILE_ACHIEVEMENT_REFRESH_MILLIS else cache.millisUntilRefresh(requiredProfileBadges)
             delay(nextRefresh.coerceAtLeast(1L))
         }
     }
@@ -108,7 +108,7 @@ private fun AchievementCollection(
         wildEarned -> listOf(Badge.WildMode)
         else -> emptyList()
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (web) 16.dp else 8.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (web) 16.dp else PhoneSectionSpacing)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(Res.string.achievements_title), color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
             if (!web && summary != null) Text(summary, color = TransitMain, fontSize = 12.sp)
@@ -121,11 +121,11 @@ private fun AchievementCollection(
             Text(stringResource(Res.string.achievements_loading), color = TransitComplementary)
         }
         if (visibleBadges.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val gap = if (web) 10.dp else 8.dp
-            val minimum = if (web) 150.dp else 96.dp
+            val gap = if (web) 10.dp else PhoneSectionSpacing
+            val minimum = if (web) 150.dp else 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
             val columns = ((maxWidth + gap) / (minimum + gap)).toInt().coerceIn(1, 3)
             Column(Modifier.widthIn(max = if (web) 599.dp else 520.dp),
-                verticalArrangement = Arrangement.spacedBy(if (web) 14.dp else 8.dp)) {
+                verticalArrangement = Arrangement.spacedBy(if (web) 14.dp else PhoneTightSpacing)) {
                 for (badges in visibleBadges.chunked(columns)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                         for (badge in badges) {
@@ -148,34 +148,39 @@ private fun AchievementBadge(
     detail: String, onToggle: () -> Unit, onDismiss: () -> Unit, modifier: Modifier,
 ) {
     val disclosure = LocalWebBadgeDisclosure.current
+    val previews = LocalAchievementPreviewQueue.current
     val trigger = remember { FocusRequester() }
     var labelBounds by remember { mutableStateOf(Rect.Zero) }
     val open = disclosure?.let { it.anchor?.id == badge.id } ?: expanded
     val style = if (web) Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F3))
         else Modifier
     val textBadgeState = stringResource(if (isEarned) Res.string.badge_earned else Res.string.badge_locked)
-    Column(modifier.then(style).focusRequester(trigger).clickable(role = Role.Button) {
+    val toggleDetails = {
         if (disclosure == null) onToggle()
         else disclosure.anchor = if (open) null else WebBadgeAnchor(badge.id, labelBounds, detail, trigger)
-    }.semantics { stateDescription = textBadgeState }
+    }
+    val interaction = if (previews == null) {
+        Modifier.clickable(role = Role.Button, onClick = toggleDetails)
+    } else {
+        Modifier.combinedClickable(
+            role = Role.Button,
+            onClick = toggleDetails,
+            onDoubleClick = { previews.preview(badge) },
+        )
+    }
+    Column(modifier.then(style).focusRequester(trigger).then(interaction)
+        .semantics { stateDescription = textBadgeState }
         .padding(vertical = if (web) 8.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Image(painterResource(if (isEarned) badge.active else badge.locked), null,
-            Modifier.size(if (web) 87.dp else 64.dp))
+            Modifier.size(if (web) 87.dp else 56.dp))
         if (web) Spacer(Modifier.height(10.dp))
         else if (badge == Badge.WildMode) Spacer(Modifier.height(4.dp))
         Box(Modifier.onGloballyPositioned { labelBounds = it.boundsInWindow() }, contentAlignment = Alignment.Center) {
-            val wildMobile = !web && badge == Badge.WildMode
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Text(stringResource(badge.label), if (wildMobile) Modifier.requiredWidth(134.dp) else Modifier.weight(1f, fill = false),
-                    color = TransitComplementary,
-                    fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
-                    fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
-                if (!wildMobile) {
-                    Icon(painterResource(Res.drawable.rnd_distance_chevron), null, tint = TransitMain,
-                        modifier = Modifier.size(16.dp).rotate(if (open) 180f else 0f))
-                }
-            }
+            Text(stringResource(badge.label),
+                color = TransitComplementary,
+                fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
+                fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)
             if (disclosure == null && expanded) DropdownMenu(expanded = true, onDismissRequest = onDismiss,
                 containerColor = TransitWhite, shape = RoundedCornerShape(12.dp)) {
                 Text(detail,

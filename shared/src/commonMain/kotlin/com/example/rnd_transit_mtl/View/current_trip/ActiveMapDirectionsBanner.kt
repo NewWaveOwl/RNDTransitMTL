@@ -69,12 +69,13 @@ internal fun ActiveMapDirectionsBanner(
     actionsEnabled: Boolean,
     onToggleExpanded: () -> Unit,
     modifier: Modifier = Modifier,
+    flushToTop: Boolean = false,
 ) {
     val textToggle = stringResource(if (expanded) Res.string.directions_collapse else Res.string.directions_expand)
     val textExpanded = stringResource(if (expanded) Res.string.nav_expanded else Res.string.nav_collapsed)
     Row(
         modifier
-            .padding(top = DirectionsBannerTopPadding)
+            .padding(top = if (flushToTop) 0.dp else DirectionsBannerTopPadding)
             .fillMaxWidth()
             .background(TransitMain)
             .clickable(

@@ -1,0 +1,14 @@
+package com.example.rnd_transit_mtl.View.settings.SettingsContent
+
+import androidx.compose.runtime.Composable
+import com.example.rnd_transit_mtl.View.compass.LocalCompassSoundPreference
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.Res
+import rnd_transit_mtl.shared.generated.resources.settings_compass_sounds
+
+/** Switch for the Compass sounds; shown only where the app provides the sound preference. */
+@Composable
+internal fun CompassSoundSetting() {
+    val preference = LocalCompassSoundPreference.current ?: return
+    SettingsSwitchRow(stringResource(Res.string.settings_compass_sounds), preference.enabled, preference::updateEnabled)
+}

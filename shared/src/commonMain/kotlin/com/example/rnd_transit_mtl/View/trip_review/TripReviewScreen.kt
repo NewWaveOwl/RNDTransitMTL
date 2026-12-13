@@ -45,6 +45,7 @@ import rnd_transit_mtl.shared.generated.resources.*
  * @param onReturnToOrigin Returns to the previous destination after an edit review finishes.
  * @param modifier Parent layout constraints.
  * @param registerBackHandler Optional hook connecting the shared top bar back action to discard/close.
+ * @param onSystemBack Optional destination action for the device Back gesture or button.
  */
 @Composable
 fun TripReviewScreen(
@@ -55,6 +56,7 @@ fun TripReviewScreen(
     onReturnToOrigin: () -> Boolean,
     modifier: Modifier = Modifier,
     registerBackHandler: RegisterReviewBackHandler? = null,
+    onSystemBack: (() -> Unit)? = null,
 ) {
     val tripsStore = LocalTripsStore.current
     val cloud = LocalCloudTrips.current
@@ -218,7 +220,11 @@ fun TripReviewScreen(
     NavigationBackHandler(
         state = backState,
         isBackEnabled = isDestinationActive && isAppResumed,
-        onBackCompleted = { discardAndExit() },
+        onBackCompleted = {
+            if (!saving) {
+                if (onSystemBack != null) onSystemBack() else discardAndExit()
+            }
+        },
     )
 
     val activeAndResumed = isDestinationActive && isAppResumed

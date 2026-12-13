@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
@@ -49,7 +50,8 @@ class ProfileAchievementsTest {
                 return records
             }
 
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected cloud write")
         }
         var web by mutableStateOf(false)
         var session by mutableStateOf<AccountSession>(AccountSession.SignedIn("test-owner", "test@example.test"))
@@ -75,12 +77,12 @@ class ProfileAchievementsTest {
         fun label(s: String) = scene.semanticsOwners.flatMap { flatten(it.rootSemanticsNode) }.firstOrNull {
             it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == s } == true
         }
-        suspend fun tap(s: String) {
-            val point = assertNotNull(label(s)).boundsInRoot.center
+        suspend fun tapAt(point: Offset) {
             scene.sendPointerEvent(PointerEventType.Press, point, timeMillis = time / 1_000_000)
             scene.sendPointerEvent(PointerEventType.Release, point, timeMillis = time / 1_000_000 + 1)
             render()
         }
+        suspend fun tap(s: String) = tapAt(assertNotNull(label(s)).boundsInRoot.center)
         val detail = "97% of RND Transit users have earned this achievement"
         try {
             render()
@@ -91,6 +93,7 @@ class ProfileAchievementsTest {
             for (browser in listOf(false, true)) {
                 web = browser
                 render()
+                assertNotNull(label("achievements"))
                 val before = assertNotNull(label("10 trips")).boundsInRoot
                 assertEquals(before.top, assertNotNull(label("Night trip")).boundsInRoot.top, 1f)
                 val wild = assertNotNull(label("First Wild Mode trip"))
@@ -100,7 +103,10 @@ class ProfileAchievementsTest {
                 })
                 assertEquals(assertNotNull(label("First trip")).boundsInRoot.top,
                     assertNotNull(label("100 kilometres")).boundsInRoot.top, 1f)
-                tap("First trip")
+                val badge = generateSequence(assertNotNull(label("First trip"))) { it.parent }.first {
+                    it.config.getOrNull(SemanticsProperties.StateDescription) == "Earned"
+                }.boundsInRoot
+                tapAt(Offset(badge.center.x, badge.top + if (browser) 50f else 32f))
                 assertNotNull(label(detail))
                 assertEquals(before, assertNotNull(label("10 trips")).boundsInRoot)
                 val name = if (browser) "web" else "android"
@@ -151,7 +157,8 @@ class ProfileAchievementsTest {
         val earned = initial.copy(earned = true, earnedUsers = 1, percentage = 10.0)
         val repository = object : AchievementRepository {
             override suspend fun list() = listOf(if (++calls == 1) initial else earned)
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected cloud write")
         }
         val badgeIds = setOf(initial.badge)
         val cache = ProfileAchievementCache("account:first", repository, settings)
@@ -185,7 +192,8 @@ class ProfileAchievementsTest {
         var serverRows = legacy.values.toList()
         val repository = object : AchievementRepository {
             override suspend fun list() = serverRows.also { calls++ }
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected cloud write")
         }
         val cache = ProfileAchievementCache(identity, repository, settings) { now }
         assertEquals(legacy, cache.rows)
@@ -227,7 +235,8 @@ class ProfileAchievementsTest {
                 return listOf(locked)
             }
 
-            override suspend fun recordWildModeCompletion(owner: String) = error("Unexpected cloud write")
+            override suspend fun awardedBy(sourceIds: Set<String>): Set<String> = error("Unexpected award lookup")
+            override suspend fun recordWildModeCompletion(owner: String, sourceId: String?) = error("Unexpected cloud write")
         }
         val cache = ProfileAchievementCache("account:first", repository, PropertiesSettings(Properties()))
         val beforeSync = async { cache.refreshIfNeeded(setOf(locked.badge)) }

@@ -9,6 +9,9 @@ jobs:
   validate:
     name: Trip Flow Tests, Compilation, and Android Lint
     runs-on: ubuntu-latest
+    env:
+      # Use the Maven Central mirror for dependency downloads from hosted runners.
+      USE_MAVEN_CENTRAL_MIRROR: 'true'
 
     steps:
       - name: Checkout source

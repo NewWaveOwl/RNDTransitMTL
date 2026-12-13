@@ -79,6 +79,9 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
     onRoundTripChange: (Boolean) -> Unit = {},
     selectedZones: Map<TransportId, List<ZoneId>> = emptyMap(),
     onToggleZone: (TransportId, ZoneId) -> Unit = { _, _ -> },
+    liveRecenterRequest: Int = 0,
+    recenterPending: Boolean = false,
+    onRecenter: (() -> Unit)? = null,
     preferences: @Composable () -> Unit = {},
 ) {
     var recenter by rememberSaveable { mutableStateOf(0) }
@@ -102,7 +105,7 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                 TransitMap(
                     data = TransitMapData(
                         sharedTripFlow = true, browsing = true, interactive = enabled, pin = liveOrigin?.point,
-                        centerOnPin = originIsManual, recenterRequest = recenter,
+                        centerOnPin = originIsManual, recenterRequest = if (liveMap) liveRecenterRequest else recenter,
                         onPick = onTapLiveOrigin.takeIf { enabled },
                     ),
                     modifier = Modifier.fillMaxSize(),
@@ -113,24 +116,14 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                Box(Modifier.align(Alignment.TopEnd).padding(16.dp).widthIn(max = 292.dp)) {
-                    Surface(color = TransitWhite,shape = RoundedCornerShape(17.dp)) {
-                        Row(Modifier.fillMaxWidth().height(76.dp).padding(horizontal = 22.dp),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Icon(painterResource(Res.drawable.web_vector_location),null,Modifier.size(26.dp),tint = TransitComplementary)
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(Res.string.label_starting_point), fontSize = 13.sp)
-                                Text(originLabel, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                    TextButton(onClick = onEditOrigin,enabled = enabled,modifier = Modifier.matchParentSize().semantics { contentDescription = textChooseStart }) { }
-                }
                 if (!liveMap) {
                     Text(stringResource(Res.string.map_attribution_sample),fontSize = 10.sp,color = TransitComplementary,
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 76.dp, bottom = 8.dp).background(TransitWhite,RoundedCornerShape(7.dp)).padding(horizontal = 8.dp,vertical = 4.dp))
                 }
-                FigmaRecenterButton(enabled, {
-                    if (liveMap && location != null) location.request() else recenter++
+                FigmaRecenterButton(enabled && !recenterPending, {
+                    if (onRecenter != null) onRecenter()
+                    else if (liveMap && location != null) location.request()
+                    else recenter++
                 }, Modifier.align(Alignment.BottomEnd).padding(16.dp))
             }
             if (controlsVisible) Box(Modifier.fillMaxWidth().heightIn(max = panelHeight).background(TransitWhite).verticalScroll(rememberScrollState())) {
@@ -138,7 +131,14 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                     Column(Modifier.fillMaxWidth().heightIn(min = if (wide) 250.dp else 0.dp).background(TransitMain)
                         .padding(horizontal = 24.dp, vertical = if (compact) 16.dp else 24.dp)) {
                         Text(stringResource(Res.string.web_plan_from_here),fontSize = if (compact) 28.sp else 32.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
-                        Text(originStatus ?: originLabel, color = TransitWhite)
+                        Text(
+                            originLabel, color = TransitWhite,
+                            modifier = Modifier.clickable(
+                                enabled = enabled, role = Role.Button,
+                                onClickLabel = textChooseStart, onClick = onEditOrigin,
+                            ).padding(vertical = 8.dp),
+                        )
+                        if (originStatus != null) Text(originStatus, color = TransitWhite)
                         Spacer(Modifier.height(if (wide) 36.dp else 12.dp))
                         Text(stringResource(Res.string.web_transport),color = TransitWhite)
                         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {

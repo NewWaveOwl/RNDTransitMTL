@@ -168,6 +168,10 @@ class ReturnFlowIntegrationTest {
             assertNull(host.store.activeTrip)
             assertEquals(2, host.store.completedTrips.size)
             assertTrue(host.has("You're back at the start!"))
+            assertTrue(
+                host.has("${host.original.title} is saved. Would you like to review your adventure?") ||
+                    host.has("${host.original.title} finished"),
+            )
             host.click("Trip Review")
             assertEquals(host.original.id, assertIs<TripReviewScreenKey>(host.navigator.current).tripId)
             assertEquals(host.original, host.store.findCompleted(host.original.id))
@@ -185,8 +189,11 @@ class ReturnFlowIntegrationTest {
             host.click("Retry return route")
             assertTrue(host.has("Start return trip"))
             host.back()
-            assertTrue(host.has("Adventure complete!"))
+            assertEquals(MainScreenKey, host.navigator.current)
             assertEquals(before, host.store.toSavedStateJson())
+            host.navigator.open(CurrentTripScreenKey(host.original))
+            host.render()
+            assertTrue(host.has("Adventure complete!"))
             host.click("Same Way")
             assertFalse(host.requests.last().compareModes)
             assertEquals(listOf("walk", "bus"), host.requests.last().modes)

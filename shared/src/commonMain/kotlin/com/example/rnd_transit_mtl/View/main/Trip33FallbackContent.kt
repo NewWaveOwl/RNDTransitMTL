@@ -1,7 +1,6 @@
 package com.example.rnd_transit_mtl.View.main
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -27,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,7 +57,6 @@ private const val FallbackFailureMaximumHeightFraction = 0.65f
  * @param failure Explicit validation, routing, or permission outcome.
  * @param detail Optional explanation without altering the saved request.
  * @param requestSummary Original request retained for retry.
- * @param originLabel Saved origin label.
  * @param pickingOrigin Whether map taps update a temporary point.
  * @param enabled Whether user actions accept input.
  * @param onChooseMap Enters map selection.
@@ -76,7 +73,6 @@ internal fun Trip33FallbackContent(
     failure: Trip33Failure,
     detail: String,
     requestSummary: String,
-    originLabel: String,
     pickingOrigin: Boolean,
     enabled: Boolean,
     onChooseMap: () -> Unit,
@@ -128,19 +124,6 @@ internal fun Trip33FallbackContent(
                     }
                 } else null,
                 modifier = Modifier.fillMaxSize(),
-            )
-        }
-
-        if (!permission && !pickingOrigin) {
-            TripLabelValueField(
-                label = stringResource(Res.string.label_starting_point),
-                value = originLabel,
-                showLocationIcon = true,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .widthIn(max = FallbackPanelMaximumWidth)
-                    .padding(16.dp)
-                    .clickable(enabled = enabled, role = Role.Button, onClick = onChooseMap),
             )
         }
 
@@ -243,18 +226,8 @@ private fun FallbackOriginRecoverySheet(
             .padding(horizontal = FallbackPanelHorizontalPadding, vertical = FallbackPanelSpacing),
         verticalArrangement = Arrangement.spacedBy(FallbackPanelSpacing),
     ) {
-        TripLabelValueField(
-            label = stringResource(Res.string.label_starting_point),
-            value = if (pickingOrigin) {
-                selected?.label ?: stringResource(Res.string.fallback_choose_point)
-            } else {
-                stringResource(Res.string.fallback_search_place)
-            },
-            showLocationIcon = true,
-            modifier = Modifier.clickable(enabled = enabled && !pickingOrigin, onClick = onUnavailableAction),
-        )
-
         if (pickingOrigin) {
+            Text(selected?.label ?: "Choose a point on the map", color = TransitComplementary)
             TripActionButton(
                 label = stringResource(Res.string.fallback_use_start),
                 enabled = enabled && selected != null,
@@ -267,6 +240,7 @@ private fun FallbackOriginRecoverySheet(
                 fontSize = 12.sp,
             )
         } else {
+            TripActionButton(stringResource(Res.string.fallback_search_place), onUnavailableAction, secondary = true, enabled = enabled)
             TripActionButton(stringResource(Res.string.fallback_choose_point), onChooseMap, enabled = enabled)
             TripActionButton(stringResource(Res.string.fallback_try_location_again), onUnavailableAction, secondary = true, enabled = enabled)
             Text(stringResource(Res.string.fallback_choices_kept), color = TransitComplementary, fontSize = 12.sp)
@@ -333,6 +307,7 @@ private fun FallbackRouteFailureSheet(
 
             if (failure == Trip33Failure.SignInRequired) {
                 TripActionButton(stringResource(Res.string.settings_sign_in), onSignIn, enabled = enabled)
+                TripActionButton(stringResource(Res.string.fallback_change_start), onChooseMap, secondary = true, enabled = enabled)
                 TripActionButton(stringResource(Res.string.fallback_back_to_planner), onEditSettings, secondary = true, enabled = enabled)
                 return@Column
             }
@@ -348,6 +323,7 @@ private fun FallbackRouteFailureSheet(
                 secondary = true,
                 enabled = enabled,
             )
+            TripActionButton("Change starting point", onChooseMap, secondary = true, enabled = enabled)
         }
     }
 }

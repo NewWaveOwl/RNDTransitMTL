@@ -161,7 +161,7 @@ private fun TripDetailsMapSection(
             shape = RoundedCornerShape(V3DetailsBadgeCornerRadius),
         ) {
             Text(
-                stringResource(Res.string.details_saved_trip_reference, trip.id.value.takeLast(3)),
+                stringResource(Res.string.details_saved_trip_reference, trip.title),
                 color = TransitMain,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(V3DetailsBadgeInnerPadding),

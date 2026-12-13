@@ -2,11 +2,18 @@ package com.example.rnd_transit_mtl
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.View.compass.LocalBrowserCompassPermission
+import com.example.rnd_transit_mtl.View.compass.browserCompassHeadings
+import com.example.rnd_transit_mtl.View.compass.browserCompassPermissionRequest
+import androidx.navigationevent.NavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.example.rnd_transit_mtl.data.location.ForegroundPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
@@ -25,13 +32,38 @@ private external fun rndIsAppleMobileBrowser(): Boolean
 private external fun rndWatchLocation(onFix: BrowserFix, onError: (Int) -> Unit): Int
 private external fun rndRefreshLocation(onFix: BrowserFix, onError: (Int) -> Unit)
 private external fun rndClearLocation(watch: Int)
+private external fun rndInstallPhoneBack(onBack: () -> Unit)
+private external fun rndSetPhoneBackEnabled(enabled: Boolean)
+private external fun rndRemovePhoneBack()
+
+private class PhoneBrowserBackInput : NavigationEventInput() {
+    override fun onHasEnabledHandlersChanged(hasEnabledHandlers: Boolean) {
+        rndSetPhoneBackEnabled(hasEnabledHandlers)
+    }
+
+    fun back() = dispatchOnBackCompleted()
+}
 
 internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -> Unit)?
 
 @Composable
-fun BrowserApp(generationEndpoint: String) {
+fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean = false, reduceMotion: Boolean = false) {
     val location = remember { BrowserLocation() }
+    val headings = remember { browserCompassHeadings() }
+    val compassPermission = remember { browserCompassPermissionRequest() }
     val phoneBrowser = remember { rndIsPhoneBrowser() }
+    val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+    DisposableEffect(phoneBrowser, dispatcher) {
+        if (phoneBrowser && dispatcher != null) {
+            val input = PhoneBrowserBackInput()
+            rndInstallPhoneBack(input::back)
+            dispatcher.addInput(input)
+            onDispose {
+                dispatcher.removeInput(input)
+                rndRemovePhoneBack()
+            }
+        } else onDispose { }
+    }
     val permissionHint = remember {
         if (rndIsAppleMobileBrowser()) {
             Res.string.location_hint_safari
@@ -63,10 +95,16 @@ fun BrowserApp(generationEndpoint: String) {
         LocalBrowserPlatform provides true,
         LocalBrowserLayout provides !phoneBrowser,
         LocalPlannerLocation provides location.session,
+        LocalCompassHeadings provides headings,
+        LocalBrowserCompassPermission provides compassPermission,
         LocalBrowserLocationPermissionHint provides permissionHint,
         LocalTransitMap provides renderer,
     ) {
-        App(generationEndpoint = generationEndpoint)
+        App(
+            generationEndpoint = generationEndpoint,
+            achievementPreviewsEnabled = achievementPreviewsEnabled,
+            reduceMotion = reduceMotion,
+        )
     }
 }
 

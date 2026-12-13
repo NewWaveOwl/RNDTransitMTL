@@ -52,6 +52,11 @@ import com.example.rnd_transit_mtl.ui.language.LocalAppLanguageChange
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import androidx.compose.ui.graphics.Color
+import com.example.rnd_transit_mtl.layout.scrollablePhoneTopPadding
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 
 // Layout settings — dimensions in dp from SettingsUIDesign.png (412 px reference width).
 val SettingsHorizontalPadding = 16.dp
@@ -100,17 +105,15 @@ internal fun SettingsContent(
         )
         return
     }
-    Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle(title = stringResource(SettingsScreenKey.screenTitle), layoutScale = 1f, highlighted = false)
-
+    Column(Modifier.fillMaxSize().background(Color.White)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(TransitWhite)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = SettingsHorizontalPadding, vertical = SettingsVerticalPadding),
-            verticalArrangement = Arrangement.spacedBy(SettingsSectionSpacing),
+                .scrollablePhoneTopPadding()
+                .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing),
         ) {
             //            Text(
             //                stringResource(Res.string.settings_title),
@@ -126,12 +129,14 @@ internal fun SettingsContent(
 
             CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
 
+            CompassSoundSetting()
+
             LanguageSetting()
 
             TransitOutlineButton(
                 stringResource(Res.string.settings_open_trip_preferences),
                 onClick = onOpenTripPreferences,
-                height = SettingsButtonHeight,
+                height = PhoneTouchTarget,
                 fontSize = 15.sp,
             )
 
@@ -145,7 +150,7 @@ internal fun SettingsContent(
             TransitFilledButton(
                 stringResource(if (saving) Res.string.settings_saving else Res.string.settings_save_changes),
                 onClick = onSave,
-                height = SettingsButtonHeight,
+                height = PhoneTouchTarget,
                 fontSize = 15.sp,
                 enabled = state.username.isNotBlank() && state.speedsValid && !saving,
             )
