@@ -1,0 +1,35 @@
+package com.example.achievementtracker
+
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class WheelMotionTest {
+    @Test fun elapsedTimeControlsBothAnimations() {
+        for (spec in listOf(wheelTap, wheelSnap)) {
+            val motion = TargetBasedAnimation(spec, Float.VectorConverter, 0f, 1f)
+            fun sample(frame: Int, hz: Int) = motion.getValueFromNanos(frame * 1_000_000_000L / hz)
+            for (hz in listOf(30, 60, 90, 120)) {
+                for (tenth in 0..4) {
+                    assertEquals(sample(tenth * 6, 60), sample(tenth * hz / 10, hz))
+                }
+                assertTrue(sample(hz * 4 / 10, hz) < 1f)
+                assertEquals(1f, sample(hz * 6 / 10, hz))
+            }
+        }
+    }
+
+    @Test fun iconsStaySeparatedAndExchangeHighlightSmoothly() {
+        for (step in -200..100) {
+            val x = step / 100f
+            val spacing = 1f + wheelShift(x + 1) - wheelShift(x)
+            assertTrue(spacing > (wheelScale(x) + wheelScale(x + 1)) / 2)
+            assertEquals(wheelScale(x), wheelScale(-x))
+        }
+        assertEquals(.5f, selectionWeight(.5f))
+        assertEquals(1f, selectionWeight(0f))
+        assertEquals(0f, selectionWeight(1f))
+    }
+}

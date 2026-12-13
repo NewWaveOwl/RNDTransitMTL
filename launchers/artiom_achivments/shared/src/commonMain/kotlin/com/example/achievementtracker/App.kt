@@ -1,6 +1,10 @@
 package com.example.achievementtracker
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -89,7 +93,7 @@ fun App() {
                     val pager = rememberPagerState(initialPage = Ranking.entries.size * 500) { Ranking.entries.size * 1000 }
                     Column(Modifier.weight(1f).fillMaxWidth()) {
                         if (global) {
-                            val ranking = Ranking.entries[pager.currentPage % Ranking.entries.size]
+                            val ranking = Ranking.entries[pager.settledPage % Ranking.entries.size]
                             IconWheel(pager, ranking)
                             key(ranking) { Leaderboard(stats, ranking) }
                         } else {
@@ -198,23 +202,30 @@ private val Ranking.icon get() = when (this) {
 private fun IconWheel(pager: PagerState, ranking: Ranking) {
     val scope = rememberCoroutineScope()
     fun go(page: Int) {
-        scope.launch { pager.animateScrollToPage(page.coerceIn(0, pager.pageCount - 1)) }
+        scope.launch {
+            pager.animateScrollToPage(page.coerceIn(0, pager.pageCount - 1), animationSpec = wheelTap)
+        }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PageArrow(false) { go(pager.currentPage - 1) }
         BoxWithConstraints(Modifier.weight(1f)) {
             val slot = maxWidth / 5
             HorizontalPager(pager, Modifier.fillMaxWidth().height(84.dp), pageSize = PageSize.Fixed(slot),
+                flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = wheelSnap),
                 contentPadding = PaddingValues(horizontal = slot * 2)) { page ->
                 val item = Ranking.entries[page % Ranking.entries.size]
-                val offset = pager.getOffsetDistanceInPages(page)
-                val distance = kotlin.math.abs(offset)
-                val scale = if (distance < 1) 1.18f - distance * .36f else (.82f - (distance - 1) * .16f).coerceAtLeast(.6f)
-                Box(Modifier.fillMaxSize().selectable(page == pager.currentPage) { go(page) }, contentAlignment = Alignment.Center) {
-                    // Leave a gap on either side of the enlarged selection.
-                    val shift = offset.coerceIn(-1f, 1f) * (2f - distance).coerceIn(0f, 1f)
-                    Box(Modifier.offset(x = slot * (.13f * shift)).requiredSize(slot * scale).background(if (page == pager.currentPage) lime else white, CircleShape),
-                        contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().selectable(page == pager.currentPage) { go(page) },
+                    contentAlignment = Alignment.Center) {
+                    // Read the fractional offset during drawing so each frame skips layout.
+                    Box(Modifier.size(slot).graphicsLayer {
+                        val offset = pager.getOffsetDistanceInPages(page)
+                        scaleX = wheelScale(offset)
+                        scaleY = scaleX
+                        translationX = size.width * wheelShift(offset)
+                    }.drawBehind {
+                        val weight = selectionWeight(pager.getOffsetDistanceInPages(page))
+                        drawCircle(lerp(white, lime, weight))
+                    }, contentAlignment = Alignment.Center) {
                         Icon(painterResource(item.icon), item.title, Modifier.fillMaxSize(.54f), tint = teal)
                     }
                 }
