@@ -1,6 +1,14 @@
 package com.example.achievementtracker
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.semantics.contentDescription
@@ -60,71 +68,56 @@ fun App() {
             message = if (result.startsWith("{") || '|' in result) "Couldn’t read statistics." else result
         }
     }
+    val refresh = { launch("rndtransit://achievements/history?sendResult=true") }
     MaterialTheme(
-        colorScheme = lightColorScheme(primary = blue, onPrimary = white, background = white,
-            surface = white, onSurface = teal, secondary = teal),
+        colorScheme = darkColorScheme(primary = lime, onPrimary = teal, background = teal,
+            surface = teal, onSurface = white),
         typography = Typography(fontFamily = font)
     ) {
         Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(Modifier.fillMaxWidth().background(blue).padding(horizontal = 20.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Image(painterResource(Res.drawable.rnd_logo_on_blue), null, Modifier.size(44.dp))
-                    Column {
-                        Text("RND TRANSIT", color = white, fontWeight = bold, fontSize = 18.sp)
-                        Text("Achievement tracker", color = white, fontSize = 13.sp)
-                    }
-                }
-                val personalScroll = rememberScrollState()
-                val pager = rememberPagerState(initialPage = Ranking.entries.size * 500) { Ranking.entries.size * 1000 }
-                val panel = Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth()
-                if (global) {
-                    Column(panel.padding(horizontal = 20.dp)) {
-                        Text("leaderboard", Modifier.padding(vertical = 16.dp), fontSize = 25.sp, fontWeight = bold)
-                        val scope = rememberCoroutineScope()
-                        Row(Modifier.fillMaxWidth().background(teal, RoundedCornerShape(20.dp)),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            fun step(delta: Int) {
-                                scope.launch { pager.animateScrollToPage(pager.currentPage + delta) }
-                            }
-                            PageArrow(false) { step(-1) }
-                            HorizontalPager(pager, Modifier.weight(1f)) { page ->
-                                val index = page % Ranking.entries.size
-                                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(Ranking.entries[index].title, color = white, fontWeight = bold)
-                                    Text("${index + 1} of ${Ranking.entries.size}", color = lime, fontSize = 12.sp)
-                                }
-                            }
-                            PageArrow(true) { step(1) }
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 460.dp).fillMaxSize().padding(horizontal = 16.dp)) {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(Res.drawable.rnd_logo_on_blue), null, Modifier.size(46.dp))
+                        Text(if (global) "leaderboard" else "personal statistics", Modifier.weight(1f).padding(start = 8.dp),
+                            fontSize = if (global) 24.sp else 20.sp, fontWeight = bold)
+                        IconButton(onClick = refresh, modifier = Modifier.semantics { contentDescription = "Refresh from RND Transit" }) {
+                            Icon(painterResource(Res.drawable.refresh), null, tint = white)
                         }
-                        val ranking = Ranking.entries[pager.currentPage % Ranking.entries.size]
-                        key(ranking) { Leaderboard(stats, ranking) }
                     }
-                } else {
-                    Column(panel.verticalScroll(personalScroll).padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text("personal statistics", fontSize = 25.sp, fontWeight = bold)
-                        if (stats == null) Text("Open RND Transit and tap Return achievements to load your statistics.")
-                        Personal(stats)
+                    val personalScroll = rememberScrollState()
+                    val pager = rememberPagerState(initialPage = Ranking.entries.size * 500) { Ranking.entries.size * 1000 }
+                    Column(Modifier.weight(1f).fillMaxWidth()) {
+                        if (global) {
+                            val ranking = Ranking.entries[pager.currentPage % Ranking.entries.size]
+                            IconWheel(pager, ranking)
+                            key(ranking) { Leaderboard(stats, ranking) }
+                        } else {
+                            Column(Modifier.verticalScroll(personalScroll).padding(vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)) { Personal(stats) }
+                        }
                     }
-                }
-                if (message.isNotBlank()) Text(message, Modifier.padding(horizontal = 20.dp), fontSize = 13.sp)
-                Button(onClick = { launch("rndtransit://achievements/history?sendResult=true") },
-                    modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(16.dp, 8.dp).heightIn(min = 48.dp)) {
-                    Text(if (stats == null) "Open RND Transit" else "Refresh from RND Transit", fontWeight = bold)
-                }
-                NavigationBar(containerColor = blue, windowInsets = WindowInsets(0)) {
-                    listOf("personal statistics", "leaderboard").forEachIndexed { index, title ->
-                        val selected = global == (index == 1)
-                        NavigationBarItem(selected, onClick = { global = index == 1 },
-                            icon = {
-                                Icon(painterResource(if (index == 0) Res.drawable.ic_account_circle else Res.drawable.rnd_nav_groups),
-                                    null, Modifier.size(24.dp))
-                            }, label = { Text(title, fontWeight = if (selected) bold else FontWeight.Normal) },
-                            colors = NavigationBarItemDefaults.colors(selectedIconColor = teal, indicatorColor = lime,
-                                selectedTextColor = white, unselectedIconColor = white, unselectedTextColor = white))
+                    if (message.isNotBlank()) Text(message, fontSize = 13.sp)
+                    if (stats == null) {
+                        Button(onClick = refresh, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                            Text("Open RND Transit", fontWeight = bold)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf("personal statistics", "leaderboard").forEachIndexed { index, title ->
+                            val selected = global == (index == 1)
+                            val ink = if (selected) teal else white
+                            Row(Modifier.weight(if (index == 0) 1.12f else .88f).heightIn(min = 50.dp).clip(CircleShape)
+                                .background(if (selected) lime else Color.Transparent)
+                                .selectable(selected, role = Role.Tab) { global = index == 1 }.padding(horizontal = 5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(painterResource(if (index == 0) Res.drawable.ic_account_circle else Res.drawable.mode_groups),
+                                    null, Modifier.size(21.dp), tint = ink)
+                                Text(title, color = ink, fontWeight = bold, fontSize = 12.sp, lineHeight = 16.sp,
+                                    textAlign = TextAlign.Center)
+                            }
+                        }
                     }
                 }
             }
@@ -136,74 +129,161 @@ private fun kilometres(value: Double?) = value?.let { "${(it / 100).roundToLong(
 
 @Composable
 private fun Personal(stats: Statistics?) {
-    Row(Modifier.fillMaxWidth().background(teal, RoundedCornerShape(20.dp)).padding(12.dp, 18.dp)) {
-        listOf("Trips" to (stats?.trips?.toString() ?: "—"), "Walked" to kilometres(stats?.walked),
-            "Travelled" to kilometres(stats?.metres)).forEach { (label, value) ->
+    Row(Modifier.fillMaxWidth().background(lime, RoundedCornerShape(22.dp)).padding(6.dp, 20.dp)) {
+        listOf("trips" to (stats?.trips?.toString() ?: "—"), "walked" to kilometres(stats?.walked),
+            "travelled" to kilometres(stats?.metres)).forEach { (label, value) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(value, color = white, fontWeight = bold, textAlign = TextAlign.Center)
-                Text(label, color = white, fontSize = 12.sp)
+                Text(value, color = teal, fontSize = 18.sp, fontWeight = bold, textAlign = TextAlign.Center)
+                Text(label, color = teal, fontSize = 14.sp)
             }
         }
     }
-    val count = badges.count { it.id in stats?.badges.orEmpty() }
+    val earned = stats?.badges.orEmpty()
+    val count = badges.count { it.id in earned }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Achievements", Modifier.weight(1f), fontWeight = bold, fontSize = 19.sp)
-        if (stats != null) Text("$count of ${badges.size} earned", color = blue, fontSize = 14.sp)
+        Text("achievements", Modifier.weight(1f), fontWeight = bold, fontSize = 20.sp)
+        if (stats != null) Text("$count of ${badges.size} earned", color = lime, fontWeight = bold, fontSize = 14.sp)
     }
-    LinearProgressIndicator(progress = { count.toFloat() / badges.size }, modifier = Modifier.fillMaxWidth(),
-        color = lime, trackColor = Color(0xFFE1E7E8))
-    badges.chunked(3).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+    Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color(0xFF48666B))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(count.toFloat() / badges.size).background(lime, CircleShape))
+    }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val featured = badges.find { it.id == chosen } ?: badges.lastOrNull { it.id in earned } ?: badges.first()
+    Row(Modifier.fillMaxWidth().background(white, RoundedCornerShape(24.dp)).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        BadgeImage(featured, earned, 92)
+        Column {
+            Text(when {
+                stats == null -> "Open RND Transit to load badges"
+                featured.id in earned -> "featured achievement"
+                else -> "locked achievement"
+            }, color = blue, fontWeight = bold, fontSize = 13.sp)
+            Text(featured.label, fontWeight = bold, fontSize = 22.sp, color = teal)
+        }
+    }
+    badges.filterNot { it == featured }.chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { badge ->
-                val earned = badge.id in stats?.badges.orEmpty()
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(painterResource(if (earned) badge.active else badge.locked),
-                        if (stats == null) null else if (earned) "Earned" else "Locked", Modifier.size(72.dp))
-                    Text(badge.label, fontWeight = bold, fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
+                Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(20.dp)).background(white)
+                    .clickable { chosen = badge.id }.padding(4.dp, 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BadgeImage(badge, earned, 74)
+                    Text(badge.label, fontWeight = bold, fontSize = 13.sp, lineHeight = 17.sp,
+                        color = teal, textAlign = TextAlign.Center, minLines = 2)
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BadgeImage(badge: Badge, earned: Set<String>, size: Int) {
+    val active = badge.id in earned
+    Image(painterResource(if (active) badge.active else badge.locked),
+        if (active) "Earned" else "Locked", Modifier.size(size.dp))
+}
+
+private val Ranking.icon get() = when (this) {
+    Ranking.Walk -> Res.drawable.mode_walk
+    Ranking.Bike -> Res.drawable.mode_bike
+    Ranking.Total -> Res.drawable.mode_compass
+    Ranking.Train -> Res.drawable.mode_train
+    Ranking.Metro -> Res.drawable.mode_metro
+    Ranking.Bus -> Res.drawable.mode_bus
+    Ranking.Time -> Res.drawable.mode_history
+    Ranking.Trips -> Res.drawable.mode_flag
+    Ranking.Badges -> Res.drawable.mode_star
+}
+
+@Composable
+private fun IconWheel(pager: PagerState, ranking: Ranking) {
+    val scope = rememberCoroutineScope()
+    fun go(page: Int) {
+        scope.launch { pager.animateScrollToPage(page.coerceIn(0, pager.pageCount - 1)) }
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PageArrow(false) { go(pager.currentPage - 1) }
+        BoxWithConstraints(Modifier.weight(1f)) {
+            val slot = maxWidth / 5
+            HorizontalPager(pager, Modifier.fillMaxWidth().height(84.dp), pageSize = PageSize.Fixed(slot),
+                contentPadding = PaddingValues(horizontal = slot * 2)) { page ->
+                val item = Ranking.entries[page % Ranking.entries.size]
+                val offset = pager.getOffsetDistanceInPages(page)
+                val distance = kotlin.math.abs(offset)
+                val scale = if (distance < 1) 1.18f - distance * .36f else (.82f - (distance - 1) * .16f).coerceAtLeast(.6f)
+                Box(Modifier.fillMaxSize().selectable(page == pager.currentPage) { go(page) }, contentAlignment = Alignment.Center) {
+                    // Leave a gap on either side of the enlarged selection.
+                    val shift = offset.coerceIn(-1f, 1f) * (2f - distance).coerceIn(0f, 1f)
+                    Box(Modifier.offset(x = slot * (.13f * shift)).requiredSize(slot * scale).background(if (page == pager.currentPage) lime else white, CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(painterResource(item.icon), item.title, Modifier.fillMaxSize(.54f), tint = teal)
+                    }
+                }
+            }
+        }
+        PageArrow(true) { go(pager.currentPage + 1) }
+    }
+    Text(ranking.title, Modifier.fillMaxWidth().padding(bottom = 10.dp), color = white,
+        fontSize = 20.sp, fontWeight = bold, textAlign = TextAlign.Center)
 }
 
 @Composable
 private fun PageArrow(next: Boolean, onClick: () -> Unit) {
-    IconButton(onClick, Modifier.semantics {
-        contentDescription = if (next) "Next ranking" else "Previous ranking"
-    }) {
-        Text(if (next) "›" else "‹", color = white, fontSize = 28.sp)
+    IconButton(onClick, Modifier.semantics { contentDescription = if (next) "Next ranking" else "Previous ranking" }) {
+        Icon(painterResource(Res.drawable.chevron), null, Modifier.rotate(if (next) 0f else 180f), tint = white)
     }
 }
 
+private fun Rider.name() = if (mine) "You" else "Rider $position"
+
 @Composable
 private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
-    Row(Modifier.fillMaxWidth().padding(16.dp, 12.dp)) {
-        Text("rank", fontSize = 13.sp)
-        Text("rider", Modifier.weight(1f).padding(horizontal = 12.dp), fontSize = 13.sp)
-        Text(ranking.unit, fontSize = 13.sp)
-    }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val rows = stats?.boards?.get(ranking.key)
+    val rows = stats?.boards?.get(ranking.key)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             stats == null -> Text("Open RND Transit and tap Return achievements to load rankings.")
-            rows == null -> Text("Rankings are unavailable. Refresh to try again.")
+            rows == null -> Text("Rankings are unavailable. Tap refresh to try again.")
             rows.isEmpty() -> Text("No riders have recorded a score in this category yet.")
-            else -> rows.forEach { rider ->
-                val background = when {
-                    rider.mine -> Color(0xFFE4F2CE)
-                    rider.place == 1 -> Color(0xFFFFE8AB)
-                    else -> Color(0xFFE8EFF1)
+            else -> {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.Bottom) {
+                    for (index in listOf(1, 0, 2)) {
+                        val rider = rows.getOrNull(index) ?: continue
+                        val background = when {
+                            rider.mine -> lime
+                            rider.place == 1 -> Color(0xFFFFBA00)
+                            else -> white
+                        }
+                        Column(Modifier.weight(1f, fill = false).widthIn(max = 135.dp).fillMaxWidth()
+                            .heightIn(min = listOf(172, 144, 124)[index].dp)
+                            .background(background, RoundedCornerShape(22.dp)).padding(4.dp, 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Text("#${rider.place}", fontSize = if (index == 0) 36.sp else 24.sp, fontWeight = bold, color = teal)
+                            Text(rider.name(), color = teal, fontWeight = bold, fontSize = 14.sp)
+                            val unit = if (ranking == Ranking.Time) "" else " ${ranking.unit}"
+                            Text(ranking.format(rider.score) + unit, color = teal, fontSize = 13.sp, textAlign = TextAlign.Center)
+                        }
+                    }
                 }
-                Row(Modifier.fillMaxWidth().background(background, RoundedCornerShape(16.dp)).padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("#${rider.place}", fontWeight = bold, color = teal)
-                    Text(if (rider.mine) "You" else "Rider ${rider.position}", Modifier.weight(1f).padding(horizontal = 12.dp))
-                    Text(ranking.format(rider.score), fontWeight = bold)
+                if (rows.size > 3) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                        Text("rank", Modifier.width(48.dp), fontSize = 12.sp)
+                        Text("rider", Modifier.weight(1f), fontSize = 12.sp)
+                        Text(ranking.unit, fontSize = 12.sp)
+                    }
+                    rows.drop(3).forEach { rider ->
+                        val ink = if (rider.mine) teal else white
+                        Row(Modifier.fillMaxWidth().background(if (rider.mine) lime else Color(0xFF375962),
+                            RoundedCornerShape(16.dp)).padding(16.dp, 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(rider.place.toString(), Modifier.widthIn(min = 48.dp), fontWeight = bold, color = ink)
+                            Text(rider.name(), Modifier.weight(1f), color = ink)
+                            Text(ranking.format(rider.score), fontWeight = bold, color = ink)
+                        }
+                    }
                 }
             }
         }
-        Text("Top 20 riders • Swipe the header to change rankings", fontSize = 13.sp, color = teal)
+        Text("Swipe the selector to change rankings", Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }
 

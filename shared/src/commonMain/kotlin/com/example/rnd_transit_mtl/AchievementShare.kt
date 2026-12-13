@@ -1,6 +1,11 @@
 package com.example.rnd_transit_mtl
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.rnd_transit_mtl.ui.theme.TransitMain
+import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import androidx.compose.runtime.*
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.*
@@ -59,17 +64,22 @@ internal fun AchievementShare(
     val busy = attempt > 0 && !failed
     AlertDialog(
         onDismissRequest = { respond(null) },
-        title = { Text("Share statistics?") },
+        containerColor = TransitMain,
+        tonalElevation = 0.dp,
+        shape = RoundedCornerShape(24.dp),
+        titleContentColor = TransitWhite,
+        textContentColor = TransitWhite,
+        title = { Text("Share statistics?", color = TransitWhite, fontWeight = FontWeight.Bold) },
         text = { Text(when {
             failed -> "Couldn’t load statistics. Check your connection and try again."
             busy -> "Loading statistics…"
             else -> "Send trip totals, earned badges and anonymous rankings to Achievement Tracker?"
-        }) },
+        }, color = TransitWhite) },
         confirmButton = {
             TextButton(enabled = !busy, onClick = { attempt++ }) {
-                Text(if (failed) "Retry" else "Return achievements")
+                Text(if (failed) "Retry" else "Return achievements", color = TransitWhite, fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = { TextButton(onClick = { respond(null) }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { respond(null) }) { Text("Cancel", color = TransitWhite) } },
     )
 }
