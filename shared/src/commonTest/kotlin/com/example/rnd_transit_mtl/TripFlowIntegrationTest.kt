@@ -64,12 +64,14 @@ class TripFlowIntegrationTest {
     @Test
     fun activeTripSurvivesSessionRecreationAndCancellationClearsTheSnapshot() = runTest {
         val snapshots = mutableMapOf<String, String>()
+        var handoffWritesAllowed = false
         val storage = object : ActiveTripSessionStorage {
             override fun read(identity: String) = snapshots[identity]
             override fun write(identity: String, snapshot: String?) {
                 if (snapshot == null) snapshots.remove(identity) else snapshots[identity] = snapshot
             }
             override fun persistHandoff(identity: String, snapshot: String): Boolean {
+                if (!handoffWritesAllowed) return false
                 write(identity, snapshot)
                 return true
             }
@@ -80,7 +82,12 @@ class TripFlowIntegrationTest {
         val trip = generatedTrip()
         assertEquals(TripActionResult.Applied, store.start(trip))
         assertEquals(TripActionResult.Applied, store.updateElapsed(trip.id, 2_000))
-        assertTrue(session.persistHandoffTrip(identity, assertNotNull(store.state.value.activeTrip), storage))
+        val active = assertNotNull(store.state.value.activeTrip)
+        assertFalse(session.persistHandoffTrip(identity, active, storage))
+        assertEquals(active, store.state.value.activeTrip)
+        assertNull(SessionTripsStores().forIdentity(identity, storage).activeTrip)
+        handoffWritesAllowed = true
+        assertTrue(session.persistHandoffTrip(identity, active, storage))
         assertEquals(trip.id, SessionTripsStores().forIdentity(identity, storage).activeTrip?.id)
         val writer = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             session.saveActiveTrip(identity, store, storage)

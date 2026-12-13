@@ -20,6 +20,24 @@ import kotlinx.coroutines.flow.conflate
 private val LowAccuracyThresholdRadians = (Math.PI / 6).toFloat()
 private const val PreferredHeadingGraceNanos = 500_000_000L
 
+internal enum class AndroidHeadingAccuracy {
+    Accurate, Unknown, Low;
+
+    fun priority(primary: Boolean): Int = when {
+        this == Accurate && primary -> 3
+        this == Accurate -> 2
+        primary -> 1
+        // An unknown fallback cannot hide a live primary sensor's warning.
+        else -> 0
+    }
+}
+
+internal fun androidHeadingAccuracy(errorRadians: Float?): AndroidHeadingAccuracy = when {
+    errorRadians == null || errorRadians < 0f || !errorRadians.isFinite() -> AndroidHeadingAccuracy.Unknown
+    errorRadians > LowAccuracyThresholdRadians -> AndroidHeadingAccuracy.Low
+    else -> AndroidHeadingAccuracy.Accurate
+}
+
 /**
  * Listens for north-referenced rotation vectors while the flow is collected.
  *
@@ -51,15 +69,8 @@ internal fun androidCompassHeadings(
             val sensorType = event.sensor.type
             val primary = sensorType == Sensor.TYPE_ROTATION_VECTOR
             // Android reports -1 when no heading error estimate is available.
-            val headingError = event.values.getOrNull(4)
-            val accurate = headingError != null && headingError in 0f..LowAccuracyThresholdRadians
-            // An unknown fallback estimate cannot hide a live primary sensor's accuracy warning.
-            val priority = when {
-                primary && accurate -> 3
-                accurate -> 2
-                primary -> 1
-                else -> 0
-            }
+            val accuracy = androidHeadingAccuracy(event.values.getOrNull(4))
+            val priority = accuracy.priority(primary)
             val nowNanos = SystemClock.elapsedRealtimeNanos()
             val ageNanos = nowNanos - event.timestamp
             if (ageNanos !in 0..2_000_000_000L) return
@@ -89,7 +100,7 @@ internal fun androidCompassHeadings(
             if (!trueHeading.isFinite()) return
             lastAcceptedAtNanos = nowNanos
             lastPriority = priority
-            trySend(CompassHeading(trueHeading, measuredAtMillis, reliable = true, lowAccuracy = !accurate))
+            trySend(CompassHeading(trueHeading, measuredAtMillis, reliable = true, lowAccuracy = accuracy == AndroidHeadingAccuracy.Low))
         }
 
         override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit

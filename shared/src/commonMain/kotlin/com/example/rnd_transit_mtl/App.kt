@@ -98,6 +98,7 @@ import com.example.rnd_transit_mtl.navigation.TripNavigation
 import com.example.rnd_transit_mtl.navigation.backStackConfig
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.LocalActiveTripSessionStorage
+import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.state.debug.DebugModeState
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.SessionTripsStores
@@ -497,6 +498,7 @@ internal fun App(
                     )
                 } else {
                     var exchangeConfirmed by rememberSaveable { mutableStateOf(false) }
+                    var failedHandoffTrip by remember(tripsStore) { mutableStateOf<TripId?>(null) }
                     if (onCompassTripHeading != null && !exchangeConfirmed) {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { onCompassTripHeading(null) },
@@ -516,12 +518,18 @@ internal fun App(
                             },
                         )
                     }
-                    if (onCompassTripHeading != null && exchangeConfirmed) {
+                    if (onCompassTripHeading != null && exchangeConfirmed && failedHandoffTrip == null) {
                         AutomaticCompassExchange(tripsStore) { heading ->
                             val active = tripsStore.state.value.activeTrip
-                            val saved = active != null && activeTripStorage != null &&
+                            if (active == null) {
+                                onCompassTripHeading(null)
+                            } else if (activeTripStorage != null &&
                                 sessionStores.persistHandoffTrip(identity, active, activeTripStorage)
-                            onCompassTripHeading(heading.takeIf { saved })
+                            ) {
+                                onCompassTripHeading(heading)
+                            } else {
+                                failedHandoffTrip = active.trip.id
+                            }
                         }
                     }
                     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -566,12 +574,24 @@ internal fun App(
                                 loadingError = loadingError,
                                 shakeToOpenCompass = compassShake.enabled,
                                 onShakeToOpenCompassChange = compassShake::updateEnabled,
-                                requestRandomCompassTrip = onCompassTripHeading != null && exchangeConfirmed,
+                                requestRandomCompassTrip = onCompassTripHeading != null && exchangeConfirmed &&
+                                    failedHandoffTrip == null,
                             )
 
                             // Save status must not reserve a strip below the shared header.
                             val guestStatus = transferStatus
-                            if (guestStatus != null) {
+                            if (failedHandoffTrip != null && failedHandoffTrip == tripsStore.activeTrip?.id) {
+                                Snackbar(
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
+                                    action = {
+                                        TextButton(onClick = {
+                                            if (failedHandoffTrip == tripsStore.activeTrip?.id) failedHandoffTrip = null
+                                        }) { Text("Retry") }
+                                    },
+                                ) {
+                                    Text("Couldn't save this trip for CompassRemote. The trip is still open.")
+                                }
+                            } else if (guestStatus != null) {
                                 Snackbar(
                                     modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
