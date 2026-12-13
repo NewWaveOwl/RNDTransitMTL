@@ -325,8 +325,6 @@ private fun DestinationDisplay(
                 )
             }
 
-            entry<SharedScreenKey> { com.example.rnd_transit_mtl.layout.WebSharedContent() }
-
             entry<EmptyTripScreenKey> {
                 com.example.rnd_transit_mtl.layout.WebEmptyTripContent {
                     navigation.returnToPlanner(preserveReviewDraft = true)
@@ -394,16 +392,9 @@ private fun DestinationDisplay(
                 }
             }
 
-            entry<TogetherScreenKey>(metadata = scrollingPhonePage) {
-                val userId = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
-                // Guests have no group state; the screen shows them the sign-in invitation.
-                TogetherScreen(
-                    viewModel = LocalTogetherViewModel.current,
-                    currentUserId = userId,
-                    onSignIn = { navigator.open(AuthScreenKey()) },
-                    onOpenTrip = { trip -> navigation.openCurrentTrip(trip) },
-                )
-            }
+            // Keep previously saved web routes working with the live group screen.
+            entry<SharedScreenKey> { GroupDestination() }
+            entry<TogetherScreenKey>(metadata = scrollingPhonePage) { GroupDestination() }
 
             entry<ProfileScreenKey>(metadata = scrollingPhonePage) {
                 val accountRepository = LocalAccountRepository.current
@@ -547,4 +538,18 @@ private fun plannerTabSlide(enteringPlanner: Boolean, hostedMap: Boolean): Conte
         val exit = if (hostedMap) ExitTransition.None else slideOutHorizontally(slide) { -it }
         slideInHorizontally(slide) { it } togetherWith exit
     }
+}
+
+@Composable
+private fun GroupDestination() {
+    val navigator = LocalNavigator.current
+    val navigation = LocalTripNavigation.current
+    val userId = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
+    // Guests have no group state; the screen shows them the sign-in invitation.
+    TogetherScreen(
+        viewModel = LocalTogetherViewModel.current,
+        currentUserId = userId,
+        onSignIn = { navigator.open(AuthScreenKey()) },
+        onOpenTrip = { trip -> navigation.openCurrentTrip(trip) },
+    )
 }

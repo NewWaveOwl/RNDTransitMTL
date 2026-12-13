@@ -22,7 +22,7 @@ internal fun browserCompassHeadings(): Flow<CompassHeading?> = callbackFlow<Comp
 internal fun browserCompassPermissionRequest(): (() -> Unit)? =
     if (browserCompassNeedsPermission()) ::requestBrowserCompassPermission else null
 
-@JsFun("""() => typeof window.DeviceOrientationEvent?.requestPermission === "function" """)
+@JsFun("""() => window.DeviceOrientationEvent != null && typeof window.DeviceOrientationEvent.requestPermission === "function" """)
 private external fun browserCompassNeedsPermission(): Boolean
 
 @JsFun("() => { window.DeviceOrientationEvent.requestPermission().catch(() => {}); }")
@@ -40,7 +40,9 @@ private external fun requestBrowserCompassPermission()
             ? compass
             : event.absolute && Number.isFinite(event.alpha) ? -event.alpha : null;
         if (heading === null) return;
-        const screenAngle = window.screen.orientation?.angle ?? window.orientation ?? 0;
+        const orientation = window.screen.orientation;
+        const screenAngle = orientation != null && orientation.angle != null
+            ? orientation.angle : (window.orientation != null ? window.orientation : 0);
         onHeading(heading + screenAngle);
     }
 

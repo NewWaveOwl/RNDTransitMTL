@@ -82,6 +82,9 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
     liveRecenterRequest: Int = 0,
     recenterPending: Boolean = false,
     onRecenter: (() -> Unit)? = null,
+    groupNotice: String? = null,
+    activeTripSummary: String? = null,
+    actionLabel: String = "GO",
     preferences: @Composable () -> Unit = {},
 ) {
     var recenter by rememberSaveable { mutableStateOf(0) }
@@ -97,9 +100,9 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
     LaunchedEffect(viewport,source) { if (viewport.width > 0 && viewport.height > 0) onBounds(plannerTripBounds(viewport,source,0f)) }
     LaunchedEffect(controlsVisible) { if (!controlsVisible) onHidden() }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val wide = maxWidth >= 1000.dp
+        val wide = maxWidth >= 820.dp
         val compact = maxWidth < 460.dp
-        val panelHeight = (if (wide) 250.dp else 490.dp).coerceAtMost(maxHeight * 0.75f)
+        val panelHeight = (if (wide) 310.dp else 490.dp).coerceAtMost(maxHeight * 0.75f)
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewport = Size(it.width.toFloat(),it.height.toFloat()) }) {
                 TransitMap(
@@ -129,8 +132,8 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
             if (controlsVisible) Box(Modifier.fillMaxWidth().heightIn(max = panelHeight).background(TransitWhite).verticalScroll(rememberScrollState())) {
                 val transport: @Composable () -> Unit = {
                     Column(Modifier.fillMaxWidth().heightIn(min = if (wide) 250.dp else 0.dp).background(TransitMain)
-                        .padding(horizontal = 24.dp, vertical = if (compact) 16.dp else 24.dp)) {
-                        Text(stringResource(Res.string.web_plan_from_here),fontSize = if (compact) 28.sp else 32.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
+                        .padding(horizontal = 24.dp, vertical = 16.dp)) {
+                        Text(stringResource(Res.string.web_plan_from_here),fontSize = if (compact) 22.sp else 24.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
                         Text(
                             originLabel, color = TransitWhite,
                             modifier = Modifier.clickable(
@@ -139,7 +142,7 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                             ).padding(vertical = 8.dp),
                         )
                         if (originStatus != null) Text(originStatus, color = TransitWhite)
-                        Spacer(Modifier.height(if (wide) 36.dp else 12.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(stringResource(Res.string.web_transport),color = TransitWhite)
                         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             transportTypes.sortedBy { listOf("walk","bike","bus","metro","train","rem").indexOf(it.id.value) }.forEach { mode ->
@@ -218,6 +221,9 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                         if (pendingReviewSummary != null) {
                             Text(pendingReviewSummary)
                             Button(onClick = onGo, enabled = actionEnabled) { Text(stringResource(Res.string.web_review_trip)) }
+                        } else if (activeTripSummary != null || groupNotice != null) {
+                            Text(activeTripSummary ?: groupNotice.orEmpty())
+                            Button(onClick = onGo, enabled = actionEnabled) { Text(actionLabel) }
                         } else {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.End) { BrandedGo(stringResource(Res.string.web_generate_trip),actionEnabled,onGo) }
                         }

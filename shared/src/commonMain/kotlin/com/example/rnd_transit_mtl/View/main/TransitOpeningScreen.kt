@@ -141,9 +141,9 @@ internal fun TransitOpeningScreen(
     val textGuestUnavailable = stringResource(Res.string.planner_guest_unavailable)
     val textRequestFailed = stringResource(Res.string.planner_request_failed)
     val textSampleAddress = stringResource(Res.string.sample_address_unconnected)
-    val textPinned = stringResource(Res.string.origin_pinned)
+    val textPinned = stringResource(Res.string.origin_pinned).ifBlank { "Pinned location" }
     val textSearchHint = stringResource(Res.string.origin_search_hint)
-    val textCurrentLocation = stringResource(Res.string.origin_current_location)
+    val textCurrentLocation = stringResource(Res.string.origin_current_location).ifBlank { "Current location" }
     val textUnavailableOrOutside = stringResource(Res.string.origin_unavailable_or_outside)
     val textSampleLocation = stringResource(Res.string.origin_sample_unconnected)
     val textChooseInside = stringResource(Res.string.origin_choose_inside)
@@ -1136,9 +1136,14 @@ private fun AutomaticOriginUpdatesEffect(
     val latestOnStatus by rememberUpdatedState(onStatusChanged)
     val latestOnFound by rememberUpdatedState(onDefaultOriginFound)
 
-    LaunchedEffect(location, enabled, browserPermissionHint) {
+    // Web resources can be empty on the first frame. Collect the latest fix once
+    // the labels are ready, and restart with fresh text after a language change.
+    LaunchedEffect(location, enabled, browserPermissionHint, textCurrentLocation,
+        textUnavailable, textPermissionOff, textOutside) {
         latestOnStatus(null)
         if (!enabled || location == null) return@LaunchedEffect
+        if (textCurrentLocation.isBlank() || textUnavailable.isBlank() ||
+            textPermissionOff.isBlank() || textOutside.isBlank()) return@LaunchedEffect
         val updates = location.automaticOriginUpdates ?: return@LaunchedEffect
         var resolvedStatus: String? = null
         val timeout = launch {

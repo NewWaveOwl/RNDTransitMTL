@@ -254,6 +254,7 @@ class TripNavigation(
     fun openSection(destination: ScreenKey, preserveReviewDraft: Boolean = false): Boolean {
         when (destination) {
             MainScreenKey,
+            TogetherScreenKey,
             PersonalStatisticsKey,
             LeaderboardKey,
             HistoryScreenKey,

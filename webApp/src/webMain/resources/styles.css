@@ -11,8 +11,21 @@ html, body {
     isolation: isolate;
     width: 100%;
     height: 100%;
-    display: grid;
-    place-items: center;
+    overflow: hidden;
+}
+
+/* Only center the startup spinner. The Compose canvas has a device-pixel
+   backing store, so its intrinsic size must never size the CSS viewport. */
+#web-app > svg {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+}
+
+#web-app > div {
+    width: 100%;
+    height: 100%;
+    contain: size;
 }
 
 #web-app[inert] {

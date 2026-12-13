@@ -2,6 +2,11 @@ package com.example.rnd_transit_mtl.View.together
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -111,35 +116,47 @@ internal fun TogetherContent(
     callbacks: TogetherCallbacks,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalBrowserLayout.current) {
+        val navigation = LocalTripNavigation.current
+        V3Page(modifier, backgroundColor = TransitWhite) {
+            V3Heading(stringResource(Res.string.together_title), null)
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
+                val controls: @Composable (Modifier) -> Unit = { panel ->
+                    Column(panel, verticalArrangement = Arrangement.spacedBy(PanelSpacing)) {
+                        GroupControls(state, currentUserId, tripAction, callbacks)
+                    }
+                }
+                val choices: @Composable (Modifier) -> Unit = { panel ->
+                    Column(panel.background(TransitSelected).padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(stringResource(Res.string.shared_choices), fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold, color = TransitComplementary)
+                        Text(stringResource(Res.string.shared_choices_body), color = TransitComplementary)
+                        Button(onClick = { navigation.returnToPlanner(preserveReviewDraft = true) }) {
+                            Text(stringResource(Res.string.shared_set_choices))
+                        }
+                    }
+                }
+                if (maxWidth >= 760.dp) {
+                    Row(Modifier.widthIn(max = 1120.dp).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        controls(Modifier.weight(3f))
+                        choices(Modifier.weight(2f))
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        controls(Modifier.fillMaxWidth())
+                        choices(Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+        return
+    }
     V3Page(modifier, backgroundColor = Color.White) {
         V3Heading(title = stringResource(Res.string.together_title), subtitle = null)
 
-        Column(
-            Modifier.fillMaxWidth().background(TransitComplementary).padding(V3FeaturePadding),
-            verticalArrangement = Arrangement.spacedBy(PanelSpacing),
-        ) {
-            Image(
-                painterResource(Res.drawable.rnd_logo_on_blue),
-                contentDescription = null,
-                modifier = Modifier.size(PanelLogoSize),
-            )
-            val group = state?.group
-            when {
-                state?.loading == true -> CircularProgressIndicator(color = TransitSelected)
-                group != null && currentUserId != null ->
-                    GroupPanel(group, state, currentUserId, tripAction, callbacks)
-                else -> InvitationPanel(state, callbacks)
-            }
-        }
-
-        state?.message?.let { message ->
-            MessageCard(
-                translatedMessage(message),
-                onDismiss = callbacks.onDismissMessage,
-                // After a failed first load, the group may exist but isn't shown yet.
-                onRetry = callbacks.onRetry.takeIf { state.loadFailed },
-            )
-        }
+        GroupControls(state, currentUserId, tripAction, callbacks)
 
         Column(
             Modifier.fillMaxWidth().background(TransitSelected).padding(V3FeaturePadding),
@@ -170,6 +187,41 @@ internal fun TogetherContent(
             color = TransitWhite,
             fontSize = 12.sp,
             modifier = Modifier.fillMaxWidth().background(TransitComplementary).padding(V3SectionPadding),
+        )
+    }
+}
+
+@Composable
+private fun GroupControls(
+    state: TogetherUiState?,
+    currentUserId: UserId?,
+    tripAction: TogetherTripAction,
+    callbacks: TogetherCallbacks,
+) {
+    Column(
+        Modifier.fillMaxWidth().background(TransitComplementary).padding(V3FeaturePadding),
+        verticalArrangement = Arrangement.spacedBy(PanelSpacing),
+    ) {
+        Image(
+            painterResource(Res.drawable.rnd_logo_on_blue),
+            contentDescription = null,
+            modifier = Modifier.size(PanelLogoSize),
+        )
+        val group = state?.group
+        when {
+            state?.loading == true -> CircularProgressIndicator(color = TransitSelected)
+            group != null && currentUserId != null ->
+                GroupPanel(group, state, currentUserId, tripAction, callbacks)
+            else -> InvitationPanel(state, callbacks)
+        }
+    }
+
+    state?.message?.let { message ->
+        MessageCard(
+            translatedMessage(message),
+            onDismiss = callbacks.onDismissMessage,
+            // After a failed first load, the group may exist but isn't shown yet.
+            onRetry = callbacks.onRetry.takeIf { state.loadFailed },
         )
     }
 }

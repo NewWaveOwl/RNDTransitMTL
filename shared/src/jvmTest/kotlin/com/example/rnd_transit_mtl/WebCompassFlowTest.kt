@@ -85,6 +85,7 @@ class WebCompassFlowTest {
         backend: BackendTripGenerator? = null,
         providedLocation: PlannerLocation? = null,
         width: Int = 1280,
+        density: Float = 1f,
         phoneBrowser: Boolean = false,
         supportsHeadingPermission: Boolean = phoneBrowser,
     ) : AutoCloseable {
@@ -117,7 +118,10 @@ class WebCompassFlowTest {
         val navigation = TripNavigation(navigator, store)
         private val input = BackInput()
         private val soundPreference = CompassSoundPreference(PropertiesSettings(Properties()))
-        private val scene = ImageComposeScene(width, 780) {
+        private val scene = ImageComposeScene(
+            (width * density).toInt(), (780 * density).toInt(),
+            density = androidx.compose.ui.unit.Density(density),
+        ) {
             val dispatcher = rememberNavigationEventDispatcherOwner(parent = null)
             val tripId = store.activeTrip?.id
             val feedback = remember(tripId) { tripId?.let(::CompassTripFeedback) }
@@ -158,6 +162,10 @@ class WebCompassFlowTest {
                         val plannerSession = rememberMainPlannerSession()
                         browserActions = LocalBrowserPlannerActions.current
                         when (navigator.current) {
+                            TogetherScreenKey -> com.example.rnd_transit_mtl.View.together.TogetherScreen(
+                                viewModel = null, currentUserId = null,
+                                onSignIn = { navigator.open(AuthScreenKey()) }, onOpenTrip = {},
+                            )
                             PersonalStatisticsKey -> com.example.rnd_transit_mtl.View.profile.WebStatisticsScreen(false)
                             LeaderboardKey -> com.example.rnd_transit_mtl.View.profile.WebStatisticsScreen(true)
                             MainScreenKey -> TransitOpeningScreen(
@@ -556,11 +564,29 @@ class WebCompassFlowTest {
         }
     }
 
+    @Test fun desktopSharedOpensGroupControlsAtDifferentDensities() = runBlocking(Dispatchers.Main) {
+        for (scale in listOf(1f, 1.25f, 2f)) {
+            Host(Trip33Sample.Normal, density = scale).use { host ->
+                host.render()
+                host.click("Shared")
+                host.await("Sign in to create a group")
+                assertEquals(TogetherScreenKey, host.navigator.current)
+                host.click("Set shared choices")
+                host.await("Generate trip")
+                host.click("Shared")
+                host.await("Join with a code")
+                host.click("Join with a code")
+                host.render()
+                assertTrue(host.navigator.current is AuthScreenKey)
+            }
+        }
+    }
+
     @Test fun compactBrowserKeepsMapInMenuAndOnePlannerGo() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.Normal, width = 480).use { host ->
             host.render()
             host.click("Shared")
-            host.render()
+            host.await("Join with a code")
             assertFalse(host.has("GO"))
             assertFalse(host.has("Map"))
 
