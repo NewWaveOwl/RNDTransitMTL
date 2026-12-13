@@ -1,6 +1,7 @@
 package com.example.rnd_transit_mtl
 
 import android.animation.ValueAnimator
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.rnd_transit_mtl.View.compass.CompassDeepLink
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.ProvideAndroidTransitMap
 
 private const val TabletMinimumWidthDp = 600
@@ -45,22 +47,37 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { it.isNotBlank() }
         val generationRequiresAuth = metadata?.getBoolean("com.example.rnd_transit_mtl.GENERATION_REQUIRES_AUTH", true)
             ?: true
+        val compassLaunch = intent.data?.takeIf {
+            intent.action == Intent.ACTION_VIEW && it.scheme == "rndtransit" && it.host == "launch"
+        }?.path?.takeIf { it == "/compass" || it == "/compass/confirm" || it == "/compass/trip" }
         setContent {
             var mapReady by remember { mutableStateOf(false) }
             ProvideAndroidTransitMap(
                 styleUrl = getString(R.string.map_style_url),
                 onMapReady = { mapReady = true }
             ) {
-                Box(Modifier.fillMaxSize()) {
+                if (compassLaunch != null && compassLaunch != "/compass/trip") {
+                    CompassDeepLink { heading ->
+                        if (compassLaunch == "/compass/confirm") returnCompassHeading(heading)
+                        else finish()
+                    }
+                } else Box(Modifier.fillMaxSize()) {
                     App(
                         generationEndpoint = generationEndpoint,
                         generationRequiresAuth = generationRequiresAuth,
                         achievementPreviewsEnabled = BuildConfig.DEBUG,
+                        onCompassTripHeading = if (compassLaunch == "/compass/trip") ::returnCompassHeading else null,
                     )
-                    if (showStartup) AnimatedStartupOverlay(readyToReveal = { mapReady })
+                    if (showStartup && compassLaunch == null) AnimatedStartupOverlay(readyToReveal = { mapReady })
                 }
             }
         }
+    }
+
+    private fun returnCompassHeading(heading: Double?) {
+        val result = heading?.toString() ?: "No compass heading was returned."
+        setResult(RESULT_OK, Intent().putExtra("resultData", result))
+        finish()
     }
 }
 

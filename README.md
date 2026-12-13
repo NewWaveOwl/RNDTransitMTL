@@ -57,6 +57,12 @@ sign-ins in the server's Supabase project.
 
 ## Serve the production web planner
 
+To enable CompassRemote links, set the `compass-remote-origin` meta tag in the served
+`index.html` to the companion site's HTTPS origin. Set the companion's
+`rnd-transit-origin` tag to the planner's HTTPS origin. With no companion origin,
+the deployed planner opens normally and does not initiate a compass exchange.
+Local debug builds on loopback still use port 8081 for CompassRemote.
+
 From the repository root, build the web distribution and serve it with Caddy 2:
 
 ```sh
