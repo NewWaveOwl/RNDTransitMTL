@@ -17,9 +17,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 
-// Allow at most 30 degrees of estimated heading error.
-private val MaxHeadingErrorRadians = (Math.PI / 6).toFloat()
-private const val PrimaryHeadingGraceNanos = 500_000_000L
+private val LowAccuracyThresholdRadians = (Math.PI / 6).toFloat()
+private const val PreferredHeadingGraceNanos = 500_000_000L
 
 /**
  * Listens for north-referenced rotation vectors while the flow is collected.
@@ -39,19 +38,31 @@ internal fun androidCompassHeadings(
     }
 
     val rotationMatrix = FloatArray(9)
-    var lastPrimaryHeadingNanos: Long? = null
+    val remappedMatrix = FloatArray(9)
+    val orientation = FloatArray(3)
     val listener = object : SensorEventListener {
+        private var lastHeadingNanos = 0L
+        private var lastPriority = 0
+        private var declinationPoint: GeoPoint? = null
+        private var declination = 0f
+
         override fun onSensorChanged(event: SensorEvent) {
             val primary = event.sensor.type == Sensor.TYPE_ROTATION_VECTOR
-            val lastPrimary = lastPrimaryHeadingNanos
-            if (!primary && lastPrimary != null && event.timestamp - lastPrimary < PrimaryHeadingGraceNanos) {
-                return
-            }
-
             // Android reports -1 when no heading error estimate is available.
             val headingError = event.values.getOrNull(4)
-            if (headingError != null && (!headingError.isFinite() || headingError > MaxHeadingErrorRadians)) return
-            val fix = currentFix() ?: return
+            val lowAccuracy = headingError != null &&
+                (!headingError.isFinite() || headingError > LowAccuracyThresholdRadians)
+            // Prefer accurate readings first and the gyro-backed sensor at equal accuracy.
+            val priority = when {
+                primary && !lowAccuracy -> 3
+                !lowAccuracy -> 2
+                primary -> 1
+                else -> 0
+            }
+            val elapsedSinceLastHeading = event.timestamp - lastHeadingNanos
+            if (elapsedSinceLastHeading < 0) return
+            if (priority < lastPriority && elapsedSinceLastHeading < PreferredHeadingGraceNanos) return
+            val point = currentFix()?.point ?: return
             val displayRotation = view.display?.rotation ?: return
 
             // Sensor timestamps use elapsed realtime. Preserve the sample's age in UTC.
@@ -59,10 +70,24 @@ internal fun androidCompassHeadings(
             if (ageNanos < 0) return
             val measuredAtMillis = System.currentTimeMillis() - ageNanos / 1_000_000L
             SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-            val heading = trueNorthHeadingDegrees(rotationMatrix, displayRotation, fix.point, measuredAtMillis)
-                ?: return
-            if (primary) lastPrimaryHeadingNanos = event.timestamp
-            trySend(CompassHeading(heading, measuredAtMillis, reliable = true))
+            if (!remapForDisplay(rotationMatrix, displayRotation, remappedMatrix)) return
+            val azimuthRadians = SensorManager.getOrientation(remappedMatrix, orientation)[0]
+            if (!azimuthRadians.isFinite()) return
+
+            if (point != declinationPoint) {
+                declination = GeomagneticField(
+                    point.latitude.toFloat(),
+                    point.longitude.toFloat(),
+                    0f,
+                    measuredAtMillis,
+                ).declination
+                declinationPoint = point
+            }
+            val trueHeading = normalizeBearing(Math.toDegrees(azimuthRadians.toDouble()) + declination)
+            if (!trueHeading.isFinite()) return
+            lastHeadingNanos = event.timestamp
+            lastPriority = priority
+            trySend(CompassHeading(trueHeading, measuredAtMillis, reliable = true, lowAccuracy = lowAccuracy))
         }
 
         override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
@@ -72,7 +97,7 @@ internal fun androidCompassHeadings(
     // gyroscope-backed rotation vector. Keep both registered so a quiet primary can recover.
     val registered = listOf(Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
         .mapNotNull { manager.getDefaultSensor(it) }
-        .map { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        .map { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
         .any { it }
     if (!registered) {
         close()
@@ -81,45 +106,18 @@ internal fun androidCompassHeadings(
     awaitClose { manager.unregisterListener(listener) }
 }.conflate()
 
-/**
- * Converts a rotation-vector matrix to the display's true-north heading in degrees.
- *
- * @param rotationMatrix Device-relative 3x3 rotation matrix.
- * @param displayRotation Current display rotation as a Surface.ROTATION_* value.
- * @param location Coordinates from the app's accepted location fix.
- * @param measuredAtMillis Heading measurement time in UTC milliseconds.
- * @return Heading clockwise from true north in [0, 360), or null if unavailable.
- */
-private fun trueNorthHeadingDegrees(
+/** Aligns the device's rotation matrix with the current display's X and Y axes. */
+private fun remapForDisplay(
     rotationMatrix: FloatArray,
     displayRotation: Int,
-    location: GeoPoint,
-    measuredAtMillis: Long,
-): Double? {
+    remappedMatrix: FloatArray,
+): Boolean {
     val (xAxis, yAxis) = when (displayRotation) {
         Surface.ROTATION_0 -> SensorManager.AXIS_X to SensorManager.AXIS_Y
         Surface.ROTATION_90 -> SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X
         Surface.ROTATION_180 -> SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y
         Surface.ROTATION_270 -> SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X
-        else -> return null
+        else -> return false
     }
-
-    val remappedMatrix = FloatArray(9)
-    if (!SensorManager.remapCoordinateSystem(rotationMatrix, xAxis, yAxis, remappedMatrix)) {
-        return null
-    }
-
-    val azimuthRadians = SensorManager.getOrientation(remappedMatrix, FloatArray(3))[0]
-    val magneticHeading = Math.toDegrees(azimuthRadians.toDouble())
-    val declination = GeomagneticField(
-        location.latitude.toFloat(),
-        location.longitude.toFloat(),
-        0f,
-        measuredAtMillis,
-    ).declination
-
-    val trueHeading = magneticHeading + declination
-    if (!trueHeading.isFinite()) return null
-
-    return normalizeBearing(trueHeading)
+    return SensorManager.remapCoordinateSystem(rotationMatrix, xAxis, yAxis, remappedMatrix)
 }
