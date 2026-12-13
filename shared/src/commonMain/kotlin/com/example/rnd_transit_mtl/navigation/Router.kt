@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import com.example.rnd_transit_mtl.View.profile.WebStatisticsScreen
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -276,6 +277,8 @@ private fun DestinationDisplay(
                 )
             }
 
+            entry<PersonalStatisticsKey> { WebStatisticsScreen(leaderboard = false) }
+            entry<LeaderboardKey> { WebStatisticsScreen(leaderboard = true) }
             entry<HistoryScreenKey>(metadata = scrollingPhonePage) {
                 HistoryScreen(
                     isDestinationActive = navigator.current == HistoryScreenKey,

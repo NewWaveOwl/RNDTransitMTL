@@ -76,6 +76,16 @@ data object SettingsScreenKey : ScreenKey() {
 }
 
 @Serializable
+data object PersonalStatisticsKey : ScreenKey() {
+    override val screenTitle get() = Res.string.personal_statistics
+}
+
+@Serializable
+data object LeaderboardKey : ScreenKey() {
+    override val screenTitle get() = Res.string.leaderboard
+}
+
+@Serializable
 @SerialName("com.example.rnd_transit_mtl.HistoryScreenKey")
 data object HistoryScreenKey : ScreenKey() {
     override val screenTitle get() = Res.string.title_history
@@ -182,6 +192,8 @@ val backStackConfig = SavedStateConfiguration {
             subclass(AuthScreenKey::class, AuthScreenKey.serializer())
             subclass(AboutScreenKey::class, AboutScreenKey.serializer())
             subclass(SettingsScreenKey::class, SettingsScreenKey.serializer())
+            subclass(PersonalStatisticsKey::class, PersonalStatisticsKey.serializer())
+            subclass(LeaderboardKey::class, LeaderboardKey.serializer())
             subclass(HistoryScreenKey::class, HistoryScreenKey.serializer())
             subclass(CurrentTripScreenKey::class, CurrentTripScreenKey.serializer())
             subclass(TripReviewScreenKey::class, TripReviewScreenKey.serializer())

@@ -158,6 +158,8 @@ class WebCompassFlowTest {
                         val plannerSession = rememberMainPlannerSession()
                         browserActions = LocalBrowserPlannerActions.current
                         when (navigator.current) {
+                            PersonalStatisticsKey -> com.example.rnd_transit_mtl.View.profile.WebStatisticsScreen(false)
+                            LeaderboardKey -> com.example.rnd_transit_mtl.View.profile.WebStatisticsScreen(true)
                             MainScreenKey -> TransitOpeningScreen(
                                 transports, emptyList(), plannerSession = plannerSession,
                                 onOpenCurrentTrip = { navigation.openCurrentTrip(it) }, sampleOutcome = outcome,
@@ -235,6 +237,20 @@ class WebCompassFlowTest {
         override fun close() {
             scene.close()
             models.viewModelStore.clear()
+        }
+    }
+
+    @Test fun sidebarOpensPersonalTotalsAndProtectsGuestRankings() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal).use { host ->
+            host.render()
+            host.click("personal statistics")
+            host.await("Completed trips")
+            assertEquals(PersonalStatisticsKey, host.navigator.current)
+            assertTrue(host.has("achievements"))
+            host.click("leaderboard")
+            host.await("Sign in to view the leaderboard.")
+            assertEquals(LeaderboardKey, host.navigator.current)
+            assertFalse(host.has("Walking"))
         }
     }
 

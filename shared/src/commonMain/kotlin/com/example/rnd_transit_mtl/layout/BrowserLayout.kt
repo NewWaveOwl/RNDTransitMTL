@@ -103,6 +103,8 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                 add(Triple("Map", Res.string.nav_map, Res.drawable.web_vector_map))
                 if (store.activeTrip != null) add(Triple("Current trip", Res.string.title_current_trip, Res.drawable.web_vector_flag))
                 add(Triple("Trip History", Res.string.title_trip_history, Res.drawable.web_vector_history))
+                add(Triple("Statistics", Res.string.personal_statistics, Res.drawable.web_vector_statistics))
+                add(Triple("Leaderboard", Res.string.leaderboard, Res.drawable.web_vector_leaderboard))
                 add(Triple("Settings", Res.string.settings_title, Res.drawable.web_vector_settings))
             }
             val menuLabel = stringResource(Res.string.nav_menu)
@@ -129,6 +131,8 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                             "Map" -> navigator.current == MainScreenKey
                             "Current trip" -> navigator.current is CurrentTripScreenKey
                             "Trip History" -> navigator.current == HistoryScreenKey
+                            "Statistics" -> navigator.current == PersonalStatisticsKey
+                            "Leaderboard" -> navigator.current == LeaderboardKey
                             else -> navigator.current == SettingsScreenKey
                         }
                         Row(
@@ -142,6 +146,8 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                                         "Map" -> map()
                                         "Current trip" -> store.activeTrip?.let { navigation.openCurrentTrip(it, preserveReviewDraft = true) }
                                         "Trip History" -> navigation.openSection(HistoryScreenKey, preserveReviewDraft = true)
+                                        "Statistics" -> navigation.openSection(PersonalStatisticsKey, preserveReviewDraft = true)
+                                        "Leaderboard" -> navigation.openSection(LeaderboardKey, preserveReviewDraft = true)
                                         else -> navigation.openSection(SettingsScreenKey, preserveReviewDraft = true)
                                     }
                                 }

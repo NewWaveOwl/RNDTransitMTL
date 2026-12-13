@@ -18,6 +18,7 @@ kotlin {
     }
     sourceSets {
         commonTest.dependencies { implementation(kotlin("test")) }
+        commonMain.get().kotlin.srcDir("src/statistics/kotlin")
         commonMain.dependencies {
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
             implementation(compose.runtime)

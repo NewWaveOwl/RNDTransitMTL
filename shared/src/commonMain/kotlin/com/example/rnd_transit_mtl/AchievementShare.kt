@@ -13,6 +13,9 @@ import com.example.rnd_transit_mtl.state.trip.GuestAchievementProgress
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.json.*
 
+internal suspend fun fetchAchievementStatistics(): JsonObject =
+    SupabaseBackend.client.postgrest.rpc("achievement_tracker").decodeSingle<JsonObject>()
+
 /** Only mounted for an explicit launcher request, after account restoration. */
 @Composable
 internal fun AchievementShare(
@@ -30,7 +33,7 @@ internal fun AchievementShare(
         failed = false
         var cloud: JsonObject? = null
         if (!guest) tryCloudAction {
-            cloud = SupabaseBackend.client.postgrest.rpc("achievement_tracker").decodeSingle<JsonObject>()
+            cloud = fetchAchievementStatistics()
         }
         failed = !tryCloudAction {
             val data = cloud
