@@ -7,8 +7,8 @@ import kotlin.math.abs
 
 // Compose samples each tween at elapsed frame time, including time lost to dropped frames.
 // A swipe already has momentum, so it should decelerate immediately on release.
-internal val wheelTap = tween<Float>(durationMillis = 540, easing = FastOutSlowInEasing)
-internal val wheelSnap = tween<Float>(durationMillis = 460, easing = LinearOutSlowInEasing)
+internal val wheelTap = tween<Float>(durationMillis = 820, easing = FastOutSlowInEasing)
+internal val wheelSnap = tween<Float>(durationMillis = 700, easing = LinearOutSlowInEasing)
 
 private fun smoothStep(value: Float): Float {
     val t = value.coerceIn(0f, 1f)

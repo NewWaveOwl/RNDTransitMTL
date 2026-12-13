@@ -8,15 +8,16 @@ import kotlin.test.assertTrue
 
 class WheelMotionTest {
     @Test fun elapsedTimeControlsBothAnimations() {
-        for (spec in listOf(wheelTap, wheelSnap)) {
+        for ((spec, durationMs) in listOf(wheelTap to 820L, wheelSnap to 700L)) {
             val motion = TargetBasedAnimation(spec, Float.VectorConverter, 0f, 1f)
+            assertEquals(durationMs * 1_000_000L, motion.durationNanos)
             fun sample(frame: Int, hz: Int) = motion.getValueFromNanos(frame * 1_000_000_000L / hz)
             for (hz in listOf(30, 60, 90, 120)) {
-                for (tenth in 0..4) {
+                for (tenth in 0..8) {
                     assertEquals(sample(tenth * 6, 60), sample(tenth * hz / 10, hz))
                 }
-                assertTrue(sample(hz * 4 / 10, hz) < 1f)
-                assertEquals(1f, sample(hz * 6 / 10, hz))
+                assertTrue(sample(hz * 6 / 10, hz) < 1f)
+                assertEquals(1f, sample(hz * 9 / 10, hz))
             }
         }
     }
