@@ -49,7 +49,6 @@ enum class FeedbackChoice {
  * @param onChoiceChange Called when the user selects Like, Dislike, or Clear.
  * @param onNoteChange Called when the user edits the note text.
  * @param onSave Called when the user saves feedback for this target.
- * @param onGo Called when the user activates the header GO shortcut.
  * @param modifier Configuration applied to the page container.
  * @param enabled Whether controls accept user interaction.
  * @param errorMessage Optional error text displayed above the save button.
@@ -64,7 +63,6 @@ fun FeedbackV3(
     onChoiceChange: (FeedbackChoice) -> Unit,
     onNoteChange: (String) -> Unit,
     onSave: () -> Unit,
-    onGo: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     errorMessage: String? = null,
@@ -73,8 +71,6 @@ fun FeedbackV3(
         V3Heading(
             title = "Trip feedback",
             subtitle = "$tripTitle · Saved route is unchanged",
-            onGo = onGo,
-            enabled = enabled,
         )
 
         Column(

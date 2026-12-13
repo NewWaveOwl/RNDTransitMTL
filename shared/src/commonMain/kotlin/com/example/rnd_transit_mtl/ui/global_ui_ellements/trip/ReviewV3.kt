@@ -30,7 +30,6 @@ private val ReviewActionSpacing = 16.dp
  * @param onSave Called when the user submits the review.
  * @param onSkip Called when the user skips the review.
  * @param onFeedback Called when the user opens per-leg or per-place feedback.
- * @param onGo Called when the user activates the header GO shortcut.
  * @param modifier Configuration applied to the page container.
  * @param enabled Whether interactive controls accept input.
  * @param feedbackEnabled Whether the per-leg/place feedback action is enabled.
@@ -46,7 +45,6 @@ fun ReviewV3(
     onSave: () -> Unit,
     onSkip: () -> Unit,
     onFeedback: () -> Unit,
-    onGo: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     feedbackEnabled: Boolean = true,
@@ -56,8 +54,6 @@ fun ReviewV3(
         V3Heading(
             title = "Rate your trip",
             subtitle = title,
-            onGo = onGo,
-            enabled = enabled,
         )
 
         Column(

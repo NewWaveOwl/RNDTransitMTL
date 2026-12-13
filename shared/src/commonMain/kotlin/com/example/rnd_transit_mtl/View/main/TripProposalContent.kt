@@ -130,10 +130,10 @@ internal fun TripProposalContent(
                     trip = trip,
                     progress = 0f,
                     recenterRequest = recenterRequest,
-                    topInset = with(density) { headerHeight.toDp() },
+                    topInset = if (generationError == null) 0.dp else with(density) { headerHeight.toDp() },
                     bottomInset = with(density) { if (hostedMap) panelHeight.toDp() else 0.dp },
                     sharedTripFlow = true,
-                    cameraInsetsReady = headerHeight > 0 && panelHeight > 0,
+                    cameraInsetsReady = panelHeight > 0 && (generationError == null || headerHeight > 0),
                 ),
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -165,11 +165,6 @@ internal fun TripProposalContent(
                         Text(generationError, color = TransitMain, modifier = Modifier.padding(ProposalSheetPadding))
                     }
                 }
-                TripLabelValueField(
-                    label = "Starting point",
-                    value = trip.origin.label,
-                    showLocationIcon = true,
-                )
                 Surface(shape = RoundedCornerShape(16.dp), color = TransitWhite) {
                     Text(
                         text = "${if (trip.routedDurationSeconds != null) "Generated trip" else "Sample trip"} · ${trip.title}",

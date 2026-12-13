@@ -15,17 +15,24 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.rnd_transit_mtl.View.current_trip.CurrentTripLocationTrackingEffect
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
+import com.example.rnd_transit_mtl.ViewModels.compass.compassFreshnessTicks
+import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
 import com.example.rnd_transit_mtl.ViewModels.current_trip.CurrentTripLocationViewModel
 import com.example.rnd_transit_mtl.ViewModels.current_trip.TripLocationAvailability
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationJumpFilter
+import com.example.rnd_transit_mtl.data.location.TRIP_ARRIVAL_TOLERANCE_METERS
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.geo.normalizeBearing
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.theme.*
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
+import kotlinx.coroutines.flow.combine
 import kotlin.math.*
+import kotlin.time.Clock
 
 internal fun compassBearing(from: GeoPoint, to: GeoPoint): Float {
     val a = from.latitude * PI / 180
@@ -71,6 +78,9 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("Compass", color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            if (LocalShowCompassArrivalDial.current) {
+                CompassDial(null, Modifier.widthIn(max = 330.dp).fillMaxWidth().aspectRatio(1f))
+            }
             if (onReview != null) {
                 Text("Finish your trip review before starting a new trip.", color = TransitWhite)
                 Button(onClick = onReview) { Text("Continue review") }
@@ -94,6 +104,21 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
     val position = playback?.position ?: state.trustedPosition
     val fresh = simulated || state.availability == TripLocationAvailability.Available
     val guidance = webCompassGuidance(trip, position, fresh)
+    val distance = position?.takeIf { fresh }?.distanceMetersTo(trip.destination.point)
+    val headings = LocalCompassHeadings.current
+    val freshHeadings = remember(headings) {
+        combine(headings, compassFreshnessTicks()) { heading, _ ->
+            heading.freshDegrees(Clock.System.now().toEpochMilliseconds())
+        }
+    }
+    val heading by freshHeadings.collectAsStateWithLifecycle(initialValue = null)
+    val northUp = heading == null
+    val dialDirection = normalizeBearing(guidance.bearing - (heading ?: 0.0)).toFloat()
+    ReportCompassFeedbackState(when {
+        distance == null -> CompassState.WaitingForLocation
+        distance <= TRIP_ARRIVAL_TOLERANCE_METERS -> CompassState.Arrived(distance)
+        else -> CompassState.Direction(distance, dialDirection, northUp = northUp)
+    })
     val browserActions = LocalBrowserPlannerActions.current
     val revealed = guidance.withinRevealDistance || trip.id.value in browserActions.revealedTripIds
     LaunchedEffect(trip.id, guidance.withinRevealDistance) {
@@ -105,7 +130,7 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
         val copy: @Composable () -> Unit = {
             Column(Modifier.padding(16.dp).then(if (wide) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(26.dp)) {
-                Text("Compass mode",color = TransitWhite)
+                Text(trip.title, color = TransitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 Text(if (revealed) trip.destination.label else "Mystery destination", fontSize = if (wide) 44.sp else 36.sp,
                     lineHeight = if (wide) 50.sp else 42.sp, fontWeight = FontWeight.Bold, color = TransitWhite)
                 Text(guidance.proximityLabel(revealed),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
@@ -114,6 +139,7 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
                     "Approximate location · Low accuracy"
                 } else guidance.sourceLabel
                 Text(sourceLabel, color = TransitWhite)
+                BrowserCompassPermissionButton(visible = northUp)
                 playback?.onToggle?.let { toggle ->
                     Button(onClick = toggle) { Text(playback.actionLabel) }
                 }
@@ -122,11 +148,13 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
         }
         if (wide) Row(Modifier.fillMaxSize().padding(40.dp),verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { copy() }
-            Box(Modifier.weight(1f),contentAlignment = Alignment.Center) { CompassDial(bearing,Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f)) }
+            Box(Modifier.weight(1f),contentAlignment = Alignment.Center) {
+                CompassDial(dialDirection, Modifier.widthIn(max = 400.dp).fillMaxWidth().aspectRatio(1f), northUp = northUp)
+            }
         } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             copy()
-            CompassDial(bearing,Modifier.widthIn(max = 330.dp).fillMaxWidth().aspectRatio(1f))
+            CompassDial(dialDirection, Modifier.widthIn(max = 330.dp).fillMaxWidth().aspectRatio(1f), northUp = northUp)
         }
     }
 }

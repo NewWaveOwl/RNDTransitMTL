@@ -123,11 +123,11 @@ class PostTripReviewAndHistoryInteractionTest {
                 when (mode) {
                     0 -> TripCompletionContent(trip, { events += "review" }, { events += "skip" }, {}, syncPending = true)
                     1 -> ReviewV3(trip.title, rating, "", { rating = it }, {},
-                        { events += "save" }, {}, {}, {}, feedbackEnabled = false)
+                        { events += "save" }, {}, {}, feedbackEnabled = false)
                     2 -> FeedbackV3(trip.title, "Sample leg", "Preview fixture only", choice,
-                        "", { choice = it }, {}, { events += "feedback" }, {})
+                        "", { choice = it }, {}, { events += "feedback" })
                     3 -> HistoryV3(listOf(HistoryRowV3(trip.id, trip.title, "30 min · Walk", "Completed", true)),
-                        { events += "details" }, {}, {})
+                        { events += "details" }, {})
                     else -> TripDetailsV3(trip, "2026-10-28", { events += "repeat" }, { events += "copy" })
                 }
             }

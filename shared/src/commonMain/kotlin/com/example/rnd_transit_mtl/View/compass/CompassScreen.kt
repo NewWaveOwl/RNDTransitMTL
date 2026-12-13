@@ -2,7 +2,6 @@ package com.example.rnd_transit_mtl.View.compass
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,60 +19,63 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
-import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
-import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
-import com.example.rnd_transit_mtl.data.location.LocationUpdate
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
-import kotlin.math.roundToInt
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.rnd_transit_mtl.View.main.TripSearchPanel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.rnd_transit_mtl.View.main.ProposalButton
+import com.example.rnd_transit_mtl.View.main.TripSearchPanel
 import com.example.rnd_transit_mtl.View.main.WildModeLabel
 import com.example.rnd_transit_mtl.View.main.WildModeRecovery
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
 import com.example.rnd_transit_mtl.data.generation.WildExploration
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
+import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
+import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 // Layout settings — dp padding, spacing, and maximum dial width for the compass presentation.
-private val CompassBodyHorizontalPadding = 28.dp
-private val CompassBodyVerticalPadding = 24.dp
 private val CompassDialMaximumWidth = 420.dp
-private val CompassControlsPadding = 20.dp
-private val CompassActionRowSpacing = 12.dp
 
 private val NoDeviceHeading = flowOf<CompassHeading?>(null)
 
 internal val LocalCompassHeadings = staticCompositionLocalOf { NoDeviceHeading }
+internal val LocalBrowserCompassPermission = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 internal val LocalCompassControlsVisible = staticCompositionLocalOf { false }
 internal val LocalSetCompassControlsVisible = staticCompositionLocalOf<((Boolean) -> Unit)?> { null }
@@ -115,20 +117,10 @@ internal fun CompassScreen(
     wildExploration: WildExploration? = null,
     onEndWildMode: (() -> Unit)? = null,
 ) {
-    val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
+    val browser = LocalBrowserPlatform.current
     val setControlsVisible = LocalSetCompassControlsVisible.current
     val plannerCompass = plannedMinutes != null
-    val toggle by rememberUpdatedState { setControlsVisible?.invoke(!controlsVisible) }
-    val toggleControls = if (setControlsVisible != null && !searching) {
-        Modifier.pointerInput(Unit) {
-            detectTapGestures(onDoubleTap = { toggle() })
-        }.semantics {
-            onClick(label = if (controlsVisible) "Hide compass controls" else "Show compass controls") {
-                toggle()
-                true
-            }
-        }
-    } else Modifier
+    val showControlsToggle = setControlsVisible != null && !searching
     val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
     val browserPermissionHint = LocalBrowserLocationPermissionHint.current
@@ -159,6 +151,7 @@ internal fun CompassScreen(
             state
         }
     }
+    if (activeTrip != null) ReportCompassFeedbackState(state)
     val liveDirection = state as? CompassState.Direction
     val wildFromStart = wildExploration != null && liveDirection == null && state !is CompassState.Arrived
     val wildReference = if (wildFromStart) wildExploration.origin.point else simulatedPosition ?: location?.fix?.point
@@ -180,25 +173,25 @@ internal fun CompassScreen(
         is CompassState.Direction -> if (state.northUp) "Device heading unavailable" else null
     }
 
-    Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding().then(toggleControls)) {
+    Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding()) {
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = CompassBodyHorizontalPadding, vertical = CompassBodyVerticalPadding),
+                .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceEvenly,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible) 1f else 0f),
+                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible || activeTrip != null) 1f else 0f),
             ) {
                 if (wild) WildModeLabel(28.sp)
                 else Text(
-                    if (activeTrip != null) "Find your next direction" else "Follow your curiosity",
-                    color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold,
+                    activeTrip?.title ?: "Follow your curiosity",
+                    color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(PhoneSectionSpacing))
                 Text(
                     when {
                         wildWalkingPreference != null -> "Finding a mystery point"
@@ -211,10 +204,11 @@ internal fun CompassScreen(
                     },
                     color = TransitWhite,
                     fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
                 )
             }
             Box(
-                Modifier.weight(1f).fillMaxWidth().padding(vertical = CompassBodyVerticalPadding),
+                Modifier.weight(1f).fillMaxWidth().padding(vertical = PhoneSectionSpacing),
                 contentAlignment = Alignment.Center,
             ) {
                 CompassDial(
@@ -223,7 +217,7 @@ internal fun CompassScreen(
                     showIdleNeedle = plannerCompass,
                     modifier = Modifier
                         .widthIn(max = CompassDialMaximumWidth)
-                        .aspectRatio(1f)
+                        .aspectRatio(1f, matchHeightConstraintsFirst = true)
                         .alpha(if (plannerCompass || (activeTrip == null && controlsVisible)) 0.6f else 1f),
                 )
             }
@@ -234,7 +228,7 @@ internal fun CompassScreen(
                 }
             } else if (plannedMinutes != null && !searching) {
                 CompassPlannerActions(plannedMinutes, transportLabels, onGenerate, searchError, onSignIn)
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(PhoneSectionSpacing))
             } else if (status != null && !searching) {
                 Text(status, color = TransitWhite, fontSize = 14.sp)
                 if (state == CompassState.PermissionRequired && browserPermissionHint != null && location != null) {
@@ -254,15 +248,20 @@ internal fun CompassScreen(
                     color = TransitWhite, fontSize = 14.sp,
                 )
             }
+            if (browser && activeTrip != null) {
+                BrowserCompassPermissionButton(
+                    visible = state !is CompassState.Arrived && liveDirection?.northUp != false,
+                )
+            }
             if (wildDestination != null) {
                 if (wildFromStart) Text("Bearing from starting point", color = TransitWhite, fontSize = 12.sp)
                 Text("Direction only. Follow marked trails.", color = TransitWhite, fontSize = 14.sp)
             }
-            if (!searching) {
-                Text(
-                    if (controlsVisible) "Double-tap to hide controls" else "Double-tap to show controls",
-                    color = TransitWhite.copy(alpha = 0.75f),
-                    fontSize = 12.sp,
+            if (showControlsToggle) {
+                CompassAction(
+                    label = if (controlsVisible) "Hide controls" else "Show controls",
+                    action = { setControlsVisible(!controlsVisible) },
+                    modifier = Modifier,
                 )
             }
         }
@@ -276,9 +275,9 @@ internal fun CompassScreen(
                 showWildModeLabel = false,
             )
         } else if (onEndWildMode != null) {
-            Column(Modifier.fillMaxWidth().padding(CompassControlsPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(PhonePageInset), verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
                 if (controlsVisible) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(CompassActionRowSpacing)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
                         CompassAction("Back to map", onOpenMap, Modifier.weight(1f))
                         if (onToggleSimulation != null) {
                             CompassAction(simulationActionLabel, onToggleSimulation, Modifier.weight(1f))
@@ -288,7 +287,7 @@ internal fun CompassScreen(
                 ProposalButton("End exploration", primary = false, onClick = onEndWildMode)
             }
         } else if (controlsVisible) {
-            Column(Modifier.fillMaxWidth().background(TransitMain).padding(CompassControlsPadding)) {
+            Column(Modifier.fillMaxWidth().background(TransitMain).padding(PhonePageInset)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -313,8 +312,8 @@ internal fun CompassScreen(
                         )
                     }
                 }
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(CompassActionRowSpacing)) {
+                Spacer(Modifier.height(PhoneSectionSpacing))
+                Row(horizontalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
                     CompassAction(
                         label = when {
                             activeTrip != null -> "Back to map"
@@ -340,6 +339,24 @@ internal fun CompassScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun BrowserCompassPermissionButton(visible: Boolean) {
+    val requestPermission = LocalBrowserCompassPermission.current ?: return
+    var requested by rememberSaveable { mutableStateOf(false) }
+    if (!visible || requested) return
+
+    val label = "Enable device heading"
+    val onClick = {
+        requestPermission()
+        requested = true
+    }
+    if (LocalBrowserLayout.current) {
+        OutlinedButton(onClick = onClick) { Text(label) }
+    } else {
+        CompassAction(label, onClick, Modifier)
     }
 }
 
@@ -371,7 +388,6 @@ private fun CompassPlannerActions(
             val canGenerate = onGenerate != null && transportLabels.isNotEmpty()
             Box(
                 Modifier
-                    .width(72.dp)
                     .heightIn(min = 48.dp)
                     .clip(shape)
                     .alpha(if (canGenerate) 1f else 0.6f)
@@ -381,10 +397,11 @@ private fun CompassPlannerActions(
                         onClickLabel = "Generate compass trip",
                         role = Role.Button,
                         onClick = { onGenerate?.invoke() },
-                    ),
+                    )
+                    .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("GO", color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("GO", color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -400,7 +417,7 @@ private fun CompassAction(
     Button(
         onClick = { action?.invoke() },
         enabled = action != null,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = PhoneTouchTarget),
         colors = ButtonDefaults.buttonColors(
             containerColor = TransitWhite,
             contentColor = TransitMain,
@@ -408,6 +425,6 @@ private fun CompassAction(
             disabledContentColor = TransitMain.copy(alpha = 0.5f),
         ),
     ) {
-        Text(label, fontSize = 12.sp)
+        Text(label, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }

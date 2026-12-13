@@ -103,6 +103,7 @@ internal fun TripReturnFlowContent(
     enabled: Boolean,
     onFind: (ReturnTransportOption) -> Unit,
     onCancel: () -> Unit,
+    onChangeOption: () -> Unit,
     onStart: () -> Unit,
     onReview: () -> Unit,
     onSkip: () -> Unit,
@@ -175,8 +176,8 @@ internal fun TripReturnFlowContent(
         when {
             finding -> ReturnFindingBody(outbound, state, enabled, onCancel)
             state.phase == ReturnPhase.Ready && proposal != null ->
-                ReturnReadyBody(outbound, proposal, state, enabled, errorMessage, onStart, onCancel)
-            else -> ReturnUnavailableBody(outbound, state, enabled, onFind, onCancel)
+                ReturnReadyBody(outbound, proposal, state, enabled, errorMessage, onStart, onChangeOption)
+            else -> ReturnUnavailableBody(outbound, state, enabled, onFind, onChangeOption)
         }
     }
 }

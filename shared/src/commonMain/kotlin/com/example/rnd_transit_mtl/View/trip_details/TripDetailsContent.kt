@@ -21,9 +21,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.View.history.formatTripTimestampUtc
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.MockTripMap
@@ -68,7 +70,7 @@ fun TripDetailsContent(
     errorMessage: String? = null,
 ) {
     Box(
-        modifier = modifier.fillMaxSize().background(TransitWhite),
+        modifier = modifier.fillMaxSize().background(if (LocalBrowserLayout.current) TransitWhite else Color.White),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(

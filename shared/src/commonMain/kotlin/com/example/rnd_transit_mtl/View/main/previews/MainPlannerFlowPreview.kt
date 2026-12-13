@@ -13,9 +13,9 @@ import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 @Composable
 private fun MainSheetPreview() = PlannerFlowExample(PlannerSheetPosition.Main)
 
-@Preview(name = "Routes sheet / Figma 412", widthDp = 412, heightDp = 800)
+@Preview(name = "Collapsed sheet / Figma 412", widthDp = 412, heightDp = 800)
 @Composable
-private fun RoutesSheetPreview() = PlannerFlowExample(PlannerSheetPosition.Routes)
+private fun CollapsedSheetPreview() = PlannerFlowExample(PlannerSheetPosition.Collapsed)
 
 @Preview(name = "Preferences sheet / Figma 412", widthDp = 412, heightDp = 800)
 @Composable

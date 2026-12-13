@@ -13,6 +13,9 @@ fun main() = application {
         title = "RNDTransit",
         icon = painterResource("app_icon.png"),
     ) {
-        App()
+        App(
+            achievementPreviewsEnabled = window.javaClass.classLoader.getResource("achievement-preview.debug") != null,
+            reduceMotion = rememberDesktopReducedMotion(window),
+        )
     }
 }
