@@ -52,6 +52,18 @@ internal class CloudTrips(
         historySnapshot?.trips.orEmpty()
     }
 
+    /** Every saved History trip, following each page, for exports that must not stop at the first page. */
+    suspend fun allHistory(): List<Trip> = mutex.withLock {
+        buildList {
+            var after: TripHistoryCursor? = null
+            do {
+                val page = repository.listHistoryPage(after)
+                addAll(page.trips)
+                after = page.next
+            } while (after != null)
+        }.distinctBy { it.id }
+    }
+
     suspend fun loadMoreHistory(expected: TripHistoryPage) = mutex.withLock {
         val after = expected.next ?: return@withLock
         if (historySnapshot !== expected) return@withLock

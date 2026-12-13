@@ -45,6 +45,7 @@ private external fun rndClearLocation(watch: Int)
 private external fun rndInstallPhoneBack(onBack: () -> Unit)
 private external fun rndSetPhoneBackEnabled(enabled: Boolean)
 private external fun rndRemovePhoneBack()
+private external fun encodeURIComponent(value: String): String
 
 private object BrowserActiveTripStorage : ActiveTripSessionStorage {
     override fun read(identity: String): String? =
@@ -78,12 +79,15 @@ fun BrowserApp(
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
     compassRemoteOrigin: String? = null,
+    travelJournalOrigin: String? = null,
 ) {
     val location = remember { BrowserLocation() }
     val headings = remember { browserCompassHeadings() }
     val compassPermission = remember { browserCompassPermissionRequest() }
     val compassLaunch = remember { window.location.hash.substringBefore('?') }
     val remoteUrl = compassRemoteOrigin?.let { "${it.trimEnd('/')}/" }
+    // Trip history only goes back to Travel Journal's own origin, never to CompassRemote.
+    val journalUrl = travelJournalOrigin?.let { "${it.trimEnd('/')}/" }
     if (remoteUrl != null && (compassLaunch == "#/compass" || compassLaunch == "#/compass/confirm")) {
         CompositionLocalProvider(
             LocalBrowserPlatform provides true,
@@ -177,6 +181,13 @@ fun BrowserApp(
             generationEndpoint = generationEndpoint,
             achievementPreviewsEnabled = achievementPreviewsEnabled,
             reduceMotion = reduceMotion,
+            onHistoryResult = if (journalUrl != null && compassLaunch == "#/history/confirm") {
+                { data ->
+                    window.location.replace(
+                        if (data == null) journalUrl else "${journalUrl}#/callback?result=${encodeURIComponent(data)}"
+                    )
+                }
+            } else null,
             onCompassTripHeading = if (remoteUrl != null && compassLaunch == "#/compass/trip") {
                 { heading -> window.location.replace("${remoteUrl}#/callback?result=${heading ?: "unavailable"}") }
             } else null,
