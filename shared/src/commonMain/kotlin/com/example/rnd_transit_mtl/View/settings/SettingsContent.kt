@@ -195,7 +195,8 @@ internal fun GuestSettingsContent(
             if (desktop) {
                 PageTitle(SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
             }
-            CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
+            CompassToggle("Shake to open Compass", shakeToOpenCompass, onShakeToOpenCompassChange)
+            CompassSoundSetting()
             Text(
                 "Sign in to manage account settings.",
                 color = TransitComplementary,
