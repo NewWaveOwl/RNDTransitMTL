@@ -64,6 +64,13 @@ class TripsStore private constructor(
 
     internal fun completedInSession(id: TripId): Boolean = id in liveCompletions
 
+    internal fun recoverActiveTrip(active: ActiveTripState) {
+        val current = state.value
+        if (current.activeTrip == null && current.pendingReviewTripId == null && findInHistory(active.trip.id) == null) {
+            mutableState.value = current.copy(activeTrip = active)
+        }
+    }
+
     internal fun restorePendingFinalTrips(trips: List<Trip>) {
         for (trip in trips) {
             val current = mutableState.value

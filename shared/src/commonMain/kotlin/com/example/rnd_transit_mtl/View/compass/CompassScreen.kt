@@ -50,6 +50,8 @@ import com.example.rnd_transit_mtl.View.main.WildModeRecovery
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
+import com.example.rnd_transit_mtl.ViewModels.compass.compassFreshnessTicks
+import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
 import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
@@ -57,6 +59,7 @@ import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.model.geo.normalizeBearing
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
@@ -66,8 +69,10 @@ import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
 import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
 import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
 import kotlin.math.roundToInt
+import kotlin.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 // Layout settings — dp padding, spacing, and maximum dial width for the compass presentation.
 private val CompassDialMaximumWidth = 420.dp
@@ -90,6 +95,7 @@ internal val LocalSetCompassControlsVisible = staticCompositionLocalOf<((Boolean
  * @param onFinishTrip Optional callback to finish the active trip.
  * @param onOpenPresets Optional callback to open trip presets when no trip is active.
  * @param modifier Configuration applied to the root column.
+ * @param onReturnHeading When opened by a deep link, returns the fresh device heading in degrees or null.
  */
 @Composable
 internal fun CompassScreen(
@@ -116,6 +122,7 @@ internal fun CompassScreen(
     onWildMode: (() -> Unit)? = null,
     wildExploration: WildExploration? = null,
     onEndWildMode: (() -> Unit)? = null,
+    onReturnHeading: ((Double?) -> Unit)? = null,
 ) {
     val browser = LocalBrowserPlatform.current
     val setControlsVisible = LocalSetCompassControlsVisible.current
@@ -124,13 +131,20 @@ internal fun CompassScreen(
     val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
     val browserPermissionHint = LocalBrowserLocationPermissionHint.current
-    val model = viewModel { CompassViewModel() }
+    val deviceSample = if (onReturnHeading != null) headings.collectAsStateWithLifecycle(null) else null
+    val sample = deviceSample?.value
+    val deviceDegrees = if (deviceSample != null) {
+        val clock = remember { compassFreshnessTicks().map { Clock.System.now().toEpochMilliseconds() } }
+        val now by clock.collectAsStateWithLifecycle(Clock.System.now().toEpochMilliseconds())
+        remember(sample, now) { sample.freshDegrees(Clock.System.now().toEpochMilliseconds())?.let(::normalizeBearing) }
+    } else null
     val wildDestination = wildExploration?.destination
     val destination = activeTrip?.destination?.point ?: wildDestination
     val wild = wildDestination != null || wildWalkingPreference != null
     val state = if (destination == null) {
         CompassState.NoActiveTrip
     } else {
+        val model = viewModel { CompassViewModel() }
         key(activeTrip?.id, destination) {
             val updates = remember(location) {
                 snapshotFlow {
@@ -162,7 +176,9 @@ internal fun CompassScreen(
         CompassState.Direction(wildReference.distanceMetersTo(wildDestination), wildBearing.toFloat(), northUp = true)
     } else null
     val distanceMeters = direction?.distanceMeters ?: (state as? CompassState.Arrived)?.distanceMeters
-    val status = when (state) {
+    val status = if (onReturnHeading != null && destination == null) {
+        deviceDegrees?.let { "${it.roundToInt() % 360}°" } ?: "Compass heading is unavailable."
+    } else when (state) {
         CompassState.NoActiveTrip -> if (completedTripAvailable) "Arrived" else "No active trip"
         CompassState.WaitingForLocation -> "Waiting for location"
         CompassState.PermissionRequired -> "Location permission required"
@@ -170,7 +186,11 @@ internal fun CompassScreen(
         CompassState.LocationStale -> "Location out of date"
         CompassState.LowAccuracy -> if (browser) "Low accuracy" else "Waiting for a more accurate location"
         is CompassState.Arrived -> "Arrived"
-        is CompassState.Direction -> if (state.northUp) "Device heading unavailable" else null
+        is CompassState.Direction -> when {
+            state.northUp -> "Device heading unavailable"
+            state.lowHeadingAccuracy -> "Low compass accuracy"
+            else -> null
+        }
     }
 
     Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding()) {
@@ -184,11 +204,11 @@ internal fun CompassScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible || activeTrip != null) 1f else 0f),
+                modifier = Modifier.alpha(if (wild || plannerCompass || controlsVisible || activeTrip != null || onReturnHeading != null) 1f else 0f),
             ) {
                 if (wild) WildModeLabel(28.sp)
                 else Text(
-                    activeTrip?.title ?: "Follow your curiosity",
+                    activeTrip?.title ?: if (onReturnHeading != null) "Compass" else "Follow your curiosity",
                     color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(PhoneSectionSpacing))
@@ -207,12 +227,24 @@ internal fun CompassScreen(
                     textAlign = TextAlign.Center,
                 )
             }
+            if (onReturnHeading != null) {
+                CompassAction(
+                    label = "Return to CompassRemote",
+                    action = {
+                        onReturnHeading(
+                            deviceSample?.value.freshDegrees(Clock.System.now().toEpochMilliseconds())
+                                ?.let(::normalizeBearing)
+                        )
+                    },
+                    modifier = Modifier,
+                )
+            }
             Box(
                 Modifier.weight(1f).fillMaxWidth().padding(vertical = PhoneSectionSpacing),
                 contentAlignment = Alignment.Center,
             ) {
                 CompassDial(
-                    directionDegrees = direction?.pointerDegrees,
+                    directionDegrees = direction?.pointerDegrees ?: deviceDegrees?.toFloat(),
                     northUp = direction?.northUp != false,
                     showIdleNeedle = plannerCompass,
                     modifier = Modifier
@@ -248,7 +280,13 @@ internal fun CompassScreen(
                     color = TransitWhite, fontSize = 14.sp,
                 )
             }
-            if (browser && activeTrip != null) {
+            if (onReturnHeading != null) {
+                if (browser) {
+                    BrowserCompassPermissionButton(visible = deviceDegrees == null)
+                } else if (location != null && location.fix == null) {
+                    CompassAction("Enable location", { location.request() }, Modifier)
+                }
+            } else if (browser && activeTrip != null) {
                 BrowserCompassPermissionButton(
                     visible = state !is CompassState.Arrived && liveDirection?.northUp != false,
                 )

@@ -116,6 +116,7 @@ fun Router(
     loadingError: Boolean,
     shakeToOpenCompass: Boolean,
     onShakeToOpenCompassChange: (Boolean) -> Unit,
+    requestRandomCompassTrip: Boolean = false,
 ) {
     val navigator = LocalNavigator.current
     val mapHost = LocalSharedTransitMapHost.current
@@ -130,6 +131,7 @@ fun Router(
         DestinationDisplay(
             backStack, transportTypes, transportRoutes, loadingError,
             shakeToOpenCompass, onShakeToOpenCompassChange,
+            requestRandomCompassTrip,
         )
     }
 }
@@ -143,6 +145,7 @@ private fun DestinationDisplay(
     loadingError: Boolean,
     shakeToOpenCompass: Boolean,
     onShakeToOpenCompassChange: (Boolean) -> Unit,
+    requestRandomCompassTrip: Boolean,
 ) {
     val navigator = LocalNavigator.current
     val navigation = LocalTripNavigation.current
@@ -158,6 +161,13 @@ private fun DestinationDisplay(
     val canStartRandomTrip = activeTripId == null && tripsStore.pendingReviewTripId == null &&
         plannerSession.wildExploration == null
     var randomTripRequested by remember(navigator) { mutableStateOf(false) }
+    var externalRequestConsumed by remember(navigator) { mutableStateOf(false) }
+
+    LaunchedEffect(requestRandomCompassTrip, canStartRandomTrip) {
+        if (requestRandomCompassTrip && canStartRandomTrip && !externalRequestConsumed) {
+            navigator.open(CompassScreenKey)
+        }
+    }
 
     LaunchedEffect(onCompass, canStartRandomTrip, shakeToOpenCompass) {
         if (!onCompass || !canStartRandomTrip || !shakeToOpenCompass) randomTripRequested = false
@@ -354,9 +364,13 @@ private fun DestinationDisplay(
                             transportRoutes = transportRoutes,
                             plannerSession = plannerSession,
                             isDestinationActive = navigator.current == CompassScreenKey,
-                            consumeRandomTripRequest = if (randomTripRequested && shakeToOpenCompass && canStartRandomTrip) {
-                                { randomTripRequested = false }
-                            } else null,
+                            consumeRandomTripRequest = when {
+                                requestRandomCompassTrip && canStartRandomTrip && !externalRequestConsumed ->
+                                    { { externalRequestConsumed = true } }
+                                randomTripRequested && shakeToOpenCompass && canStartRandomTrip ->
+                                    { { randomTripRequested = false } }
+                                else -> null
+                            },
                             onReturnToMap = {
                                 if (navigator.current == CompassScreenKey) {
                                     navigation.returnToPlanner(preserveReviewDraft = desktopLayout)

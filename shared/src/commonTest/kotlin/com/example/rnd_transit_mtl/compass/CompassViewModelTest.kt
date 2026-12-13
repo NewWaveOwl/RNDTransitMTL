@@ -3,6 +3,7 @@ package com.example.rnd_transit_mtl.compass
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
+import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -17,6 +18,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -105,6 +107,36 @@ class CompassViewModelTest {
         headings.value = CompassHeading(90.0, testScheduler.currentTime, reliable = true)
         runCurrent()
         assertEquals(0f, assertIs<CompassState.Direction>(state).pointerDegrees)
+    }
+
+    @Test
+    fun lowAccuracyReadingsKeepTurningThePointerAfterTheInitialHeadingExpires() = runTest {
+        val locations = MutableStateFlow<LocationUpdate?>(LocationUpdate.Fix(origin, 5.0, 0L))
+        val headings = MutableStateFlow<CompassHeading?>(CompassHeading(0.0, 0L, reliable = true))
+        val model = CompassViewModel { testScheduler.currentTime }
+        var state: CompassState? = null
+        backgroundScope.launch {
+            model.observe(east, locations, headings).collect { state = it }
+        }
+        runCurrent()
+        assertEquals(90f, assertIs<CompassState.Direction>(state).pointerDegrees)
+
+        for (heading in listOf(30.0, 60.0, 90.0)) {
+            advanceTimeBy(1_000)
+            val reading = CompassHeading(heading, testScheduler.currentTime, reliable = true, lowAccuracy = true)
+            assertNull(reading.freshDegrees(testScheduler.currentTime))
+            headings.value = reading
+            runCurrent()
+
+            val direction = assertIs<CompassState.Direction>(state)
+            assertEquals(90f - heading.toFloat(), direction.pointerDegrees)
+            assertFalse(direction.northUp)
+            assertTrue(direction.lowHeadingAccuracy)
+        }
+
+        advanceTimeBy(3_001)
+        runCurrent()
+        assertTrue(assertIs<CompassState.Direction>(state).northUp)
     }
 
     @Test

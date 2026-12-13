@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.state.trip.ActiveTripSessionStorage
+import com.example.rnd_transit_mtl.state.trip.LocalActiveTripSessionStorage
 import com.example.rnd_transit_mtl.View.compass.androidCompassHeadings
 import com.example.rnd_transit_mtl.ViewModels.compass.compassFreshnessTicks
 import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
@@ -151,6 +153,19 @@ fun ProvideAndroidTransitMap(
         val latestMapReady by rememberUpdatedState(onMapReady)
         // Group trips keep sharing the position with the screen off (#90).
         val context = LocalContext.current.applicationContext
+        val activeTripStorage = remember(context) {
+            val preferences = context.getSharedPreferences("active_trip_session", android.content.Context.MODE_PRIVATE)
+            object : ActiveTripSessionStorage {
+                override fun read(identity: String): String? = preferences.getString(identity, null)
+
+                override fun write(identity: String, snapshot: String?) {
+                    preferences.edit().putString(identity, snapshot).apply()
+                }
+
+                override fun persistHandoff(identity: String, snapshot: String): Boolean =
+                    preferences.edit().putString(identity, snapshot).commit()
+            }
+        }
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         val backgroundTracking = remember(session, context) {
             AndroidBackgroundTracking(
@@ -187,6 +202,7 @@ fun ProvideAndroidTransitMap(
             LocalPlannerLocation provides session,
             LocalBackgroundTracking provides backgroundTracking,
             LocalCompassHeadings provides compassHeadings,
+            LocalActiveTripSessionStorage provides activeTripStorage,
             LocalTransitMap provides { data, modifier ->
                 if (data.sharedTripFlow) {
                     val destination = LocalNavigator.current.current
