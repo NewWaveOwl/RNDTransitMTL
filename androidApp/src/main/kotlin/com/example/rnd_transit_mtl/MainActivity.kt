@@ -52,7 +52,9 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
-        val showStartup = !trackerRequest && savedInstanceState == null &&
+        val historyRequest = intent.action == Intent.ACTION_VIEW &&
+            intent.dataString == "rndtransit://launch/history/confirm"
+        val showStartup = !trackerRequest && !historyRequest && savedInstanceState == null &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
         val metadata = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
         val generationEndpoint = metadata?.getString("com.example.rnd_transit_mtl.GENERATION_ENDPOINT")
@@ -82,6 +84,10 @@ class MainActivity : ComponentActivity() {
                             if (data != null && isTrustedTracker()) {
                                 setResult(RESULT_OK, Intent().putExtra("resultData", data))
                             }
+                            finish()
+                        },
+                        onHistoryResult = if (!historyRequest) null else { data ->
+                            if (data != null) setResult(RESULT_OK, Intent().putExtra("resultData", data))
                             finish()
                         },
                         onCompassTripHeading = if (compassLaunch == "/compass/trip") ::returnCompassHeading else null,

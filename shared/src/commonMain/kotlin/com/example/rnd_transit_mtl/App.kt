@@ -146,6 +146,7 @@ fun App(
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
     onAchievementResult: ((String?) -> Unit)? = null,
+    onHistoryResult: ((String?) -> Unit)? = null,
     onCompassTripHeading: ((Double?) -> Unit)? = null,
 ) {
     App(
@@ -157,6 +158,7 @@ fun App(
         achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
         achievementPreviewsEnabled = achievementPreviewsEnabled,
         onAchievementResult = onAchievementResult,
+        onHistoryResult = onHistoryResult,
         reduceMotion = reduceMotion,
         onCompassTripHeading = onCompassTripHeading,
     )
@@ -173,6 +175,7 @@ internal fun App(
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
     onAchievementResult: ((String?) -> Unit)? = null,
+    onHistoryResult: ((String?) -> Unit)? = null,
     onCompassTripHeading: ((Double?) -> Unit)? = null,
 ) {
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
@@ -543,6 +546,9 @@ internal fun App(
                             achievements = achievementRepository,
                             respond = onAchievementResult,
                         )
+                    }
+                    if (onHistoryResult != null) {
+                        HistoryShare(store = tripsStore, cloud = cloudTrips, respond = onHistoryResult)
                     }
                     var exchangeConfirmed by rememberSaveable { mutableStateOf(false) }
                     var failedHandoffTrip by remember(tripsStore) { mutableStateOf<TripId?>(null) }

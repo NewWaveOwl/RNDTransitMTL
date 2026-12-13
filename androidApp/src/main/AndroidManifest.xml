@@ -50,6 +50,9 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="rndtransit" android:host="launch" android:path="/compass" />
                 <data android:scheme="rndtransit" android:host="launch" android:path="/compass/confirm" />
+                <!-- Travel Journal launcher: open the app, or send the trip history back. -->
+                <data android:scheme="rndtransit" android:host="launch" android:path="/history" />
+                <data android:scheme="rndtransit" android:host="launch" android:path="/history/confirm" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

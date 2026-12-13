@@ -45,6 +45,7 @@ private external fun rndClearLocation(watch: Int)
 private external fun rndInstallPhoneBack(onBack: () -> Unit)
 private external fun rndSetPhoneBackEnabled(enabled: Boolean)
 private external fun rndRemovePhoneBack()
+private external fun encodeURIComponent(value: String): String
 
 private object BrowserActiveTripStorage : ActiveTripSessionStorage {
     override fun read(identity: String): String? =
@@ -177,6 +178,13 @@ fun BrowserApp(
             generationEndpoint = generationEndpoint,
             achievementPreviewsEnabled = achievementPreviewsEnabled,
             reduceMotion = reduceMotion,
+            onHistoryResult = if (remoteUrl != null && compassLaunch == "#/history/confirm") {
+                { data ->
+                    window.location.replace(
+                        if (data == null) remoteUrl else "${remoteUrl}#/callback?result=${encodeURIComponent(data)}"
+                    )
+                }
+            } else null,
             onCompassTripHeading = if (remoteUrl != null && compassLaunch == "#/compass/trip") {
                 { heading -> window.location.replace("${remoteUrl}#/callback?result=${heading ?: "unavailable"}") }
             } else null,
