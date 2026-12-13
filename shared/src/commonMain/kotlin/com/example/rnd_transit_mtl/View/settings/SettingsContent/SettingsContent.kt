@@ -117,13 +117,13 @@ internal fun SettingsContent(
                 .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
             verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing),
         ) {
-            //            Text(
-            //                stringResource(Res.string.settings_title),
-            //                color = TransitComplementary,
-            //                fontSize = 28.sp,
-            //                lineHeight = 36.sp,
-            //                fontWeight = FontWeight.Bold,
-            //            )
+                        Text(
+                            stringResource(Res.string.settings_title),
+                            color = TransitComplementary,
+                            fontSize = 28.sp,
+                            lineHeight = 36.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
 
             AppUnitSetting()
 
