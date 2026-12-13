@@ -2,7 +2,19 @@ package com.example.achievementtracker
 
 import kotlinx.serialization.json.*
 
-internal data class Rider(val place: Int, val position: Int, val score: Double, val mine: Boolean)
+internal data class Rider(
+    val place: Int,
+    val position: Int,
+    val score: Double,
+    val mine: Boolean,
+    val nickname: String? = null,
+) {
+    val label: String get() = when {
+        mine && nickname != null -> "$nickname (you)"
+        mine -> "You"
+        else -> nickname ?: "Rider $position"
+    }
+}
 
 internal data class Statistics(
     val trips: Long,
@@ -52,7 +64,8 @@ internal fun readStatistics(raw: String): Statistics? = runCatching {
 private fun JsonElement.riders(guest: Boolean) = jsonArray.map {
     val row = it.jsonObject
     Rider(row.getValue("place").jsonPrimitive.int, row.getValue("position").jsonPrimitive.int,
-        row.getValue("score").jsonPrimitive.double, !guest && row.getValue("mine").jsonPrimitive.boolean)
+        row.getValue("score").jsonPrimitive.double, !guest && row.getValue("mine").jsonPrimitive.boolean,
+        row["nickname"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() })
 }
 
 internal enum class Ranking(val key: String, val title: String, val unit: String = "km") {

@@ -38,6 +38,16 @@ class StatisticsTest {
         stats.boards.values.forEach { assertFalse(it.single().mine) }
     }
 
+    @Test fun showsNicknamesOnPodiumAndActivityBoardsWithLegacyFallback() {
+        val stats = assertNotNull(readStatistics("""{"trips":1,"metres":0,"badges":[],
+            "leaders":[{"place":1,"position":1,"score":3,"mine":false,"nickname":"  Léa  "},
+                       {"place":2,"position":2,"score":2,"mine":false,"nickname":null}],
+            "boards":{"walk":[{"place":1,"position":1,"score":120,"mine":true,"nickname":"Blue Owl"},
+                              {"place":2,"position":2,"score":110,"mine":false}]}}"""))
+        assertEquals(listOf("Léa", "Rider 2"), stats.boards.getValue("badges").map { it.label })
+        assertEquals(listOf("Blue Owl (you)", "Rider 2"), stats.boards.getValue("walk").map { it.label })
+    }
+
     @Test fun rejectsInvalidResults() {
         for (raw in listOf("1|NaN|2", "1|9|8", "Cancelled", """{"trips":-1,"metres":0,"badges":[]}""")) {
             assertNull(readStatistics(raw))

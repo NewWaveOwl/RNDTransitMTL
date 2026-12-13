@@ -8,6 +8,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.achievementtracker.resources.*
@@ -105,7 +107,7 @@ fun App() {
                         screens.SaveableStateProvider(showLeaderboard) {
                             Column(Modifier.fillMaxSize()) {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Image(painterResource(Res.drawable.rnd_logo_on_blue), null, Modifier.size(46.dp))
+                                    Image(painterResource(Res.drawable.compass_medal), null, Modifier.size(46.dp))
                                     Text(if (showLeaderboard) "leaderboard" else "personal statistics", Modifier.weight(1f).padding(start = 8.dp),
                                         fontSize = if (showLeaderboard) 24.sp else 20.sp, fontWeight = bold)
                                     IconButton(onClick = refresh, modifier = Modifier.semantics { contentDescription = "Refresh from RND Transit" }) {
@@ -232,11 +234,12 @@ private fun IconWheel(pager: PagerState, ranking: Ranking) {
         PageArrow(false) { go(pager.currentPage - 1) }
         BoxWithConstraints(Modifier.weight(1f)) {
             val slot = maxWidth / 5
+            // Keep all five tap targets inside the pager viewport, including the outer icons.
             HorizontalPager(pager, Modifier.fillMaxWidth().height(84.dp), pageSize = PageSize.Fixed(slot),
                 flingBehavior = PagerDefaults.flingBehavior(state = pager, snapAnimationSpec = wheelSnap),
-                contentPadding = PaddingValues(horizontal = slot * 2)) { page ->
+                snapPosition = SnapPosition.Center) { page ->
                 val item = Ranking.entries[page % Ranking.entries.size]
-                Box(Modifier.fillMaxSize().selectable(page == pager.currentPage) { go(page) },
+                Box(Modifier.fillMaxSize().selectable(page == pager.currentPage, role = Role.Tab) { go(page) },
                     contentAlignment = Alignment.Center) {
                     // Read the fractional offset during drawing so each frame skips layout.
                     Box(Modifier.size(slot).graphicsLayer {
@@ -266,8 +269,6 @@ private fun PageArrow(next: Boolean, onClick: () -> Unit) {
     }
 }
 
-private fun Rider.name() = if (mine) "You" else "Rider $position"
-
 @Composable
 private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
     val rows = stats?.boards?.get(ranking.key)
@@ -296,7 +297,8 @@ private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
                             .background(background, RoundedCornerShape(22.dp)).padding(4.dp, 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Text("#${rider.place}", fontSize = if (index == 0) 36.sp else 24.sp, fontWeight = bold, color = teal)
-                            Text(rider.name(), color = teal, fontWeight = bold, fontSize = 14.sp)
+                            Text(rider.label, color = teal, fontWeight = bold, fontSize = 14.sp,
+                                lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             val unit = if (ranking == Ranking.Time) "" else " ${ranking.unit}"
                             Text(ranking.format(rider.score) + unit, color = teal, fontSize = 13.sp, textAlign = TextAlign.Center)
                         }
@@ -313,7 +315,8 @@ private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
                         Row(Modifier.fillMaxWidth().background(if (rider.mine) lime else Color(0xFF375962),
                             RoundedCornerShape(16.dp)).padding(16.dp, 13.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(rider.place.toString(), Modifier.widthIn(min = 48.dp), fontWeight = bold, color = ink)
-                            Text(rider.name(), Modifier.weight(1f), color = ink)
+                            Text(rider.label, Modifier.weight(1f).padding(end = 8.dp), color = ink,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(ranking.format(rider.score), fontWeight = bold, color = ink)
                         }
                     }

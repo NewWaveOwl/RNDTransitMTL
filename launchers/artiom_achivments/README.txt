@@ -19,11 +19,13 @@ duration, falling back to the sum of leg durations on older records. Activity
 rankings count completed trips still in History. Earned badges survive deletion.
 
 Each category shows the top 20 non-anonymous accounts with a positive score,
-plus the current rider if ranked outside the top 20. Rider numbers are row
-positions within each category. Ties share a rank.
+plus the current rider if ranked outside the top 20. Guests can view nicknames
+but cannot rank. Missing names and names containing an email address, control
+characters or a UUID fall back to the rider's position. Ties share a rank.
 
 The database requires supabase/migrations/20261213120000_achievement_tracker.sql
-after the other project migrations. Run supabase/tests/achievement_tracker.sql
+followed by supabase/migrations/20261213190000_leaderboard_nicknames.sql.
+Run supabase/tests/achievement_tracker.sql
 on a disposable freshly migrated database. Older servers can return profile
 totals and badges but lack rankings and the account walking breakdown.
 

@@ -3,6 +3,12 @@ begin;
 insert into auth.users(id, is_anonymous)
 select ('96000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, i = 23
 from generate_series(1,23) i;
+insert into public.users(user_id, username) values
+    ('96000000-0000-4000-8000-000000000001', '  Léa  '),
+    ('96000000-0000-4000-8000-000000000002', 'hidden@example.test'),
+    ('96000000-0000-4000-8000-000000000003', '96000000-0000-4000-8000-000000000003'),
+    ('96000000-0000-4000-8000-000000000022', 'Blue Owl')
+on conflict (user_id) do update set username = excluded.username;
 insert into achievement_private.awards(owner_id, badge)
 select id, 'first_trip' from auth.users where id::text like '96000000-%';
 insert into achievement_private.awards(owner_id, badge)
@@ -26,6 +32,11 @@ begin
         or r.leaders->0->>'score' is distinct from '2' then
         raise exception 'Anonymous riders must never appear in a ranking';
     end if;
+    if r.leaders->0->>'nickname' is distinct from 'Léa'
+        or r.leaders->1->>'nickname' is not null or r.leaders->2->>'nickname' is not null
+        or r.leaders->3->>'nickname' is not null then
+        raise exception 'Missing nickname or unsafe profile fallback';
+    end if;
     if r.trips <> 0 or r.badges <> '{}' or jsonb_array_length(r.leaders) <> 20
         or r.leaders->19->>'place' <> '1' or r.leaders::text like '%96000000-%' then
         raise exception 'Incorrect guest totals, ties, limit or identity disclosure';
@@ -42,7 +53,7 @@ begin
     select * into strict r from public.achievement_tracker();
     if r.trips <> 1 or r.walked <> 100 or r.metres <> 200 or r.badges <> '{first_trip}'
         or jsonb_array_length(r.leaders) <> 21
-        or r.leaders->20 <> '{"place":22,"position":22,"mine":true,"score":1}'::jsonb then
+        or r.leaders->20 <> '{"nickname":"Blue Owl","place":22,"position":22,"mine":true,"score":1}'::jsonb then
         raise exception 'Incorrect owner totals or rank outside top 20';
     end if;
 end;
@@ -75,6 +86,7 @@ begin
     select boards into strict b from public.achievement_tracker();
     if (select jsonb_object_agg(key, value->0->'score') from jsonb_each(b)) is distinct from
         '{"walk":150,"bike":200,"total":2150,"train":300,"metro":400,"bus":500,"time":945,"trips":2}'::jsonb
+        or exists (select 1 from jsonb_each(b) where value->0->>'nickname' is distinct from 'Blue Owl')
         or b->'walk'->0->>'mine' is distinct from 'true' then
         raise exception 'Incorrect activity scores %', b;
     end if;
