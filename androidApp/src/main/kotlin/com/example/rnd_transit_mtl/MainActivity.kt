@@ -18,7 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
-import com.example.rnd_transit_mtl.View.compass.ExternalCompassScreen
+import com.example.rnd_transit_mtl.View.compass.CompassDeepLink
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.ProvideAndroidTransitMap
 
 private const val TabletMinimumWidthDp = 600
@@ -57,10 +57,10 @@ class MainActivity : ComponentActivity() {
                 onMapReady = { mapReady = true }
             ) {
                 if (compassLaunch != null) {
-                    ExternalCompassScreen(
-                        onReturn = ::finish,
-                        returnHeading = if (compassLaunch == "/compass/confirm") ::returnCompassHeading else null,
-                    )
+                    CompassDeepLink { heading ->
+                        if (compassLaunch == "/compass/confirm") returnCompassHeading(heading)
+                        else finish()
+                    }
                 } else Box(Modifier.fillMaxSize()) {
                     App(
                         generationEndpoint = generationEndpoint,
@@ -73,7 +73,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun returnCompassHeading(result: String) {
+    private fun returnCompassHeading(heading: Double?) {
+        val result = heading?.toString() ?: "Compass heading is unavailable."
         setResult(RESULT_OK, Intent().putExtra("resultData", result))
         finish()
     }

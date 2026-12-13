@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
-import com.example.rnd_transit_mtl.View.compass.ExternalCompassScreen
+import com.example.rnd_transit_mtl.View.compass.CompassDeepLink
 import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
 import com.example.rnd_transit_mtl.View.compass.LocalBrowserCompassPermission
 import com.example.rnd_transit_mtl.View.compass.browserCompassHeadings
@@ -55,19 +55,17 @@ fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean =
     val compassLaunch = remember { window.location.hash.substringBefore('?') }
     if (compassLaunch == "#/compass" || compassLaunch == "#/compass/confirm") {
         CompositionLocalProvider(
+            LocalBrowserPlatform provides true,
             LocalCompassHeadings provides headings,
             LocalBrowserCompassPermission provides compassPermission,
         ) {
             val remoteUrl = "${window.location.protocol}//${window.location.hostname}:8081/"
-            ExternalCompassScreen(
-                onReturn = { window.location.replace(remoteUrl) },
-                returnHeading = if (compassLaunch.endsWith("/confirm")) {
-                    { result ->
-                        val value = result.toDoubleOrNull()?.toString() ?: "unavailable"
-                        window.location.replace("${remoteUrl}#/callback?result=$value")
-                    }
-                } else null,
-            )
+            CompassDeepLink { heading ->
+                val destination = if (compassLaunch == "#/compass/confirm") {
+                    "${remoteUrl}#/callback?result=${heading ?: "unavailable"}"
+                } else remoteUrl
+                window.location.replace(destination)
+            }
         }
         return
     }
