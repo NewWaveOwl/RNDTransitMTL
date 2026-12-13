@@ -19,6 +19,7 @@ lines of code the AI typed.
 | Always show the trip name instead of an ID-like tag | #134 (ML4B-09) | 0% | Yes | [M4B-A1](#m4b-a1---always-show-the-trip-name-instead-of-an-id-like-tag-134) |
 | Achievement unlock prototype | [PR #142](https://github.com/NewWaveOwl/RNDTransitMTL/pull/142) | [Student estimate needed] | [Not documented] | [M4B-A2](#m4b-a2---achievement-unlock-animation) |
 | Finish the Preferences screen: walk and dash speeds, km/mi units app-wide, preferences saved to the account | #127 (ML4B-02) | 65% AI / 35% human (student statement, made before the merge with `main`; see the note in M4B-A3) | Yes | [M4B-A3](#m4b-a3---finish-the-preferences-screen-speeds-kmmi-units-and-saved-preferences-127) |
+| Bike speed shown in the pace badge, unit in the heading | #129 (ML4B-04) | 0% AI / 100% human (student statement) | Yes | [M4B-A4](#m4b-a4---bike-speed-shown-in-the-pace-badge-with-the-unit-in-the-heading-129) |
 
 ## Contributor and milestone coverage
 
@@ -27,6 +28,7 @@ lines of code the AI typed.
 | Caio | ML4B-09, issue #134 | Code search and mechanical edits under the student's direction; 0% AI usage per the student | M4B-A1 |
 | [Not documented] | Achievement unlock animation | Design comparison, prototype and implementation brief | M4B-A2 |
 | Caio | ML4B-02, issue #127 | Design discussion, implementation of the speed and unit settings, unit conversion across the app, saving preferences, tests, then resolving the merge with `main`; 65% AI usage per the student | M4B-A3 |
+| Caio | ML4B-04, issue #129 | Locating the slider, explaining where the km/mi setting applies, then branch, merge, unit-aware strings, test and PR at the student's request; 0% AI usage per the student | M4B-A4 |
 
 ## Linked AI sessions
 
@@ -35,6 +37,7 @@ lines of code the AI typed.
 | M4B-A1 | 2026-12-11 | Claude Code (Claude Opus 5.5); [Conversation link needed] | Locate the trip-ID tags, create the issue branch, replace the tags with the trip name | ML4B-09 / #134 |
 | M4B-A2 | 2026-12-11 to 2026-12-12 | [Codex session](codex://threads/01a2688c-029f-7b63-a442-ae783c34ca9a) (app only) | Compare five global notifications and refine Center Bounce | Milestone 4b (inferred) |
 | M4B-A3 | 2026-12-13 | Claude Code (Claude Opus 5.5), session `027b8114-7b15-4989-854a-56b9dcc4971b`; [Conversation link needed] | Design the preferences object, add walk/dash speeds and the km/mi setting, save preferences, merge `main` | ML4B-02 / #127 |
+| M4B-A4 | 2026-12-13 | Claude Code (Claude Opus 5.5), sessions `b9234303-dc67-4ecf-9daa-44aca11791e5` and `027b8114-7b15-4989-854a-56b9dcc4971b`; [Conversation link needed] | Locate the bike slider, create the branch, explain the km/mi setting, commit and open the PR | ML4B-04 / #129 |
 
 ## M4B-A1 - Always show the trip name instead of an ID-like tag (#134)
 
@@ -336,5 +339,98 @@ layouts, keep the translations, and translate main's new text into French.
   field, the field sizes, one composable per file, saving to the database now.
 - Observation: prompts 2 and 4 corrected the AI's first output (the meaning of
   walk pace, and composables placed in shared files).
+- Problems and limitations: [Student reflection needed]
+- What I learned / would change: [Student reflection needed]
+
+## M4B-A4 - Bike speed shown in the pace badge, with the unit in the heading (#129)
+
+**Contributor:** Caio
+**Date:** 2026-12-13, 11:51 and 12:33 to about 13:00
+**AI tool / model:** Claude Code (CLI agent), Claude Opus 5.5. No subagents.
+**Source:** Claude Code sessions `b9234303-dc67-4ecf-9daa-44aca11791e5` (prompt 1) and `027b8114-7b15-4989-854a-56b9dcc4971b` (prompts 2 to 4); [Conversation link needed]
+**Requirement / milestone:** [#129](https://github.com/NewWaveOwl/RNDTransitMTL/issues/129) ML4B-04 Move the walk speed value into the box when the slider reaches the end, Milestone 4b.
+**Task/context:** The speed number inside the bike speed slider did not fit
+when the slider reached the end.
+**Purpose of AI use:** Find the composable, create the branch, explain where
+the km/mi setting reaches the panel, then commit, merge and open the PR.
+**AI usage (student statement):** 0% AI / 100% human. The student changed the
+design themselves: the speed is no longer drawn inside the slider; it is shown
+in the pace badge under it ("26 - speedy"), and the unit is in the heading
+("Biking speed - km/h").
+**Note on the figure:** After the student's change, the AI (at the student's
+request) merged the km/mi branch (#127) into this one, turned the student's
+hard-coded "km/h" and number into translated strings that follow the km/mi
+setting, removed the now unused `bike_speed` string, updated one existing
+test and added `BikeSpeedPanelUnitTest`. [Student to confirm the figure still
+stands with this included.]
+**Attachments:** None.
+
+### Full prompt 1
+
+```text
+in which compasable is the slider for the biking speed configuration
+```
+
+### Full prompt 2
+
+```text
+https://github.com/NewWaveOwl/RNDTransitMTL/issues/129 create a branch for this issue
+```
+
+### Full prompt 3
+
+```text
+so right now in bike speed panel there is hard coded text such
+
+Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Slow · 8 km/h", color = TransitWhite, fontSize = 13.sp * scale)
+            Text("Fast · 32 km/h", color = TransitWhite, fontSize = 13.sp * scale)
+        }
+
+, so where exactly is being changed by the miles or km setting
+```
+
+### Full prompt 4
+
+```text
+commit my changes and open pr for this isse. I changed the design so reflect that on the pr, now the speed is only displayed on the bar and there is the unit on the top text. Since the othe rbranch adds miles unit i think its better if this branch has the units changes so that the unit displayed here uses the miles if thats the selcted setting. Make the AI log for this stating 100% me 0% AI and commit everything
+```
+
+**AI output summary:**
+- Prompt 1: pointed to `BikeSpeedPanel` and its `IntensitySlider`.
+- Prompt 2: created `fix/129-walk-speed-value-in-box` from `main`.
+- Prompt 3: explained that `main` has no unit handling in the panel and that
+  on the #127 branch the panel reads `LocalDistanceFormat` for the Slow/Fast
+  labels, the slider's value text and its accessibility label.
+- Prompt 4: committed the student's change, merged the #127 branch, made the
+  heading and the badge number follow the km/mi setting, added the test, wrote
+  this entry and opened the PR.
+
+**Student decision / how output was used:** The student designed and made the
+UI change in `BikeSpeedPanel.kt` (empty slider value text, number in the pace
+badge, unit in the heading) and decided this branch should include the km/mi
+work so the unit shown follows the setting.
+
+**Implemented result / evidence:**
+- Commit `330a685` "fix: show the bike speed in the pace badge and the unit in
+  the heading (#129)": the student's change (3 lines in `BikeSpeedPanel.kt`).
+- Merge commit `0ad1aaf`: the #127 branch plus the unit-aware strings
+  `bike_speed_with_unit` and `bike_speed_pace` (English and French) and the
+  tests.
+
+**Verification:** Run by the agent: `./gradlew :shared:jvmTest` passed;
+Android, web (wasmJs and js) and desktop build. `BikeSpeedPanelUnitTest`
+checks "Biking speed - km/h" and "26 - speedy" in km, and "Biking speed -
+mph", "16 - speedy", "Slow · 5 mph" and "Fast · 20 mph" in miles. Not checked
+on a device yet.
+
+**Technique record:** [M4B-A4](ML4B-AI-Technique-Log.md#m4b-a4---bike-speed-shown-in-the-pace-badge-with-the-unit-in-the-heading-129)
+
+### M4B-A4 reflection
+
+- What AI helped with: finding the slider, explaining where the unit setting
+  applies, and the merge, strings, test and PR.
+- Decisions the student made: the new layout of the speed and unit, and
+  bringing the km/mi work into this branch.
 - Problems and limitations: [Student reflection needed]
 - What I learned / would change: [Student reflection needed]
