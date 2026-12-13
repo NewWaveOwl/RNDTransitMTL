@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.rnd_transit_mtl.View.compass.ExternalCompassScreen
 import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
 import com.example.rnd_transit_mtl.View.compass.LocalBrowserCompassPermission
 import com.example.rnd_transit_mtl.View.compass.browserCompassHeadings
@@ -24,6 +25,7 @@ import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import kotlinx.coroutines.delay
+import kotlinx.browser.window
 
 private typealias BrowserFix = (Double, Double, Double, Double, Double) -> Unit
 private external fun rndIsPhoneBrowser(): Boolean
@@ -50,6 +52,25 @@ fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean =
     val location = remember { BrowserLocation() }
     val headings = remember { browserCompassHeadings() }
     val compassPermission = remember { browserCompassPermissionRequest() }
+    val compassLaunch = remember { window.location.hash.substringBefore('?') }
+    if (compassLaunch == "#/compass" || compassLaunch == "#/compass/confirm") {
+        CompositionLocalProvider(
+            LocalCompassHeadings provides headings,
+            LocalBrowserCompassPermission provides compassPermission,
+        ) {
+            val remoteUrl = "${window.location.protocol}//${window.location.hostname}:8081/"
+            ExternalCompassScreen(
+                onReturn = { window.location.replace(remoteUrl) },
+                returnHeading = if (compassLaunch.endsWith("/confirm")) {
+                    { result ->
+                        val value = result.toDoubleOrNull()?.toString() ?: "unavailable"
+                        window.location.replace("${remoteUrl}#/callback?result=$value")
+                    }
+                } else null,
+            )
+        }
+        return
+    }
     val phoneBrowser = remember { rndIsPhoneBrowser() }
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     DisposableEffect(phoneBrowser, dispatcher) {
