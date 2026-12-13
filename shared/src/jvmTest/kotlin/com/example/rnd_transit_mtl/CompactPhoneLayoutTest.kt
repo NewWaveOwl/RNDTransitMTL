@@ -170,11 +170,14 @@ class CompactPhoneLayoutTest {
             // Scroll the language row into view before measuring its clipped touch targets.
             val initial = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
             assertNotNull(initial.findText("settings"))
+            val save = assertNotNull(initial.findText("Save changes")).boundsInRoot
+            assertTrue(save.height > 0f && save.bottom <= 640f)
             val firstChoice = initial.first { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
             val scroll = initial.firstNotNullOf { it.config.getOrNull(SemanticsActions.ScrollBy)?.action }
             assertTrue(scroll(0f, (firstChoice.positionInRoot.y - 100f).coerceAtLeast(0f)))
             for (frame in 2L..60L) scene.render(frame * 16_000_000L).close()
             val all = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
+            assertEquals(save, assertNotNull(all.findText("Save changes")).boundsInRoot)
             val options = all.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
             assertEquals(3, options.size)
             for (option in options) {

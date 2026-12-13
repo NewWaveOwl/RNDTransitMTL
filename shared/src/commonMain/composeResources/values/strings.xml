@@ -65,7 +65,7 @@
     <string name="nav_no_trip_started">No trip started yet.</string>
     <string name="shared_explore_together">explore together</string>
     <string name="shared_explore_together_body">Agree on time and transport before generating one shared trip.</string>
-    <string name="shared_set_choices">Set shared choices</string>
+    <string name="shared_set_choices">Set Shared choices</string>
     <string name="shared_choices">Shared choices</string>
     <string name="shared_choices_body">Use the planner to set a time budget and choose the transport modes for your group.</string>
     <string name="shared_group_access">Group access</string>
@@ -74,6 +74,10 @@
 
     <!-- Location -->
     <string name="location_hint_safari">In Safari, open Page Menu → Website Settings → Location and choose Allow. If Location Services is off, turn it on in Settings → Privacy &amp; Security.</string>
+    <string name="location_prompt_title">Use your location?</string>
+    <string name="location_prompt_body">Your browser can use your location to set a more accurate starting point. You can also choose a point on the map.</string>
+    <string name="location_prompt_allow">Use my location</string>
+    <string name="location_prompt_skip">Not now</string>
     <string name="location_hint_browser">Allow location for this site in your browser’s site settings, then try again.</string>
 
     <!-- Transport -->
@@ -286,7 +290,7 @@
     <!-- Wild mode -->
     <string name="wild_mode">WILD MODE</string>
     <string name="wild_choose_new_start">Choose a new start</string>
-    <string name="wild_use_compass">Use the compass to explore toward a mystery point. Follow marked trails.</string>
+    <string name="wild_use_compass">Use the Compass to explore toward a mystery point. Follow marked trails.</string>
     <string name="wild_distance_from_start">%1$s straight-line distance from start</string>
     <string name="wild_arrived">Arrived</string>
     <string name="wild_distance_remaining">%1$s straight-line distance remaining</string>
@@ -303,8 +307,8 @@
     <string name="cardinal_sw">SW</string>
     <string name="cardinal_w">W</string>
     <string name="cardinal_nw">NW</string>
-    <string name="compass_hide_controls">Hide compass controls</string>
-    <string name="compass_show_controls">Show compass controls</string>
+    <string name="compass_hide_controls">Hide Compass controls</string>
+    <string name="compass_show_controls">Show Compass controls</string>
     <string name="compass_hide_controls_short">Hide controls</string>
     <string name="compass_show_controls_short">Show controls</string>
     <string name="compass_distance_heading">Straight-line distance · %1$s %2$d°</string>
@@ -320,7 +324,7 @@
     <string name="compass_waiting_accuracy">Waiting for a more accurate location</string>
     <string name="compass_heading_unavailable">Device heading unavailable</string>
     <string name="compass_heading_reading_unavailable">Compass heading is unavailable.</string>
-    <string name="compass_low_accuracy">Low compass accuracy</string>
+    <string name="compass_low_accuracy">Low Compass accuracy</string>
     <string name="compassremote_title">Continue with CompassRemote?</string>
     <string name="compassremote_start_trip">Start a randomized trip and share the first compass heading with CompassRemote.</string>
     <string name="compassremote_keep_trip">Keep your current trip and share the first compass heading with CompassRemote.</string>
@@ -351,7 +355,7 @@
     <string name="compass_trip_presets">Trip presets</string>
     <string name="compass_ready">Ready to explore?</string>
     <string name="compass_choose_transport">Choose transport on the map</string>
-    <string name="compass_generate">Generate compass trip</string>
+    <string name="compass_generate">Generate Compass trip</string>
     <string name="compass_pause_simulation">Pause simulation</string>
     <string name="compass_dial">Compass dial</string>
     <string name="compass_dial_north">Compass direction %1$d degrees clockwise from north</string>

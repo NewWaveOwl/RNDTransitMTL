@@ -74,6 +74,10 @@
 
     <!-- Location -->
     <string name="location_hint_safari">Dans Safari, ouvrez le menu de la page → Réglages du site web → Localisation et choisissez Autoriser. Si le service de localisation est désactivé, activez-le dans Réglages → Confidentialité et sécurité.</string>
+    <string name="location_prompt_title">Utiliser votre position?</string>
+    <string name="location_prompt_body">Votre navigateur peut utiliser votre position pour préciser votre point de départ. Vous pouvez aussi choisir un point sur la carte.</string>
+    <string name="location_prompt_allow">Utiliser ma position</string>
+    <string name="location_prompt_skip">Plus tard</string>
     <string name="location_hint_browser">Autorisez la localisation pour ce site dans les paramètres de site de votre navigateur, puis réessayez.</string>
 
     <!-- Transport -->

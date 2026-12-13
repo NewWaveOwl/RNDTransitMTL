@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.data.location
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,9 @@ internal interface PlannerLocation {
 }
 
 internal val LocalPlannerLocation = staticCompositionLocalOf<PlannerLocation?> { null }
+internal enum class BrowserLocationStart { Checking, Ask, Automatic, Skipped }
+internal val LocalBrowserLocationStart = staticCompositionLocalOf<MutableState<BrowserLocationStart>?> { null }
+
 internal val LocalBrowserLocationPermissionHint = staticCompositionLocalOf<StringResource?> { null }
 
 /** The browser's location-permission hint in the app's language; null outside the browser. */

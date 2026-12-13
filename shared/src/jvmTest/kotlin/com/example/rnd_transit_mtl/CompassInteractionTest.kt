@@ -114,7 +114,7 @@ class CompassInteractionTest {
             val initialDeviceDirection = pointerDescription()
             headings.value = CompassHeading(180.0, Clock.System.now().toEpochMilliseconds(), reliable = true, lowAccuracy = true)
             render()
-            assertContains(texts(), "Low compass accuracy")
+            assertContains(texts(), "Low Compass accuracy")
             assertFalse("Device heading unavailable" in texts())
             assertTrue(pointerDescription()?.endsWith("the top of the screen") == true)
             assertFalse(initialDeviceDirection == pointerDescription())

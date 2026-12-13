@@ -42,6 +42,9 @@ import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.data.generation.WildModeOffer
 import com.example.rnd_transit_mtl.data.location.TRIP_LOCATION_MAX_ACCURACY_METERS
 import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.BrowserLocationStart
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationStart
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.TransitConfirmationDialog
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.awaitFreshFix
@@ -347,12 +350,28 @@ internal fun TransitOpeningScreen(
 
     var defaultOriginStatus by remember { mutableStateOf<String?>(null) }
     var requestedBrowserLocation by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(webPlatform, liveMap, isDestinationActive, location, onReturnToMap) {
-        if (webPlatform && onReturnToMap == null && liveMap && isDestinationActive && location != null && !requestedBrowserLocation &&
-            !planner.originIsManual && planner.originPlace == null && canChangeInputs()
-        ) {
-            requestedBrowserLocation = true
-            location.request()
+    val browserStart = LocalBrowserLocationStart.current
+    if (webPlatform && onReturnToMap == null && (liveMap || routeFromSampleMap) && isDestinationActive && location != null &&
+        !requestedBrowserLocation && !planner.originIsManual && planner.originPlace == null && canChangeInputs()
+    ) {
+        when (browserStart?.value ?: BrowserLocationStart.Automatic) {
+            BrowserLocationStart.Checking, BrowserLocationStart.Skipped -> Unit
+            BrowserLocationStart.Ask -> TransitConfirmationDialog(
+                title = stringResource(Res.string.location_prompt_title),
+                message = stringResource(Res.string.location_prompt_body),
+                confirm = stringResource(Res.string.location_prompt_allow),
+                dismiss = stringResource(Res.string.location_prompt_skip),
+                onConfirm = {
+                    requestedBrowserLocation = true
+                    browserStart?.value = BrowserLocationStart.Automatic
+                    location.request()
+                },
+                onDismiss = { browserStart?.value = BrowserLocationStart.Skipped },
+            )
+            BrowserLocationStart.Automatic -> LaunchedEffect(location) {
+                requestedBrowserLocation = true
+                location.request()
+            }
         }
     }
     AutomaticOriginUpdatesEffect(

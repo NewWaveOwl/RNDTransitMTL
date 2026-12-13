@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.TransitConfirmationDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -336,16 +336,16 @@ private fun ColumnScope.GroupPanel(
     )
 
     if (confirmLeave) {
-        AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            title = { Text(stringResource(Res.string.together_end_title)) },
-            text = { Text(stringResource(Res.string.together_end_body)) },
-            confirmButton = {
-                TextButton(onClick = { confirmLeave = false; callbacks.onLeave() }) { Text(stringResource(Res.string.together_end_group)) }
+        TransitConfirmationDialog(
+            title = stringResource(Res.string.together_end_title),
+            message = stringResource(Res.string.together_end_body),
+            confirm = stringResource(Res.string.together_end_group),
+            dismiss = stringResource(Res.string.together_keep_group),
+            onConfirm = {
+                confirmLeave = false
+                callbacks.onLeave()
             },
-            dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(Res.string.together_keep_group)) }
-            },
+            onDismiss = { confirmLeave = false },
         )
     }
 }

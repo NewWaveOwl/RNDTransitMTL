@@ -5,6 +5,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -109,7 +112,7 @@ internal fun SettingsContent(
         )
         return
     }
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(Modifier.fillMaxSize().background(Color.White).imePadding()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -145,32 +148,46 @@ internal fun SettingsContent(
             SettingsTextField(stringResource(Res.string.settings_display_name), state.username, onUsernameChange)
 
             SettingsTextField(stringResource(Res.string.settings_new_password), newPassword, onNewPasswordChange, isPassword = true)
+        }
+        SettingsSaveAction(state, onSave)
+    }
+}
 
-            val saving = state.saveStatus == SaveStatus.Saving
+@Composable
+internal fun SettingsSaveAction(state: SettingsUIState, onSave: () -> Unit) {
+    Column(
+        modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+            .padding(horizontal = if (LocalBrowserLayout.current) 24.dp else PhonePageInset, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val saving = state.saveStatus == SaveStatus.Saving
+        val enabled = state.username.isNotBlank() && state.speedsValid && !saving
+        Box(Modifier.shadow(if (enabled) 5.dp else 0.dp, RoundedCornerShape(50))) {
             TransitFilledButton(
                 stringResource(if (saving) Res.string.settings_saving else Res.string.settings_save_changes),
                 onClick = onSave,
                 height = PhoneTouchTarget,
                 fontSize = 15.sp,
-                enabled = state.username.isNotBlank() && state.speedsValid && !saving,
+                enabled = enabled,
+            )
+        }
+
+        when (state.saveStatus) {
+            SaveStatus.Saved -> Text(
+                stringResource(Res.string.settings_changes_saved),
+                color = TransitComplementary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
             )
 
-            when (state.saveStatus) {
-                SaveStatus.Saved -> Text(
-                    stringResource(Res.string.settings_changes_saved),
-                    color = TransitComplementary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+            SaveStatus.Failed -> Text(
+                stringResource(Res.string.settings_save_failed),
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 13.sp,
+            )
 
-                SaveStatus.Failed -> Text(
-                    stringResource(Res.string.settings_save_failed),
-                    color = MaterialTheme.colorScheme.error,
-                    fontSize = 13.sp,
-                )
-
-                else -> {}
-            }
+            else -> {}
         }
     }
 }
