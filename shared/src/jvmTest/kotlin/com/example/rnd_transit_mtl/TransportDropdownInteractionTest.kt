@@ -58,7 +58,7 @@ class TransportDropdownInteractionTest {
         }
         fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
         fun bikeY(): Float = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.first {
-            it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Biking speed - km/h" } == true
+            it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text.replace("\u2060", "") == "Biking speed - km/h" } == true
         }.boundsInRoot.top
         try {
             frames(40)
@@ -107,7 +107,8 @@ class TransportDropdownInteractionTest {
         }
         fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap { all(it) }
         fun textNode(label: String): SemanticsNode? = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.firstOrNull {
-            it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
+            // Word joiners keep units such as "km/h" on one line; they are invisible.
+            it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text.replace("\u2060", "") == label } == true
         }
         fun clickLabel(vararg labels: String) {
             val point = assertNotNull(labels.firstNotNullOfOrNull(::textNode), labels.joinToString()).boundsInRoot.center

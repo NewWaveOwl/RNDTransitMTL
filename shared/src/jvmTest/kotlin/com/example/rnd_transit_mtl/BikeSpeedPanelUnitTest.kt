@@ -41,7 +41,7 @@ class BikeSpeedPanelUnitTest {
             suspend fun render() = repeat(5) { yield(); frame += 16_000_000L; scene.render(frame).close() }
             fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
             fun texts() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
-                .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
+                .flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text.readable() }
 
             preference.update(DistanceUnit.Kilometres)
             render()
@@ -91,4 +91,46 @@ class BikeSpeedPanelUnitTest {
             }
         }
     }
+
+    @Test
+    fun theHeadingAndRangeLabelsStayReadableWithLargeText() = runBlocking(Dispatchers.Main) {
+        for (fontScale in listOf(1f, 2f)) {
+            val scene = ImageComposeScene(320, 500, density = Density(1f, fontScale)) {
+                RNDTransitTheme { BikeSpeedPanel(speedKmh = 32, onSpeedChange = {}, scale = 1f, enabled = true) }
+            }
+            try {
+                repeat(5) { yield(); scene.render(it * 16_000_000L).use { image ->
+                    if (it == 4 && fontScale == 2f) {
+                        File("build/planner-previews").mkdirs()
+                        File("build/planner-previews/Bike-panel-320-200pct.png").writeBytes(image.encodeToData()!!.bytes)
+                    }
+                } }
+                fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+                val nodes = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+                fun node(text: String) = nodes.single { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.readable() == text } == true }
+                fun layout(node: SemanticsNode) = mutableListOf<TextLayoutResult>().also {
+                    assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it))
+                }.single()
+
+                // "km/h" is never split across lines.
+                for (text in listOf("Biking speed - km/h", "Slow · 8 km/h", "Fast · 32 km/h")) {
+                    val shown = layout(node(text))
+                    val raw = shown.layoutInput.text.text
+                    val unit = raw.indexOf("km")
+                    assertEquals(shown.getLineForOffset(unit), shown.getLineForOffset(raw.lastIndexOf('h')),
+                        "\"$text\" splits its unit at ${fontScale * 100}% text")
+                }
+                // The two range labels never overlap and stay on screen.
+                val slow = node("Slow · 8 km/h").boundsInRoot
+                val fast = node("Fast · 32 km/h").boundsInRoot
+                assertFalse(slow.overlaps(fast), "Range labels overlap at ${fontScale * 100}% text")
+                assertTrue(fast.right <= 320f + 0.5f && slow.left >= -0.5f)
+            } finally {
+                scene.close()
+            }
+        }
+    }
 }
+
+/** Screen text without the invisible characters that keep units on one line. */
+private fun String.readable() = replace("\u2060", "").replace('\u00A0', ' ')
