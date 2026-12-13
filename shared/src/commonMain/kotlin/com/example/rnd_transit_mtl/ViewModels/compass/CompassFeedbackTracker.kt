@@ -27,7 +27,7 @@ internal class CompassFeedbackTracker {
         if (state !is CompassState.Direction) return null
 
         val wasAligned = aligned
-        if (!state.northUp) {
+        if (!state.northUp && !state.lowHeadingAccuracy) {
             val offset = minOf(state.pointerDegrees, 360f - state.pointerDegrees)
             aligned = offset <= if (aligned) AlignmentExitDegrees else AlignmentEnterDegrees
         }

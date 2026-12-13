@@ -18,15 +18,20 @@ import kotlin.time.Clock
 private const val HeadingMaxAgeMillis = 2_000L
 private const val FreshnessCheckIntervalMillis = 1_000L
 
-/** A display-adjusted true-north azimuth and its measurement time in UTC milliseconds. */
+/** A display-adjusted true-north azimuth and its measurement time in UTC milliseconds.
+ *
+ * A usable sample can still have a wide error estimate. Consumers opt in to those readings.
+ */
 internal data class CompassHeading(
     val degrees: Double,
     val timestampEpochMillis: Long,
     val reliable: Boolean,
+    val lowAccuracy: Boolean = false,
 )
 
-internal fun CompassHeading?.freshDegrees(now: Long): Double? = this?.takeIf {
-    it.reliable && it.degrees.isFinite() && now - it.timestampEpochMillis in 0L..HeadingMaxAgeMillis
+internal fun CompassHeading?.freshDegrees(now: Long, allowLowAccuracy: Boolean = false): Double? = this?.takeIf {
+    it.reliable && (allowLowAccuracy || !it.lowAccuracy) &&
+        it.degrees.isFinite() && now - it.timestampEpochMillis in 0L..HeadingMaxAgeMillis
 }?.degrees
 
 internal fun compassFreshnessTicks(): Flow<Unit> = flow {
@@ -51,6 +56,7 @@ internal sealed interface CompassState {
         val distanceMeters: Double,
         val pointerDegrees: Float,
         val northUp: Boolean,
+        val lowHeadingAccuracy: Boolean = false,
     ) : CompassState
 }
 
@@ -77,9 +83,10 @@ internal class CompassViewModel(
     ): Flow<CompassState> {
         return combine(locations, headings, simulatedPositions, compassFreshnessTicks()) { location, heading, simulated, _ ->
             val now = nowEpochMillis()
-            val deviceHeading = heading.freshDegrees(now)
-            if (simulated != null) directionFrom(simulated, destination, deviceHeading)
-            else calculate(destination, location, deviceHeading, now)
+            val deviceHeading = heading.freshDegrees(now, allowLowAccuracy = true)
+            val lowHeadingAccuracy = deviceHeading != null && heading?.lowAccuracy == true
+            if (simulated != null) directionFrom(simulated, destination, deviceHeading, lowHeadingAccuracy)
+            else calculate(destination, location, deviceHeading, lowHeadingAccuracy, now)
         }.distinctUntilChanged()
     }
 
@@ -87,6 +94,7 @@ internal class CompassViewModel(
         destination: GeoPoint,
         location: LocationUpdate?,
         deviceHeading: Double?,
+        lowHeadingAccuracy: Boolean,
         now: Long,
     ): CompassState {
         when (location) {
@@ -101,16 +109,26 @@ internal class CompassViewModel(
         if (locationAge > LOCATION_FIX_MAX_AGE_MILLIS) return CompassState.LocationStale
         if (location.accuracyMeters > TRIP_LOCATION_MAX_ACCURACY_METERS) return CompassState.LowAccuracy
 
-        return directionFrom(location.point, destination, deviceHeading)
+        return directionFrom(location.point, destination, deviceHeading, lowHeadingAccuracy)
     }
 
-    private fun directionFrom(position: GeoPoint, destination: GeoPoint, deviceHeading: Double?): CompassState {
+    private fun directionFrom(
+        position: GeoPoint,
+        destination: GeoPoint,
+        deviceHeading: Double?,
+        lowHeadingAccuracy: Boolean,
+    ): CompassState {
         val distance = position.distanceMetersTo(destination)
         if (distance <= TRIP_ARRIVAL_TOLERANCE_METERS) return CompassState.Arrived(distance)
 
         val pointer = normalizeBearing(
             position.initialBearingDegreesTo(destination) - (deviceHeading ?: 0.0),
         ).toFloat()
-        return CompassState.Direction(distance, pointer, northUp = deviceHeading == null)
+        return CompassState.Direction(
+            distance,
+            pointer,
+            northUp = deviceHeading == null,
+            lowHeadingAccuracy = lowHeadingAccuracy,
+        )
     }
 }
