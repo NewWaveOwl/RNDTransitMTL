@@ -2,7 +2,7 @@ package com.example.rnd_transit_mtl.View.current_trip
 
 import androidx.compose.runtime.Composable
 import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — warning card padding and styling are owned by TripWarning.kt.

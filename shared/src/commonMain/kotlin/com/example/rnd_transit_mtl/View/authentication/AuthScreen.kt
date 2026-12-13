@@ -61,7 +61,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rnd_transit_mtl.ViewModels.authentication.AuthViewModel
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLogoClick
 import com.example.rnd_transit_mtl.ui.language.translatedMessage
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 @Composable

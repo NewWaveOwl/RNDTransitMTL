@@ -1,5 +1,10 @@
 package com.example.rnd_transit_mtl.ViewModels.Settings
 
+import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
+import com.example.rnd_transit_mtl.data.trips.tryCloudAction
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.example.rnd_transit_mtl.data.preferences.PendingPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,6 +32,8 @@ internal enum class SaveStatus { Idle, Saving, Saved, Failed }
 internal data class SettingsUIState(
     val displayName: String = "",
     val username: String = "",
+    val participates: Boolean? = null,
+    val leaderboardStatus: SaveStatus = SaveStatus.Idle,
     /** Walking speed in km/h, or null while the field doesn't hold a number. */
     val walkSpeedKmh: Double? = DEFAULT_WALK_SPEED_KMH,
     /** Dash/running speed in km/h, or null while the field doesn't hold a number. */
@@ -66,6 +73,7 @@ internal class SettingsViewModel(
      * Preferences this device couldn't save to the account last time win over the account's.
      */
     init {
+        updateLeaderboard(null)
         viewModelScope.launch {
             val loaded = accountRepository.loadedAccount.filterNotNull().first()
             val preferences = pending?.value ?: loaded.preferences
@@ -75,6 +83,24 @@ internal class SettingsViewModel(
                     walkSpeedKmh = preferences?.walkSpeedKmh ?: it.walkSpeedKmh,
                     dashSpeedKmh = preferences?.dashSpeedKmh ?: it.dashSpeedKmh,
                 )
+            }
+        }
+    }
+
+    // Privacy changes persist independently of the password and profile form.
+    fun updateLeaderboard(enabled: Boolean?) {
+        if (state.value.leaderboardStatus == SaveStatus.Saving) return
+        mutableState.update { it.copy(leaderboardStatus = SaveStatus.Saving) }
+        viewModelScope.launch {
+            val success = tryCloudAction {
+                val result = SupabaseBackend.client.postgrest.rpc(
+                    "leaderboard_preference",
+                    buildJsonObject { if (enabled != null) put("enabled", enabled) },
+                ).decodeAs<Boolean>()
+                mutableState.update { it.copy(participates = result, leaderboardStatus = SaveStatus.Saved) }
+            }
+            if (!success) {
+                mutableState.update { it.copy(participates = null, leaderboardStatus = SaveStatus.Failed) }
             }
         }
     }

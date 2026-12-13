@@ -22,7 +22,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 
 // Layout settings — dimensions are in dp.
 internal val BottomBarMinimumHeight = 72.dp

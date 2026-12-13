@@ -1,5 +1,7 @@
 package com.example.rnd_transit_mtl.View.settings
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.LeaderboardSetting
 import com.example.rnd_transit_mtl.View.settings.SettingsContent.WalkPaceSetting
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.SettingsSaveAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,7 +19,7 @@ import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.data.authentication.*
 import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.ui.theme.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.View.settings.SettingsContent.AppUnitSetting
 import com.example.rnd_transit_mtl.View.settings.SettingsContent.CompassSoundSetting
@@ -25,14 +27,16 @@ import com.example.rnd_transit_mtl.View.settings.SettingsContent.CompassSoundSet
 @Composable
 internal fun WebSettingsContent(state: SettingsUIState,password: String,
     onName: (String) -> Unit,onPassword: (String) -> Unit,onPlanner: () -> Unit,onSave: () -> Unit,
-    onWalkSpeed: (Double?) -> Unit = {},onDashSpeed: (Double?) -> Unit = {}) {
+    onWalkSpeed: (Double?) -> Unit = {},onDashSpeed: (Double?) -> Unit = {},
+    onLeaderboardChange: (Boolean?) -> Unit = {}) {
     val nav = LocalNavigator.current
     val session = LocalAccountSession.current as? AccountSession.SignedIn
-    Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle(stringResource(Res.string.settings_title),1f,false)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().background(TransitWhite).imePadding()) {
+        PageTitle(stringResource(SettingsScreenKey.screenTitle),1f,false)
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(24.dp),verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text(stringResource(Res.string.settings_account),fontSize = 26.sp,fontWeight = FontWeight.Bold)
+                LeaderboardSetting(state, onLeaderboardChange)
                 SettingsTextField(
                     stringResource(Res.string.settings_display_name),
                     state.username,
@@ -48,9 +52,6 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,
                 )
                 HorizontalDivider()
                 WalkPaceSetting(state.walkSpeedKmh,onWalkSpeed,state.dashSpeedKmh,onDashSpeed)
-                Button(onClick = onSave,enabled = state.username.isNotBlank() && state.speedsValid && state.saveStatus != SaveStatus.Saving) { Text(stringResource(if(state.saveStatus == SaveStatus.Saving) Res.string.settings_saving else Res.string.settings_save_changes)) }
-                if(state.saveStatus == SaveStatus.Saved) Text(stringResource(Res.string.settings_changes_saved))
-                if(state.saveStatus == SaveStatus.Failed) Text(stringResource(Res.string.settings_save_failed),color = MaterialTheme.colorScheme.error)
                 HorizontalDivider()
                 LanguageSetting()
                 AppUnitSetting()
@@ -59,5 +60,6 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,
                 OutlinedButton(onClick = { nav.navigate(ProfileScreenKey) }) { Text(stringResource(Res.string.settings_view_profile)) }
             }
         }
+        SettingsSaveAction(state, onSave)
     }
 }

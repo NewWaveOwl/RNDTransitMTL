@@ -299,7 +299,8 @@ class PaceSpeedPreferenceTest {
     @Test
     fun webSettingsShowTheSpeedFields() = runBlocking(Dispatchers.Main) {
         val edits = mutableListOf<Double?>()
-        val scene = ImageComposeScene(1200, 1200) {
+        var saves = 0
+        val scene = ImageComposeScene(1200, 640) {
             CompositionLocalProvider(LocalBrowserLayout provides true,
                 LocalNavigator provides Navigator(NavBackStack<NavKey>(SettingsScreenKey))) {
                 RNDTransitTheme {
@@ -312,7 +313,7 @@ class PaceSpeedPreferenceTest {
                             onWalkSpeedChange = { edits += it },
                             onDashSpeedChange = {},
                             onOpenTripPreferences = {},
-                            onSave = {},
+                            onSave = { saves++ },
                             shakeToOpenCompass = false,
                             onShakeToOpenCompassChange = {},
                         )
@@ -333,6 +334,20 @@ class PaceSpeedPreferenceTest {
             walkField.config[SemanticsActions.SetText].action?.invoke(AnnotatedString("6"))
             render()
             assertEquals(listOf<Double?>(6.0), edits)
+            fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+            fun saveLabel() = nodes().first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "Save changes" } == true
+            }
+            val before = saveLabel().boundsInRoot
+            assertTrue(before.height > 0f && before.bottom <= 640f)
+            val scroll = nodes().firstNotNullOf { it.config.getOrNull(SemanticsActions.ScrollBy)?.action }
+            assertTrue(scroll(0f, 1000f))
+            repeat(12) { render() }
+            assertEquals(before, saveLabel().boundsInRoot)
+            val save = generateSequence(saveLabel()) { it.parent }
+                .firstNotNullOf { it.config.getOrNull(SemanticsActions.OnClick)?.action }
+            assertTrue(save())
+            assertEquals(1, saves)
         } finally {
             scene.close()
         }

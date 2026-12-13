@@ -16,7 +16,7 @@ import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripBadge
 import com.example.rnd_transit_mtl.ui.theme.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 

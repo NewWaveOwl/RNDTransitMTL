@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp values scaled by layoutScale except existing unscaled action/divider widths.
@@ -89,7 +89,7 @@ internal fun GOBox(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "I have",
+            stringResource(Res.string.planner_have),
             color = TransitWhite,
             fontSize = 20.sp * layoutScale,
             maxLines = 1,
@@ -99,13 +99,14 @@ internal fun GOBox(
         ScrollableMinutes(minutes, onMinutesChange, minutesEnabled, layoutScale)
         if (!compact) ControlDivider(layoutScale, compact)
         Text(
-            "minutes",
+            stringResource(Res.string.planner_minutes),
             color = TransitWhite,
             fontSize = 20.sp * layoutScale,
             maxLines = 1,
             softWrap = false,
         )
         ControlDivider(layoutScale, compact)
+        val displayAction = if (actionLabel == "GO") stringResource(Res.string.planner_go) else actionLabel
         Box(
             modifier = Modifier
                 .width(if (isGoBoxWordLabel(actionLabel)) GoBoxResumeActionWidth else GoBoxActionWidth)
@@ -115,11 +116,11 @@ internal fun GOBox(
                     onClickLabel = if (actionLabel == "GO") stringResource(Res.string.web_generate_trip) else null,
                     onClick = onGo,
                 )
-                .semantics { contentDescription = actionLabel },
+                .semantics { contentDescription = displayAction },
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = actionLabel,
+                text = displayAction,
                 fontWeight = FontWeight.Bold,
                 color = TransitWhite.copy(alpha = if (actionEnabled) 1f else 0.5f),
                 fontSize = (if (isGoBoxWordLabel(actionLabel)) 16.sp else 22.sp) * layoutScale,

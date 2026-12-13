@@ -28,7 +28,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLog
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.APP_DISPLAY_NAME
+import com.example.rnd_transit_mtl.ui.language.stringResource
 
 // Browser capabilities remain available when a phone uses the shared mobile layout.
 internal val LocalBrowserPlatform = staticCompositionLocalOf { false }
@@ -53,7 +54,7 @@ internal fun BrandedGo(label: String, enabled: Boolean, onClick: () -> Unit) {
         Box(Modifier.size(80.dp, 48.dp)
             .background(Brush.horizontalGradient(0.264423f to TransitMain, 1f to TransitSelected), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center) {
-            Text("GO", color = TransitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.planner_go), color = TransitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -103,6 +104,8 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                 add(Triple("Map", Res.string.nav_map, Res.drawable.web_vector_map))
                 if (store.activeTrip != null) add(Triple("Current trip", Res.string.title_current_trip, Res.drawable.web_vector_flag))
                 add(Triple("Trip History", Res.string.title_trip_history, Res.drawable.web_vector_history))
+                add(Triple("Statistics", Res.string.personal_statistics, Res.drawable.web_vector_statistics))
+                add(Triple("Leaderboard", Res.string.leaderboard, Res.drawable.web_vector_leaderboard))
                 add(Triple("Settings", Res.string.settings_title, Res.drawable.web_vector_settings))
             }
             val menuLabel = stringResource(Res.string.nav_menu)
@@ -129,6 +132,8 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                             "Map" -> navigator.current == MainScreenKey
                             "Current trip" -> navigator.current is CurrentTripScreenKey
                             "Trip History" -> navigator.current == HistoryScreenKey
+                            "Statistics" -> navigator.current == PersonalStatisticsKey
+                            "Leaderboard" -> navigator.current == LeaderboardKey
                             else -> navigator.current == SettingsScreenKey
                         }
                         Row(
@@ -142,6 +147,8 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                                         "Map" -> map()
                                         "Current trip" -> store.activeTrip?.let { navigation.openCurrentTrip(it, preserveReviewDraft = true) }
                                         "Trip History" -> navigation.openSection(HistoryScreenKey, preserveReviewDraft = true)
+                                        "Statistics" -> navigation.openSection(PersonalStatisticsKey, preserveReviewDraft = true)
+                                        "Leaderboard" -> navigation.openSection(LeaderboardKey, preserveReviewDraft = true)
                                         else -> navigation.openSection(SettingsScreenKey, preserveReviewDraft = true)
                                     }
                                 }
@@ -176,7 +183,7 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                                 Modifier.size(60.dp).clickable(role = Role.Button, onClick = onLogoClick),
                             )
                         }
-                        if (!overlayDrawer) Text("RND Transit", color = TransitWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        if (!overlayDrawer) Text(APP_DISPLAY_NAME, color = TransitWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                     Row(
                         Modifier.align(Alignment.Center),
@@ -205,7 +212,7 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                                 focus.clearFocus()
                                 if (overlayDrawer) expanded = false
                                 actions.compassSetupRequested = false
-                                navigator.open(SharedScreenKey)
+                                navigation.openSection(TogetherScreenKey, preserveReviewDraft = true)
                             },
                         ) { Text(stringResource(Res.string.title_shared), fontSize = if (smallHeader) 14.sp else LocalTextStyle.current.fontSize, maxLines = 1) }
                     }
@@ -246,39 +253,8 @@ internal fun WebEmptyTripContent(onOpenMap: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(Res.string.title_current_trip), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.title_current_trip).lowercase(), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(Res.string.nav_no_trip_started))
         Button(onClick = onOpenMap) { Text(stringResource(Res.string.nav_open_map)) }
-    }
-}
-
-@Composable
-internal fun WebSharedContent() {
-    val navigation = LocalTripNavigation.current
-    Column(Modifier.fillMaxSize().background(Color.White).verticalScroll(rememberScrollState())) {
-        Column(
-            Modifier.fillMaxWidth().background(TransitComplementary).padding(26.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Image(painterResource(Res.drawable.web_vector_groups), null, Modifier.size(40.dp))
-            Text(stringResource(Res.string.shared_explore_together), fontSize = 40.sp, lineHeight = 46.sp, color = TransitWhite, fontWeight = FontWeight.Bold)
-            Text(stringResource(Res.string.shared_explore_together_body), color = TransitWhite)
-            OutlinedButton(
-                onClick = { navigation.returnToPlanner(preserveReviewDraft = true) },
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = TransitWhite, contentColor = TransitComplementary),
-            ) { Text(stringResource(Res.string.shared_set_choices)) }
-        }
-        Column(
-            Modifier.fillMaxWidth().background(TransitSelected).padding(26.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(Res.string.shared_choices), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(Res.string.shared_choices_body))
-        }
-        Column(Modifier.fillMaxWidth().padding(26.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(Res.string.shared_group_access), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(Res.string.shared_group_access_body))
-            Button(onClick = { navigation.openSection(ProfileScreenKey, preserveReviewDraft = true) }) { Text(stringResource(Res.string.shared_open_profile)) }
-        }
     }
 }

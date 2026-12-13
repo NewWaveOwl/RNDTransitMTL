@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import com.example.rnd_transit_mtl.model.ids.TransportId
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.model.trip.TripTransportSnapshot
-import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString

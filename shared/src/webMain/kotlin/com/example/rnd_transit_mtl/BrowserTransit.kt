@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
@@ -15,6 +18,8 @@ import com.example.rnd_transit_mtl.View.compass.browserCompassHeadings
 import com.example.rnd_transit_mtl.View.compass.browserCompassPermissionRequest
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import com.example.rnd_transit_mtl.data.location.BrowserLocationStart
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationStart
 import com.example.rnd_transit_mtl.data.location.ForegroundPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
@@ -33,6 +38,7 @@ import kotlinx.browser.window
 private typealias BrowserFix = (Double, Double, Double, Double, Double) -> Unit
 private external fun rndIsPhoneBrowser(): Boolean
 private external fun rndIsAppleMobileBrowser(): Boolean
+private external fun rndNeedsLocationPrompt(onResult: (Boolean) -> Unit)
 private external fun rndWatchLocation(onFix: BrowserFix, onError: (Int) -> Unit): Int
 private external fun rndRefreshLocation(onFix: BrowserFix, onError: (Int) -> Unit)
 private external fun rndClearLocation(watch: Int)
@@ -93,7 +99,30 @@ fun BrowserApp(
         }
         return
     }
-    val phoneBrowser = remember { rndIsPhoneBrowser() }
+    // Keep real phones on the shared Android layout even when the keyboard or
+    // desktop-site mode changes their viewport. Narrow browser windows follow it too.
+    val phoneDevice = remember { rndIsPhoneBrowser() }
+    val compact = remember { window.matchMedia("(max-width: 599px)") }
+    var narrow by remember { mutableStateOf(compact.matches) }
+    DisposableEffect(compact) {
+        val listener: (org.w3c.dom.events.Event) -> Unit = { narrow = compact.matches }
+        compact.addEventListener("change", listener)
+        onDispose { compact.removeEventListener("change", listener) }
+    }
+    val phoneBrowser = phoneDevice || narrow
+    val locationStart = remember {
+        mutableStateOf(
+            if (phoneDevice || rndIsAppleMobileBrowser()) BrowserLocationStart.Automatic
+            else BrowserLocationStart.Checking
+        )
+    }
+    LaunchedEffect(locationStart) {
+        if (locationStart.value == BrowserLocationStart.Checking) {
+            rndNeedsLocationPrompt { ask ->
+                locationStart.value = if (ask) BrowserLocationStart.Ask else BrowserLocationStart.Automatic
+            }
+        }
+    }
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     DisposableEffect(phoneBrowser, dispatcher) {
         if (phoneBrowser && dispatcher != null) {
@@ -136,6 +165,7 @@ fun BrowserApp(
     CompositionLocalProvider(
         LocalBrowserPlatform provides true,
         LocalBrowserLayout provides !phoneBrowser,
+        LocalBrowserLocationStart provides locationStart,
         LocalPlannerLocation provides location.session,
         LocalCompassHeadings provides headings,
         LocalBrowserCompassPermission provides compassPermission,

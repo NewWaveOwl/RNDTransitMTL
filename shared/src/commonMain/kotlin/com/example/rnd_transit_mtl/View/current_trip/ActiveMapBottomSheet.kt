@@ -40,7 +40,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripSheetTopPaddi
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp padding, spacing, and drag-handle sizing for the active trip sheet.

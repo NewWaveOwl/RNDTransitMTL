@@ -40,6 +40,20 @@ function rndIsAppleMobileBrowser() {
         (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
 
+// Checking the permission does not trigger a browser prompt.
+async function rndNeedsLocationPrompt(onResult) {
+    let ask = !!navigator.geolocation;
+    if (ask && navigator.permissions?.query) {
+        try {
+            const permission = await navigator.permissions.query({ name: "geolocation" });
+            ask = permission.state === "prompt";
+        } catch {
+            // Some browsers expose Permissions without supporting geolocation queries.
+        }
+    }
+    onResult(ask);
+}
+
 function readTransitLocation(onFix) {
     return ({ coords, timestamp }) => {
         onFix(coords.latitude, coords.longitude, coords.accuracy, timestamp, coords.speed ?? -1);

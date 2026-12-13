@@ -27,7 +27,7 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.route_shape_puzzled
 import rnd_transit_mtl.shared.generated.resources.route_shape_straight
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 @Composable
@@ -37,7 +37,7 @@ internal fun RouteShapePanel(value: Int, onChange: (Int) -> Unit, enabled: Boole
             .padding(start = 24.dp * scale, top = 24.dp * scale, end = 24.dp * scale, bottom = 13.dp * scale),
         verticalArrangement = Arrangement.spacedBy(12.dp * scale),
     ) {
-        Text(stringResource(Res.string.route_shape), color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 20.sp * scale, lineHeight = 28.sp * scale, letterSpacing = 0.sp)
+        BandTitle(stringResource(Res.string.route_shape), TransitWhite, scale)
         Text(stringResource(Res.string.route_shape_body), color = TransitWhite, fontSize = 15.sp * scale, lineHeight = 21.sp * scale, letterSpacing = 0.sp)
         val shapeState = when {
             value < DEFAULT_ROUTE_SHAPE -> stringResource(Res.string.route_shape_toward_straight, value)

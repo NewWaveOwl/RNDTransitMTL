@@ -53,7 +53,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_warning
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 private val OriginSheetPadding = 16.dp
@@ -157,6 +157,7 @@ internal fun OriginSelectionContent(
             ) {
                 if (picking) {
                     OriginPickerActions(
+                        confirmLabel = stringResource(Res.string.origin_start_here),
                         hasDraft = origin != null || draftLabel != null,
                         enabled = enabled,
                         message = message,
@@ -166,10 +167,10 @@ internal fun OriginSelectionContent(
                     )
                 } else {
                     OriginOptionsActions(
-                        minutes = minutes,
+                        choicesLabel = stringResource(Res.string.origin_choices_kept, minutes),
                         enabled = enabled,
                         message = message,
-                        hasLiveMap = liveMapData != null,
+                        locationLabel = stringResource(if (liveMapData != null) Res.string.origin_use_my_location else Res.string.fallback_try_location_again),
                         onChooseMap = onChooseMap,
                         onSearch = onSearch,
                         onRetryLocation = onRetryLocation,
@@ -216,7 +217,7 @@ private fun LocationAccessOffBanner(
 }
 
 @Composable
-private fun OriginDockedSheet(
+internal fun OriginDockedSheet(
     description: String,
     title: String,
     maxHeight: Dp,
@@ -245,7 +246,8 @@ private fun OriginDockedSheet(
 }
 
 @Composable
-private fun OriginPickerActions(
+internal fun OriginPickerActions(
+    confirmLabel: String,
     hasDraft: Boolean,
     enabled: Boolean,
     message: String?,
@@ -261,16 +263,16 @@ private fun OriginPickerActions(
     if (!message.isNullOrBlank()) {
         Text(message, color = TransitWhite, fontSize = 12.sp)
     }
-    ProposalButton(stringResource(Res.string.origin_start_here), primary = true, onClick = onConfirm, enabled = enabled && hasDraft)
+    ProposalButton(confirmLabel, primary = true, onClick = onConfirm, enabled = enabled && hasDraft)
     ProposalButton(stringResource(Res.string.action_cancel), primary = false, onClick = onBack, enabled = enabled)
 }
 
 @Composable
-private fun OriginOptionsActions(
-    minutes: Int,
+internal fun OriginOptionsActions(
+    choicesLabel: String,
     enabled: Boolean,
     message: String?,
-    hasLiveMap: Boolean,
+    locationLabel: String,
     onChooseMap: () -> Unit,
     onSearch: () -> Unit,
     onRetryLocation: () -> Unit,
@@ -278,12 +280,12 @@ private fun OriginOptionsActions(
     ProposalButton(stringResource(Res.string.fallback_search_place), primary = false, onClick = onSearch, enabled = enabled)
     ProposalButton(stringResource(Res.string.fallback_choose_point), primary = true, onClick = onChooseMap, enabled = enabled)
     ProposalButton(
-        stringResource(if (hasLiveMap) Res.string.origin_use_my_location else Res.string.fallback_try_location_again),
+        locationLabel,
         primary = false,
         onClick = onRetryLocation,
         enabled = enabled,
     )
-    Text(stringResource(Res.string.origin_choices_kept, minutes), color = TransitWhite, fontSize = 12.sp)
+    Text(choicesLabel, color = TransitWhite, fontSize = 12.sp)
     if (!message.isNullOrBlank()) {
         Text(message, color = TransitWhite, fontSize = 12.sp)
     }

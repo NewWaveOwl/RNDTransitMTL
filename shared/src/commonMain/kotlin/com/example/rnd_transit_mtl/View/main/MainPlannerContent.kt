@@ -77,7 +77,7 @@ import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.map_sample
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — widths/padding in dp; fractions and reference coordinates keep the sheet responsive.
@@ -189,7 +189,8 @@ internal fun MainPlannerContent(
             actionEnabled,origin,onTapOrigin,onEditOrigin,validationMessage,controlsVisible,onControlsHidden,onMapViewportReady,
             onPrimaryAction,modifier,pendingReviewSummary,
             liveOrigin = liveOrigin, originIsManual = originIsManual, onTapLiveOrigin = onTapLiveOrigin,
-              originStatus = originStatus,
+            originStatus = originStatus, groupNotice = groupNotice, activeTripSummary = activeTripSummary,
+            actionLabel = actionLabel,
             roundTrip = roundTrip, onRoundTripChange = onRoundTripChange,
             selectedZones = selectedZonesByTransport, onToggleZone = onToggleZone,
             liveRecenterRequest = liveRecenterRequest, recenterPending = recenterPending, onRecenter = onRecenter,
@@ -319,7 +320,6 @@ internal fun MainPlannerContent(
                 topInset = visibleMapTop,
                 bottomInset = if (controlsVisible) with(density) { (heightPx - goTop).toDp() } else 0.dp,
                 sharedTripFlow = true,
-                attributionHandledByScreen = true,
                 cameraInsetsReady = !showMapControls || originFieldHeight > 0,
                 browsing = true,
                 recenterRequest = liveRecenterRequest,

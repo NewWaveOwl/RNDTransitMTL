@@ -27,7 +27,7 @@ import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_account_circle
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TransitFilledButton
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TransitOutlineButton
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 /** @param viewModel null for guests; otherwise the signed-in user's profile. */

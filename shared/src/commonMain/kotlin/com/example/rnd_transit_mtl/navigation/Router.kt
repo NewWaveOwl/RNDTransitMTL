@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import com.example.rnd_transit_mtl.View.profile.WebStatisticsScreen
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
@@ -276,6 +277,8 @@ private fun DestinationDisplay(
                 )
             }
 
+            entry<PersonalStatisticsKey> { WebStatisticsScreen(leaderboard = false) }
+            entry<LeaderboardKey> { WebStatisticsScreen(leaderboard = true) }
             entry<HistoryScreenKey>(metadata = scrollingPhonePage) {
                 HistoryScreen(
                     isDestinationActive = navigator.current == HistoryScreenKey,
@@ -321,8 +324,6 @@ private fun DestinationDisplay(
                     } else null,
                 )
             }
-
-            entry<SharedScreenKey> { com.example.rnd_transit_mtl.layout.WebSharedContent() }
 
             entry<EmptyTripScreenKey> {
                 com.example.rnd_transit_mtl.layout.WebEmptyTripContent {
@@ -391,16 +392,9 @@ private fun DestinationDisplay(
                 }
             }
 
-            entry<TogetherScreenKey>(metadata = scrollingPhonePage) {
-                val userId = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
-                // Guests have no group state; the screen shows them the sign-in invitation.
-                TogetherScreen(
-                    viewModel = LocalTogetherViewModel.current,
-                    currentUserId = userId,
-                    onSignIn = { navigator.open(AuthScreenKey()) },
-                    onOpenTrip = { trip -> navigation.openCurrentTrip(trip) },
-                )
-            }
+            // Keep previously saved web routes working with the live group screen.
+            entry<SharedScreenKey> { GroupDestination() }
+            entry<TogetherScreenKey>(metadata = scrollingPhonePage) { GroupDestination() }
 
             entry<ProfileScreenKey>(metadata = scrollingPhonePage) {
                 val accountRepository = LocalAccountRepository.current
@@ -425,7 +419,7 @@ private fun DestinationDisplay(
                 AuthScreen(authViewModel, initiallyRegistering = key.register)
             }
 
-            entry<AboutScreenKey> {
+            entry<AboutScreenKey>(metadata = scrollingPhonePage) {
                 AboutScreen()
             }
 
@@ -544,4 +538,18 @@ private fun plannerTabSlide(enteringPlanner: Boolean, hostedMap: Boolean): Conte
         val exit = if (hostedMap) ExitTransition.None else slideOutHorizontally(slide) { -it }
         slideInHorizontally(slide) { it } togetherWith exit
     }
+}
+
+@Composable
+private fun GroupDestination() {
+    val navigator = LocalNavigator.current
+    val navigation = LocalTripNavigation.current
+    val userId = (LocalAccountSession.current as? AccountSession.SignedIn)?.userId?.let(::UserId)
+    // Guests have no group state; the screen shows them the sign-in invitation.
+    TogetherScreen(
+        viewModel = LocalTogetherViewModel.current,
+        currentUserId = userId,
+        onSignIn = { navigator.open(AuthScreenKey()) },
+        onOpenTrip = { trip -> navigation.openCurrentTrip(trip) },
+    )
 }

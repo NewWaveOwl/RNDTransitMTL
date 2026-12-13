@@ -20,7 +20,7 @@ import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 

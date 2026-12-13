@@ -29,7 +29,7 @@ import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripDetailsV3
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — delegated to TripDetailsV3.kt and TripDetailsContent.kt.

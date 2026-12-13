@@ -144,6 +144,7 @@ class ActiveMapContentTest {
             progress = 0.21f
             render("Active-trip-location-paused.png")
             assertContains(texts(), "Location is not updating")
+            assertFalse(texts().any { it.startsWith("Trip · ${trip.title}") })
             assertTrue(texts().any { "Position paused" in it })
             assertTrue(texts().any { "30 seconds" in it })
             location = TripLocationState.Live

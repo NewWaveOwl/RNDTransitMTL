@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.V3Button
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp spacing and corner radius of the join form on the teal panel.

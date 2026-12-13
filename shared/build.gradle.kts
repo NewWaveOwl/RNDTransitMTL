@@ -73,6 +73,7 @@ kotlin {
         }
         androidMain.get().dependsOn(maplibreMain)
         jsMain.get().dependsOn(maplibreMain)
+        commonMain.get().kotlin.srcDir("../launchers/artiom_achievements/shared/src/statistics/kotlin")
         commonMain.dependencies {
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)

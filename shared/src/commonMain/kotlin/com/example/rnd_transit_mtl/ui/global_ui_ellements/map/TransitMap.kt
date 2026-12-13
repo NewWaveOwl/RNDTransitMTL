@@ -24,7 +24,6 @@ internal data class TransitMapData(
     val cameraInsetsReady: Boolean = true,
     val browsing: Boolean = false,
     val pickerOpen: Boolean = false,
-    val attributionHandledByScreen: Boolean = false,
     val pin: GeoPoint? = null,
     val centerOnPin: Boolean = true,
     val directionLine: List<GeoPoint> = emptyList(),

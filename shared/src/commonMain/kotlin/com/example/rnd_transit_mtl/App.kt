@@ -118,7 +118,7 @@ import com.example.rnd_transit_mtl.data.accounts.AccountRepository
 import com.example.rnd_transit_mtl.data.accounts.LocalAccountRepository
 import com.example.rnd_transit_mtl.state.refresh.rememberInactivityRefresh
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.refresh.InactivityRefreshFeedback
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import com.example.rnd_transit_mtl.ui.units.DistanceUnitPreference
@@ -145,6 +145,7 @@ fun App(
     generationRequiresAuth: Boolean = true,
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
+    onAchievementResult: ((String?) -> Unit)? = null,
     onCompassTripHeading: ((Double?) -> Unit)? = null,
 ) {
     App(
@@ -155,6 +156,7 @@ fun App(
         generationRequiresAuth = generationRequiresAuth,
         achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
         achievementPreviewsEnabled = achievementPreviewsEnabled,
+        onAchievementResult = onAchievementResult,
         reduceMotion = reduceMotion,
         onCompassTripHeading = onCompassTripHeading,
     )
@@ -170,6 +172,7 @@ internal fun App(
     achievementRepository: AchievementRepository? = null,
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
+    onAchievementResult: ((String?) -> Unit)? = null,
     onCompassTripHeading: ((Double?) -> Unit)? = null,
 ) {
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
@@ -531,6 +534,16 @@ internal fun App(
                         },
                     )
                 } else {
+                    if (onAchievementResult != null) {
+                        AchievementShare(
+                            guest = owner == null,
+                            progress = tripsStore.state.value.guestAchievements,
+                            wild = wildAchievement.earned,
+                            repository = remember(owner) { owner?.let { tripRepository?.invoke(UserId(it)) } },
+                            achievements = achievementRepository,
+                            respond = onAchievementResult,
+                        )
+                    }
                     var exchangeConfirmed by rememberSaveable { mutableStateOf(false) }
                     var failedHandoffTrip by remember(tripsStore) { mutableStateOf<TripId?>(null) }
                     if (onCompassTripHeading != null && !exchangeConfirmed) {

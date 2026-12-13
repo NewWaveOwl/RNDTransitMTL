@@ -1,8 +1,9 @@
 package com.example.rnd_transit_mtl.View.settings.SettingsContent
 
 import androidx.compose.runtime.Composable
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.ui.language.AppLanguage
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.settings_language_system
 
@@ -10,6 +11,6 @@ import rnd_transit_mtl.shared.generated.resources.settings_language_system
 @Composable
 internal fun AppLanguage.displayName(): String = when (this) {
     AppLanguage.System -> stringResource(Res.string.settings_language_system)
-    AppLanguage.English -> "English"
-    AppLanguage.French -> "Français"
+    AppLanguage.English -> if (LocalBrowserPlatform.current) "english" else "English"
+    AppLanguage.French -> if (LocalBrowserPlatform.current) "français" else "Français"
 }

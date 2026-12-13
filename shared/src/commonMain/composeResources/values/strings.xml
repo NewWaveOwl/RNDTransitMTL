@@ -9,7 +9,7 @@
     <string name="settings_save_changes">Save changes</string>
     <string name="settings_changes_saved">Changes saved.</string>
     <string name="settings_save_failed">Couldn’t save to your account. Your speeds are kept on this device. Check your connection and try again.</string>
-    <string name="settings_guest_sign_in_hint">Sign in to manage account settings.</string>
+    <string name="settings_guest_sign_in_hint">Sign in to manage account settings and leaderboard participation. Guests don’t appear in rankings.</string>
     <string name="settings_sign_in">Sign in</string>
     <string name="settings_shake_to_open_compass">Shake to open Compass</string>
     <string name="settings_compass_sounds">Compass sounds</string>
@@ -52,7 +52,7 @@
     <string name="nav_return_to_main">Return to Main</string>
     <string name="nav_map">Map</string>
     <string name="nav_not_available_yet">Not available yet</string>
-    <string name="nav_rnd_transit_logo">RND Transit logo</string>
+    <string name="nav_rnd_transit_logo">RND Tranzit MTL logo</string>
     <string name="nav_menu">Menu</string>
     <string name="nav_expanded">Expanded</string>
     <string name="nav_collapsed">Collapsed</string>
@@ -65,7 +65,7 @@
     <string name="nav_no_trip_started">No trip started yet.</string>
     <string name="shared_explore_together">explore together</string>
     <string name="shared_explore_together_body">Agree on time and transport before generating one shared trip.</string>
-    <string name="shared_set_choices">Set shared choices</string>
+    <string name="shared_set_choices">Set Shared choices</string>
     <string name="shared_choices">Shared choices</string>
     <string name="shared_choices_body">Use the planner to set a time budget and choose the transport modes for your group.</string>
     <string name="shared_group_access">Group access</string>
@@ -74,6 +74,10 @@
 
     <!-- Location -->
     <string name="location_hint_safari">In Safari, open Page Menu → Website Settings → Location and choose Allow. If Location Services is off, turn it on in Settings → Privacy &amp; Security.</string>
+    <string name="location_prompt_title">Use your location?</string>
+    <string name="location_prompt_body">Your browser can use your location to set a more accurate starting point. You can also choose a point on the map.</string>
+    <string name="location_prompt_allow">Use my location</string>
+    <string name="location_prompt_skip">Not now</string>
     <string name="location_hint_browser">Allow location for this site in your browser’s site settings, then try again.</string>
 
     <!-- Transport -->
@@ -286,7 +290,7 @@
     <!-- Wild mode -->
     <string name="wild_mode">WILD MODE</string>
     <string name="wild_choose_new_start">Choose a new start</string>
-    <string name="wild_use_compass">Use the compass to explore toward a mystery point. Follow marked trails.</string>
+    <string name="wild_use_compass">Use the Compass to explore toward a mystery point. Follow marked trails.</string>
     <string name="wild_distance_from_start">%1$s straight-line distance from start</string>
     <string name="wild_arrived">Arrived</string>
     <string name="wild_distance_remaining">%1$s straight-line distance remaining</string>
@@ -303,8 +307,8 @@
     <string name="cardinal_sw">SW</string>
     <string name="cardinal_w">W</string>
     <string name="cardinal_nw">NW</string>
-    <string name="compass_hide_controls">Hide compass controls</string>
-    <string name="compass_show_controls">Show compass controls</string>
+    <string name="compass_hide_controls">Hide Compass controls</string>
+    <string name="compass_show_controls">Show Compass controls</string>
     <string name="compass_hide_controls_short">Hide controls</string>
     <string name="compass_show_controls_short">Show controls</string>
     <string name="compass_distance_heading">Straight-line distance · %1$s %2$d°</string>
@@ -320,7 +324,7 @@
     <string name="compass_waiting_accuracy">Waiting for a more accurate location</string>
     <string name="compass_heading_unavailable">Device heading unavailable</string>
     <string name="compass_heading_reading_unavailable">Compass heading is unavailable.</string>
-    <string name="compass_low_accuracy">Low compass accuracy</string>
+    <string name="compass_low_accuracy">Low Compass accuracy</string>
     <string name="compassremote_title">Continue with CompassRemote?</string>
     <string name="compassremote_start_trip">Start a randomized trip and share the first compass heading with CompassRemote.</string>
     <string name="compassremote_keep_trip">Keep your current trip and share the first compass heading with CompassRemote.</string>
@@ -351,7 +355,7 @@
     <string name="compass_trip_presets">Trip presets</string>
     <string name="compass_ready">Ready to explore?</string>
     <string name="compass_choose_transport">Choose transport on the map</string>
-    <string name="compass_generate">Generate compass trip</string>
+    <string name="compass_generate">Generate Compass trip</string>
     <string name="compass_pause_simulation">Pause simulation</string>
     <string name="compass_dial">Compass dial</string>
     <string name="compass_dial_north">Compass direction %1$d degrees clockwise from north</string>
@@ -902,7 +906,7 @@
     <string name="badge_ten_trips">10 trips</string>
     <string name="badge_night">Night trip</string>
     <string name="badge_wild_mode">First Wild Mode trip</string>
-    <string name="badge_earned_share">%1$s% of RND Transit users have earned this achievement</string>
+    <string name="badge_earned_share">%1$s% of RND Tranzit MTL users have earned this achievement</string>
     <string name="badge_stats_unavailable">Achievement stats are currently unavailable</string>
     <string name="achievements_title">achievements</string>
     <string name="achievements_load_failed">Couldn’t load achievements</string>
@@ -913,7 +917,7 @@
     <string name="profile_title">Your profile</string>
     <string name="profile_edit">Edit profile</string>
     <string name="profile_trip_history">Your trip history</string>
-    <string name="profile_about">About RND Transit</string>
+    <string name="profile_about">About RND Tranzit MTL</string>
     <string name="profile_sign_out_failed">Couldn’t sign out. Check your connection and try again.</string>
     <string name="profile_sign_out_retry">Couldn’t sign out. Try again.</string>
     <string name="profile_totals_failed">Couldn’t load trip totals. Retry</string>
@@ -939,13 +943,11 @@
     <string name="landing_demo_access">Demo access — no password or account required.</string>
     <string name="landing_pitch">Choose how much time you have and how you want to travel. We’ll find you a surprise destination.</string>
     <string name="landing_illustrative">Montréal · Illustrative route</string>
-    <string name="about_team">RND Transit team</string>
 
     <!-- App -->
     <string name="app_transferring">Transferring your guest trips and reviews…</string>
     <string name="app_transfer_retry">Your guest saves are on this device. Transfer will retry automatically.</string>
     <string name="app_sync_failed">Trip saved on this device. Cloud sync failed.</string>
-    <string name="about_member_description">%1$s, RND Transit team member</string>
 
     <!-- Android -->
     <string name="notify_channel">Group trip location</string>
@@ -957,4 +959,38 @@
     <string name="map_attribution">© OpenStreetMap contributors</string>
     <string name="map_load_failed">Couldn’t load the map</string>
     <string name="map_loading">Loading map</string>
+    <string name="personal_statistics">personal statistics</string>
+    <string name="leaderboard">leaderboard</string>
+    <string name="stats_guest">Sign in to view the leaderboard.</string>
+    <string name="stats_retry">Couldn’t load statistics.</string>
+    <string name="stats_refresh">Refresh</string>
+    <string name="stats_completed">Completed trips</string>
+    <string name="stats_walked">Walked</string>
+    <string name="stats_total">Total distance</string>
+    <string name="stats_empty">No scores in this category yet.</string>
+    <string name="stats_you">You</string>
+    <string name="stats_named_you">%1$s (you)</string>
+    <string name="stats_rider">Rider %1$d</string>
+    <string name="stats_source">Rankings use self-reported trip history.</string>
+    <string name="rank_walk">Walking</string>
+    <string name="rank_bike">Cycling</string>
+    <string name="rank_total">All travel</string>
+    <string name="rank_train">Train</string>
+    <string name="rank_metro">Metro</string>
+    <string name="rank_bus">Bus</string>
+    <string name="rank_time">Travel time</string>
+    <string name="rank_trips">Trips</string>
+    <string name="rank_badges">Achievements</string>
+    <string name="planner_have">I have</string>
+    <string name="planner_minutes">minutes</string>
+    <string name="planner_go">GO</string>
+    <string name="leaderboard_participate">Participate in leaderboards</string>
+    <string name="leaderboard_show_details">Show leaderboard details</string>
+    <string name="leaderboard_failed">Couldn’t confirm your leaderboard setting.</string>
+    <string name="leaderboard_got_it">Got it</string>
+    <string name="leaderboard_details">Participation is on by default. Other registered riders can see your full display name, travel distances, travel time, trip count and badge count.\n\nTurn it off to hide your scores from future rankings. You can still view the leaderboard.</string>
+    <string name="about_people">the team</string>
+    <string name="about_intro">Choose how long you have and how you want to travel. Tap GO to discover a surprise destination in Montréal, solo or with friends.</string>
+    <string name="map_sources">map sources</string>
+    <string name="map_hide_sources">Hide map sources</string>
 </resources>

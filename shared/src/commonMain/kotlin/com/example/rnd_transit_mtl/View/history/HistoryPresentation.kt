@@ -5,7 +5,7 @@ import kotlin.time.Instant
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.displayLabel
 

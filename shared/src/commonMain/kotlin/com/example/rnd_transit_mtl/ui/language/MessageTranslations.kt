@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import com.example.rnd_transit_mtl.ViewModels.together.TogetherViewModel
 import com.example.rnd_transit_mtl.data.group.GroupFailure
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 /**

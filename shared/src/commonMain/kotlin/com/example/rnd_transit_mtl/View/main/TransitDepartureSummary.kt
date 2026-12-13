@@ -6,7 +6,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.math.ceil
 import kotlin.time.Instant
 import androidx.compose.runtime.Composable
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.transportLabel
 import com.example.rnd_transit_mtl.model.ids.TransportId

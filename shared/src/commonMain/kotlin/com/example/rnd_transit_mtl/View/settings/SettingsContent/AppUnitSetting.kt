@@ -21,7 +21,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.units.DistanceUnit
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceUnit
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceUnitChange
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.settings_distance_unit
 import rnd_transit_mtl.shared.generated.resources.unit_kilometres

@@ -22,11 +22,16 @@ import com.example.rnd_transit_mtl.View.compass.CompassDeepLink
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.ProvideAndroidTransitMap
 
 private const val TabletMinimumWidthDp = 600
+private const val TrackerPackage = "com.example.achievementtracker"
 
 /**
  * Android entry activity for the shared transit application.
  */
 class MainActivity : ComponentActivity() {
+    private fun isTrustedTracker(): Boolean =
+        callingPackage == TrackerPackage &&
+            packageManager.checkSignatures(packageName, TrackerPackage) == PackageManager.SIGNATURE_MATCH
+
     /**
      * Enables edge-to-edge display and hosts the shared application.
      *
@@ -40,7 +45,14 @@ class MainActivity : ComponentActivity() {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
 
-        val showStartup = savedInstanceState == null &&
+        val trackerRequest = intent.action == Intent.ACTION_VIEW &&
+            intent.dataString == "rndtransit://achievements/history?sendResult=true"
+        if (trackerRequest && !isTrustedTracker()) {
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+        val showStartup = !trackerRequest && savedInstanceState == null &&
             (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
         val metadata = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA).metaData
         val generationEndpoint = metadata?.getString("com.example.rnd_transit_mtl.GENERATION_ENDPOINT")
@@ -66,6 +78,12 @@ class MainActivity : ComponentActivity() {
                         generationEndpoint = generationEndpoint,
                         generationRequiresAuth = generationRequiresAuth,
                         achievementPreviewsEnabled = BuildConfig.DEBUG,
+                        onAchievementResult = if (!trackerRequest) null else { data ->
+                            if (data != null && isTrustedTracker()) {
+                                setResult(RESULT_OK, Intent().putExtra("resultData", data))
+                            }
+                            finish()
+                        },
                         onCompassTripHeading = if (compassLaunch == "/compass/trip") ::returnCompassHeading else null,
                     )
                     if (showStartup && compassLaunch == null) AnimatedStartupOverlay(readyToReveal = { mapReady })

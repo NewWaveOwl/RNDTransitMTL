@@ -52,7 +52,7 @@
     <string name="nav_return_to_main">Retour à l’accueil</string>
     <string name="nav_map">Carte</string>
     <string name="nav_not_available_yet">Pas encore disponible</string>
-    <string name="nav_rnd_transit_logo">Logo de RND Transit</string>
+    <string name="nav_rnd_transit_logo">Logo de RND Tranzit MTL</string>
     <string name="nav_menu">Menu</string>
     <string name="nav_expanded">Développé</string>
     <string name="nav_collapsed">Réduit</string>
@@ -74,6 +74,10 @@
 
     <!-- Location -->
     <string name="location_hint_safari">Dans Safari, ouvrez le menu de la page → Réglages du site web → Localisation et choisissez Autoriser. Si le service de localisation est désactivé, activez-le dans Réglages → Confidentialité et sécurité.</string>
+    <string name="location_prompt_title">Utiliser votre position?</string>
+    <string name="location_prompt_body">Votre navigateur peut utiliser votre position pour préciser votre point de départ. Vous pouvez aussi choisir un point sur la carte.</string>
+    <string name="location_prompt_allow">Utiliser ma position</string>
+    <string name="location_prompt_skip">Plus tard</string>
     <string name="location_hint_browser">Autorisez la localisation pour ce site dans les paramètres de site de votre navigateur, puis réessayez.</string>
 
     <!-- Transport -->
@@ -902,7 +906,7 @@
     <string name="badge_ten_trips">10 trajets</string>
     <string name="badge_night">Trajet de nuit</string>
     <string name="badge_wild_mode">Premier trajet en mode sauvage</string>
-    <string name="badge_earned_share">%1$s % des utilisateurs de RND Transit ont obtenu ce succès</string>
+    <string name="badge_earned_share">%1$s % des utilisateurs de RND Tranzit MTL ont obtenu ce succès</string>
     <string name="badge_stats_unavailable">Les statistiques des succès sont indisponibles pour le moment</string>
     <string name="achievements_title">succès</string>
     <string name="achievements_load_failed">Impossible de charger les succès</string>
@@ -913,7 +917,7 @@
     <string name="profile_title">Votre profil</string>
     <string name="profile_edit">Modifier le profil</string>
     <string name="profile_trip_history">Votre historique de trajets</string>
-    <string name="profile_about">À propos de RND Transit</string>
+    <string name="profile_about">À propos de RND Tranzit MTL</string>
     <string name="profile_sign_out_failed">Déconnexion impossible. Vérifiez votre connexion et réessayez.</string>
     <string name="profile_sign_out_retry">Déconnexion impossible. Réessayez.</string>
     <string name="profile_totals_failed">Impossible de charger les totaux. Réessayer</string>
@@ -939,13 +943,11 @@
     <string name="landing_demo_access">Accès démo — aucun mot de passe ni compte requis.</string>
     <string name="landing_pitch">Choisissez combien de temps vous avez et comment vous voulez voyager. Nous vous trouverons une destination surprise.</string>
     <string name="landing_illustrative">Montréal · Itinéraire illustratif</string>
-    <string name="about_team">Équipe RND Transit</string>
 
     <!-- App -->
     <string name="app_transferring">Transfert de vos trajets et évaluations d’invité…</string>
     <string name="app_transfer_retry">Vos sauvegardes d’invité sont sur cet appareil. Le transfert sera réessayé automatiquement.</string>
     <string name="app_sync_failed">Trajet enregistré sur cet appareil. La synchronisation en ligne a échoué.</string>
-    <string name="about_member_description">%1$s, membre de l’équipe RND Transit</string>
 
     <!-- Android -->
     <string name="notify_channel">Position du trajet de groupe</string>
@@ -957,4 +959,38 @@
     <string name="map_attribution">© contributeurs OpenStreetMap</string>
     <string name="map_load_failed">Impossible de charger la carte</string>
     <string name="map_loading">Chargement de la carte</string>
+    <string name="personal_statistics">statistiques personnelles</string>
+    <string name="leaderboard">classement</string>
+    <string name="stats_guest">Connectez-vous pour voir le classement.</string>
+    <string name="stats_retry">Impossible de charger les statistiques.</string>
+    <string name="stats_refresh">Actualiser</string>
+    <string name="stats_completed">Trajets terminés</string>
+    <string name="stats_walked">À pied</string>
+    <string name="stats_total">Distance totale</string>
+    <string name="stats_empty">Aucun résultat dans cette catégorie pour le moment.</string>
+    <string name="stats_you">Vous</string>
+    <string name="stats_named_you">%1$s (vous)</string>
+    <string name="stats_rider">Voyageur %1$d</string>
+    <string name="stats_source">Le classement repose sur les trajets déclarés par les utilisateurs.</string>
+    <string name="rank_walk">Marche</string>
+    <string name="rank_bike">Vélo</string>
+    <string name="rank_total">Tous les déplacements</string>
+    <string name="rank_train">Train</string>
+    <string name="rank_metro">Métro</string>
+    <string name="rank_bus">Autobus</string>
+    <string name="rank_time">Durée</string>
+    <string name="rank_trips">Trajets</string>
+    <string name="rank_badges">Succès</string>
+    <string name="planner_have">J’ai</string>
+    <string name="planner_minutes">minutes</string>
+    <string name="planner_go">GO</string>
+    <string name="leaderboard_participate">Participer aux classements</string>
+    <string name="leaderboard_show_details">Afficher les détails du classement</string>
+    <string name="leaderboard_failed">Impossible de confirmer votre participation au classement.</string>
+    <string name="leaderboard_got_it">Compris</string>
+    <string name="leaderboard_details">La participation est activée par défaut. Les autres membres peuvent voir votre nom complet affiché, les distances parcourues, le temps de trajet et le nombre de trajets et de badges.\n\nDésactivez cette option pour masquer vos résultats dans les prochains classements. Vous pourrez toujours consulter le classement.</string>
+    <string name="about_people">l’équipe</string>
+    <string name="about_intro">Choisissez votre temps disponible et vos modes de transport. Appuyez sur GO pour découvrir une destination surprise à Montréal, en solo ou entre amis.</string>
+    <string name="map_sources">sources de la carte</string>
+    <string name="map_hide_sources">Masquer les sources de la carte</string>
 </resources>

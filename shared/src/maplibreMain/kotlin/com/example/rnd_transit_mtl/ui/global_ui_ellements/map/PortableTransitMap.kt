@@ -202,16 +202,14 @@ internal fun PortableTransitMap(data: TransitMapData, modifier: Modifier, isOffl
                     }
                 },
             )
-            if (!data.attributionHandledByScreen) {
-                Surface(modifier = Modifier.align(Alignment.BottomStart)
-                    .padding(start = 8.dp, bottom = data.bottomInset + 8.dp).padding(end = 70.dp)) {
-                    Text(
-                        if (offline) "© OpenStreetMap contributors · Offline map"
-                        else "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors",
-                        fontSize = 9.sp,
-                        modifier = Modifier.padding(4.dp),
-                    )
+            val creditPosition = Modifier.align(Alignment.BottomStart)
+                .padding(start = 8.dp, bottom = data.bottomInset + 8.dp, end = 70.dp)
+            if (offline) {
+                Surface(creditPosition) {
+                    Text("© OpenStreetMap contributors · Offline map", fontSize = 11.sp, modifier = Modifier.padding(4.dp))
                 }
+            } else if (style == StyleLoadState.Ready) {
+                MapCredits(creditPosition)
             }
             if (offline || slowLoad && style != StyleLoadState.Ready) {
                 Surface(Modifier.align(Alignment.TopStart).padding(8.dp)) {

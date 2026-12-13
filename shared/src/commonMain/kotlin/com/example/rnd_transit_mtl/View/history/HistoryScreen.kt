@@ -36,7 +36,7 @@ import com.example.rnd_transit_mtl.state.trip.TripActionResult
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 /**
@@ -239,7 +239,7 @@ fun HistoryScreen(
     val desktop = LocalBrowserLayout.current
     Column(modifier.fillMaxSize().background(if (desktop) TransitWhite else Color.White)) {
         if (desktop) {
-            PageTitle(title = stringResource(HistoryScreenKey.screenTitle), layoutScale = 1f, highlighted = false, browserTitle = stringResource(HistoryScreenKey.browserTitle))
+            PageTitle(title = stringResource(HistoryScreenKey.screenTitle), layoutScale = 1f, highlighted = false)
         }
         if (desktop && loadFailed) {
             TextButton(onClick = { retry++ }, enabled = isDestinationActive && !loading) {

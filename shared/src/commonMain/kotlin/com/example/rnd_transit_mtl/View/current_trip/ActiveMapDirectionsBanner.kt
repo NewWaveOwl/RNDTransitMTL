@@ -35,7 +35,7 @@ import com.example.rnd_transit_mtl.ui.theme.tripLegColor
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_turn_left
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp padding, spacing, and icon sizes for the expandable directions banner.

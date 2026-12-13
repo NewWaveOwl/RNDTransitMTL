@@ -22,7 +22,7 @@ import com.example.rnd_transit_mtl.model.group.GroupMapMarker
 import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripSection
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripInformationPanel
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 

@@ -445,6 +445,7 @@ private fun AndroidTransitMap(
 
             AndroidMapStatusOverlays(
                 hasTrip = trip != null,
+                active = active,
                 offline = offline,
                 showStillOffline = styleState.showStillOffline,
                 styleLoadState = styleLoadState,

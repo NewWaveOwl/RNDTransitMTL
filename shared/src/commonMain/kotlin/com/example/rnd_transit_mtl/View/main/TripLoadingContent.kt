@@ -42,7 +42,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.DockedTripSheet
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlinx.coroutines.delay
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.walkingPaceLabel
 import org.jetbrains.compose.resources.pluralStringResource

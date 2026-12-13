@@ -63,6 +63,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import com.example.rnd_transit_mtl.state.review.ReviewDraft
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationStart
+import com.example.rnd_transit_mtl.data.location.BrowserLocationStart
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.data.location.PlannerLocation
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
@@ -85,9 +87,12 @@ class WebCompassFlowTest {
         backend: BackendTripGenerator? = null,
         providedLocation: PlannerLocation? = null,
         width: Int = 1280,
+        density: Float = 1f,
         phoneBrowser: Boolean = false,
         supportsHeadingPermission: Boolean = phoneBrowser,
     ) : AutoCloseable {
+        val locationStart = mutableStateOf(BrowserLocationStart.Automatic)
+        var locationRequests = 0
         lateinit var browserActions: com.example.rnd_transit_mtl.layout.BrowserPlannerActions
         var outcome by mutableStateOf(initialOutcome)
         val headings = MutableStateFlow<CompassHeading?>(null)
@@ -101,6 +106,7 @@ class WebCompassFlowTest {
             override val fix: LocationUpdate.Fix? = null
             override val containsPoint: (GeoPoint) -> Boolean = { true }
             override fun request(onResult: ((LocationUpdate.Fix?) -> Unit)?) {
+                locationRequests++
                 onResult?.invoke(null)
             }
         }
@@ -117,7 +123,10 @@ class WebCompassFlowTest {
         val navigation = TripNavigation(navigator, store)
         private val input = BackInput()
         private val soundPreference = CompassSoundPreference(PropertiesSettings(Properties()))
-        private val scene = ImageComposeScene(width, 780) {
+        private val scene = ImageComposeScene(
+            (width * density).toInt(), (780 * density).toInt(),
+            density = androidx.compose.ui.unit.Density(density),
+        ) {
             val dispatcher = rememberNavigationEventDispatcherOwner(parent = null)
             val tripId = store.activeTrip?.id
             val feedback = remember(tripId) { tripId?.let(::CompassTripFeedback) }
@@ -131,6 +140,7 @@ class WebCompassFlowTest {
                 LocalViewModelStoreOwner provides models,
                 com.example.rnd_transit_mtl.layout.LocalBrowserLayout provides !phoneBrowser,
                 LocalBrowserPlatform provides true,
+                LocalBrowserLocationStart provides locationStart,
                 LocalCompassHeadings provides headings,
                 LocalBrowserCompassPermission provides if (supportsHeadingPermission) ({ headingPermissionRequests++ }) else null,
                 LocalCompassTripFeedback provides feedback,
@@ -151,13 +161,19 @@ class WebCompassFlowTest {
                         TransportType(TransportId("metro"), "Metro", true),
                     )
                     if (phoneBrowser) {
-                        MainLayout(showTopBar = false, contentHandlesBarPadding = true) {
+                        MainLayout(contentHandlesBarPadding = true) {
                             Router(backStack, transports, emptyList(), false, false, {})
                         }
                     } else BrowserLayout {
                         val plannerSession = rememberMainPlannerSession()
                         browserActions = LocalBrowserPlannerActions.current
                         when (navigator.current) {
+                            TogetherScreenKey -> com.example.rnd_transit_mtl.View.together.TogetherScreen(
+                                viewModel = null, currentUserId = null,
+                                onSignIn = { navigator.open(AuthScreenKey()) }, onOpenTrip = {},
+                            )
+                            PersonalStatisticsKey -> com.example.rnd_transit_mtl.View.profile.WebStatisticsScreen(false)
+                            LeaderboardKey -> com.example.rnd_transit_mtl.View.profile.WebStatisticsScreen(true)
                             MainScreenKey -> TransitOpeningScreen(
                                 transports, emptyList(), plannerSession = plannerSession,
                                 onOpenCurrentTrip = { navigation.openCurrentTrip(it) }, sampleOutcome = outcome,
@@ -238,6 +254,37 @@ class WebCompassFlowTest {
         }
     }
 
+    @Test fun desktopAsksBeforeStartingLocationAndHonoursSkip() = runBlocking(Dispatchers.Main) {
+        for (allow in listOf(false, true)) {
+            Host(Trip33Sample.Normal, liveMap = true).use { host ->
+                host.locationStart.value = BrowserLocationStart.Checking
+                host.render()
+                assertEquals(0, host.locationRequests)
+                host.locationStart.value = BrowserLocationStart.Ask
+                host.await("Use your location?")
+                assertEquals(0, host.locationRequests)
+                host.activate(if (allow) "Use my location" else "Not now")
+                host.render()
+                assertFalse(host.has("Use your location?"))
+                assertEquals(if (allow) 1 else 0, host.locationRequests)
+            }
+        }
+    }
+
+    @Test fun sidebarOpensPersonalTotalsAndProtectsGuestRankings() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal).use { host ->
+            host.render()
+            host.click("personal statistics")
+            host.await("Completed trips")
+            assertEquals(PersonalStatisticsKey, host.navigator.current)
+            assertTrue(host.has("achievements"))
+            host.click("leaderboard")
+            host.await("Sign in to view the leaderboard.")
+            assertEquals(LeaderboardKey, host.navigator.current)
+            assertFalse(host.has("Walking"))
+        }
+    }
+
     @Test fun mapGoThenCompassStartsTheDisplayedProposal() = runBlocking(Dispatchers.Main) {
         val request = CompletableDeferred<BackendGenerationRequest>()
         val release = CompletableDeferred<Unit>()
@@ -292,7 +339,23 @@ class WebCompassFlowTest {
             host.await("Showing the direction from your last known location")
             assertTrue(host.has(trip.destination.label))
             assertTrue(host.has("Destination revealed"))
-            assertFalse(host.has("You’re within 250 m"))
+            assertFalse(host.has("you’re within 250 m"))
+        }
+    }
+
+    @Test fun phoneBrowserUsesAndroidPlannerAndBottomNavigation() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal, width = 393, phoneBrowser = true).use { host ->
+            host.render()
+            host.await("I have")
+            assertTrue(host.has("GO"))
+            assertTrue(host.has("Map"))
+            assertTrue(host.has("Compass"))
+            assertTrue(host.has("Together"))
+            assertFalse(host.has("Shared"))
+            host.click("Together")
+            host.await("Join with a code")
+            host.click("Map")
+            host.await("I have")
         }
     }
 
@@ -362,8 +425,8 @@ class WebCompassFlowTest {
                 assertFalse(host.has("Simulate trip"))
 
                 if (width < 600) host.click("Menu")
-                host.await("RND Transit logo")
-                repeat(3) { host.click("RND Transit logo"); host.render(1) }
+                host.await("RND Tranzit MTL logo")
+                repeat(3) { host.click("RND Tranzit MTL logo"); host.render(1) }
                 assertTrue(host.debugMode.isModeChooserVisible)
                 host.debugMode.selectSimulation(true)
                 if (width < 600) host.click("Menu")
@@ -540,11 +603,29 @@ class WebCompassFlowTest {
         }
     }
 
+    @Test fun desktopSharedOpensGroupControlsAtDifferentDensities() = runBlocking(Dispatchers.Main) {
+        for (scale in listOf(1f, 1.25f, 2f)) {
+            Host(Trip33Sample.Normal, density = scale).use { host ->
+                host.render()
+                host.click("Shared")
+                host.await("Sign in to create a group")
+                assertEquals(TogetherScreenKey, host.navigator.current)
+                host.click("Set Shared choices")
+                host.await("Generate trip")
+                host.click("Shared")
+                host.await("Join with a code")
+                host.click("Join with a code")
+                host.render()
+                assertTrue(host.navigator.current is AuthScreenKey)
+            }
+        }
+    }
+
     @Test fun compactBrowserKeepsMapInMenuAndOnePlannerGo() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.Normal, width = 480).use { host ->
             host.render()
             host.click("Shared")
-            host.render()
+            host.await("Join with a code")
             assertFalse(host.has("GO"))
             assertFalse(host.has("Map"))
 

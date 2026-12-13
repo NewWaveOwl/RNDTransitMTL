@@ -24,10 +24,10 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
  * @param onEnabledChange Requests the opposite state.
  */
 @Composable
-internal fun SettingsSwitchRow(label: String, enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
+internal fun SettingsSwitchRow(label: String, enabled: Boolean, onEnabledChange: (Boolean) -> Unit, interactive: Boolean = true) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange)
+            .toggleable(value = enabled, enabled = interactive, role = Role.Switch, onValueChange = onEnabledChange)
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -38,6 +38,6 @@ internal fun SettingsSwitchRow(label: String, enabled: Boolean, onEnabledChange:
             color = TransitComplementary,
             style = MaterialTheme.typography.bodyLarge,
         )
-        Switch(checked = enabled, onCheckedChange = null)
+        Switch(checked = enabled, onCheckedChange = null, enabled = interactive)
     }
 }

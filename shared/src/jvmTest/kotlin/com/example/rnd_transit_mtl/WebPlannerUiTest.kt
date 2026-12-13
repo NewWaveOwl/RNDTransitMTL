@@ -6,6 +6,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.example.rnd_transit_mtl.View.main.*
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import kotlinx.coroutines.*
 import kotlin.test.*
@@ -15,7 +16,7 @@ class WebPlannerUiTest {
         var minutes by mutableStateOf(30)
         var submittedMinutes: Int? = null
         val scene = ImageComposeScene(1208,708) {
-            CompositionLocalProvider(LocalBrowserLayout provides true) {
+            CompositionLocalProvider(LocalBrowserPlatform provides true, LocalBrowserLayout provides true) {
                 RNDTransitTheme {
                     WebPlannerContent(minutes,{minutes=it},emptyList(),emptyList(),{},true,true,null,{}, {},"",true,{}, {},
                         { submittedMinutes = minutes })

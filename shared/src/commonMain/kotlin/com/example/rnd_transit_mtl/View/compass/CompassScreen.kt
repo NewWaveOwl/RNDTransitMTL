@@ -69,7 +69,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.joinWithAnd
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
@@ -213,7 +213,8 @@ internal fun CompassScreen(
             ) {
                 if (wild) WildModeLabel(28.sp)
                 else Text(
-                    activeTrip?.title ?: stringResource(if (onReturnHeading != null) Res.string.title_compass else Res.string.compass_follow_curiosity),
+                    activeTrip?.title ?: if (onReturnHeading != null) stringResource(Res.string.title_compass)
+                    else stringResource(Res.string.compass_follow_curiosity).lowercase(),
                     color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(PhoneSectionSpacing))
@@ -450,7 +451,7 @@ private fun CompassPlannerActions(
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("GO", color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.planner_go), color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

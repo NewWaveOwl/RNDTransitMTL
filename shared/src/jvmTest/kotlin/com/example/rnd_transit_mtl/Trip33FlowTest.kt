@@ -161,6 +161,10 @@ class Trip33FlowTest {
         fun has(label: String) = nodes().any {
             it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
         }
+        fun hasOpenSheet(label: String) = nodes().any {
+            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(label) == true &&
+                it.config.getOrNull(SemanticsProperties.StateDescription) == "100 percent open"
+        }
         fun click(label: String) {
             val node = nodes().first {
                 it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == label } == true
@@ -656,9 +660,11 @@ class Trip33FlowTest {
             val previous = host.planner.uiState.value
             host.click("GO")
             host.await("Location access is off")
+            assertTrue(host.hasOpenSheet("Location options panel"))
             host.snapshot("Trip33-permission.png")
             host.click("Choose a point on the map")
             host.render()
+            assertTrue(host.hasOpenSheet("Location picker panel"))
             host.tap(Offset(130f, 180f))
             host.render()
             host.back()

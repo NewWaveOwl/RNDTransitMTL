@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -18,6 +17,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,14 +41,11 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp widths/padding and viewport fractions from the supplied layouts.
 private val FallbackPanelMaximumWidth = 620.dp
-private val FallbackPanelHorizontalPadding = 24.dp
-private val FallbackPanelSpacing = 16.dp
-private const val FallbackPermissionTopFraction = 390f / 716f
 private const val FallbackFailureMaximumHeightFraction = 0.65f
 
 /**
@@ -99,10 +96,7 @@ internal fun Trip33FallbackContent(
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val panelWidth = maxWidth.coerceAtMost(FallbackPanelMaximumWidth)
-        val permissionTop = maxHeight * FallbackPermissionTopFraction
-
-        val panelTop = if (permission || pickingOrigin) permissionTop
-        else maxHeight - with(density) { failurePanelHeightPx.toDp() }
+        val panelTop = maxHeight - with(density) { failurePanelHeightPx.toDp() }
         TransitMap(
             data = TransitMapData(
                 browsing = true,
@@ -110,7 +104,7 @@ internal fun Trip33FallbackContent(
                 interactive = enabled,
                 pin = originPoint,
                 bottomInset = maxHeight - panelTop,
-                cameraInsetsReady = permission || pickingOrigin || failurePanelHeightPx > 0,
+                cameraInsetsReady = failurePanelHeightPx > 0,
             ),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -154,20 +148,37 @@ internal fun Trip33FallbackContent(
         }
 
         if (permission || pickingOrigin) {
-            FallbackOriginRecoverySheet(
-                panelWidth = panelWidth,
-                permissionTop = permissionTop,
-                maxHeight = maxHeight,
-                pickingOrigin = pickingOrigin,
-                selected = selected,
-                detail = detail,
-                enabled = enabled,
-                onChooseMap = onChooseMap,
-                onConfirmOrigin = onConfirmOrigin,
-                onUnavailableAction = onUnavailableAction,
-                onCancelPicking = onCancelPicking,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
+            key(pickingOrigin) {
+                OriginDockedSheet(
+                    description = stringResource(if (pickingOrigin) Res.string.origin_panel_picker else Res.string.origin_panel_options),
+                    title = if (pickingOrigin) selected?.label ?: stringResource(Res.string.fallback_choose_point)
+                        else stringResource(Res.string.origin_choose_starting_point),
+                    maxHeight = maxHeight * FallbackFailureMaximumHeightFraction,
+                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { failurePanelHeightPx = it.height },
+                ) {
+                    if (pickingOrigin) {
+                        OriginPickerActions(
+                            confirmLabel = stringResource(Res.string.fallback_use_start),
+                            hasDraft = selected != null,
+                            enabled = enabled,
+                            message = detail,
+                            hasLiveMap = false,
+                            onConfirm = { selected?.let(onConfirmOrigin) },
+                            onBack = onCancelPicking,
+                        )
+                    } else {
+                        OriginOptionsActions(
+                            choicesLabel = stringResource(Res.string.fallback_choices_kept),
+                            enabled = enabled,
+                            message = detail,
+                            locationLabel = stringResource(Res.string.fallback_try_location_again),
+                            onChooseMap = onChooseMap,
+                            onSearch = onUnavailableAction,
+                            onRetryLocation = onUnavailableAction,
+                        )
+                    }
+                }
+            }
         } else {
             FallbackRouteFailureSheet(
                 failure = failure,
@@ -197,58 +208,6 @@ internal fun Trip33FallbackContent(
                 .background(TransitWhite, RoundedCornerShape(4.dp))
                 .padding(4.dp),
         )
-    }
-}
-
-/** White origin-recovery and map-picking sheet shown when location access is off or picking manually. */
-@Composable
-private fun FallbackOriginRecoverySheet(
-    panelWidth: Dp,
-    permissionTop: Dp,
-    maxHeight: Dp,
-    pickingOrigin: Boolean,
-    selected: TripPoint?,
-    detail: String,
-    enabled: Boolean,
-    onChooseMap: () -> Unit,
-    onConfirmOrigin: (TripPoint) -> Unit,
-    onUnavailableAction: () -> Unit,
-    onCancelPicking: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier
-            .offset(y = permissionTop)
-            .width(panelWidth)
-            .heightIn(max = (maxHeight - permissionTop).coerceAtLeast(1.dp))
-            .background(TransitWhite)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = FallbackPanelHorizontalPadding, vertical = FallbackPanelSpacing),
-        verticalArrangement = Arrangement.spacedBy(FallbackPanelSpacing),
-    ) {
-        if (pickingOrigin) {
-            Text(selected?.label ?: "Choose a point on the map", color = TransitComplementary)
-            TripActionButton(
-                label = stringResource(Res.string.fallback_use_start),
-                enabled = enabled && selected != null,
-                onClick = { selected?.let(onConfirmOrigin) },
-            )
-            TripActionButton(stringResource(Res.string.action_cancel), onCancelPicking, secondary = true, enabled = enabled)
-            Text(
-                stringResource(Res.string.fallback_sample_map_hint),
-                color = TransitComplementary,
-                fontSize = 12.sp,
-            )
-        } else {
-            TripActionButton(stringResource(Res.string.fallback_search_place), onUnavailableAction, secondary = true, enabled = enabled)
-            TripActionButton(stringResource(Res.string.fallback_choose_point), onChooseMap, enabled = enabled)
-            TripActionButton(stringResource(Res.string.fallback_try_location_again), onUnavailableAction, secondary = true, enabled = enabled)
-            Text(stringResource(Res.string.fallback_choices_kept), color = TransitComplementary, fontSize = 12.sp)
-        }
-
-        if (detail.isNotBlank()) {
-            Text(detail, color = TransitComplementary, fontSize = 12.sp)
-        }
     }
 }
 

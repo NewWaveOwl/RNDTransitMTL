@@ -41,7 +41,7 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import org.jetbrains.compose.resources.StringResource
 
 internal enum class Badge(val id: String, val label: StringResource, val active: DrawableResource, val locked: DrawableResource) {

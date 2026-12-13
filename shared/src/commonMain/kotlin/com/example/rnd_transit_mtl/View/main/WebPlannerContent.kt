@@ -40,7 +40,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.*
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import com.example.rnd_transit_mtl.ui.language.displayLabel
 
 @Composable
@@ -82,6 +82,9 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
     liveRecenterRequest: Int = 0,
     recenterPending: Boolean = false,
     onRecenter: (() -> Unit)? = null,
+    groupNotice: String? = null,
+    activeTripSummary: String? = null,
+    actionLabel: String = "GO",
     preferences: @Composable () -> Unit = {},
 ) {
     var recenter by rememberSaveable { mutableStateOf(0) }
@@ -97,9 +100,9 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
     LaunchedEffect(viewport,source) { if (viewport.width > 0 && viewport.height > 0) onBounds(plannerTripBounds(viewport,source,0f)) }
     LaunchedEffect(controlsVisible) { if (!controlsVisible) onHidden() }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val wide = maxWidth >= 1000.dp
+        val wide = maxWidth >= 820.dp
         val compact = maxWidth < 460.dp
-        val panelHeight = (if (wide) 250.dp else 490.dp).coerceAtMost(maxHeight * 0.75f)
+        val panelHeight = (if (wide) 310.dp else 490.dp).coerceAtMost(maxHeight * 0.75f)
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewport = Size(it.width.toFloat(),it.height.toFloat()) }) {
                 TransitMap(
@@ -129,8 +132,8 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
             if (controlsVisible) Box(Modifier.fillMaxWidth().heightIn(max = panelHeight).background(TransitWhite).verticalScroll(rememberScrollState())) {
                 val transport: @Composable () -> Unit = {
                     Column(Modifier.fillMaxWidth().heightIn(min = if (wide) 250.dp else 0.dp).background(TransitMain)
-                        .padding(horizontal = 24.dp, vertical = if (compact) 16.dp else 24.dp)) {
-                        Text(stringResource(Res.string.web_plan_from_here),fontSize = if (compact) 28.sp else 32.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
+                        .padding(horizontal = 24.dp, vertical = 16.dp)) {
+                        Text(stringResource(Res.string.web_plan_from_here),fontSize = if (compact) 22.sp else 24.sp,color = TransitWhite,fontWeight = FontWeight.Bold)
                         Text(
                             originLabel, color = TransitWhite,
                             modifier = Modifier.clickable(
@@ -139,23 +142,24 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                             ).padding(vertical = 8.dp),
                         )
                         if (originStatus != null) Text(originStatus, color = TransitWhite)
-                        Spacer(Modifier.height(if (wide) 36.dp else 12.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(stringResource(Res.string.web_transport),color = TransitWhite)
                         FlowRow(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(6.dp),verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             transportTypes.sortedBy { listOf("walk","bike","bus","metro","train","rem").indexOf(it.id.value) }.forEach { mode ->
                                 val available = com.example.rnd_transit_mtl.ViewModels.main.isPlannerTransportAvailable(mode.id)
                                 val chosen = mode.id in selected
+                                val modeLabel = mode.displayLabel()
                                 val icon = when(mode.id.value) { "walk" -> Res.drawable.web_vector_walk; "bike" -> Res.drawable.web_vector_bike; "bus" -> Res.drawable.web_vector_bus; "train", "rem" -> Res.drawable.web_vector_train; else -> Res.drawable.web_vector_metro }
                                 Box(Modifier.widthIn(min = 70.dp).weight(1f)) {
                                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(if(chosen) TransitSelected else TransitWhite,RoundedCornerShape(13.dp))
                                         .clickable(enabled = enabled && available, role = if (mode.usesRoutes) Role.DropdownList else Role.Checkbox) {
                                             if (mode.usesRoutes) expandedMode = mode.id else onToggle(mode.id)
                                         }
-                                        .semantics { contentDescription = mode.label; this.selected = chosen; if(!available) disabled() }
+                                        .semantics { contentDescription = modeLabel; this.selected = chosen; if(!available) disabled() }
                                         .padding(horizontal = 5.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)) {
                                         Icon(painterResource(icon),null,Modifier.size(16.dp),tint = TransitComplementary.copy(alpha = if(available) 1f else 0.4f))
-                                        Text(mode.displayLabel(),fontSize = 12.sp,fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        Text(modeLabel,fontSize = 12.sp,fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             color = TransitComplementary.copy(alpha = if(available) 1f else 0.4f))
                                     }
                                     if (mode.usesRoutes && available) {
@@ -218,6 +222,9 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                         if (pendingReviewSummary != null) {
                             Text(pendingReviewSummary)
                             Button(onClick = onGo, enabled = actionEnabled) { Text(stringResource(Res.string.web_review_trip)) }
+                        } else if (activeTripSummary != null || groupNotice != null) {
+                            Text(activeTripSummary ?: groupNotice.orEmpty())
+                            Button(onClick = onGo, enabled = actionEnabled) { Text(actionLabel) }
                         } else {
                             Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.End) { BrandedGo(stringResource(Res.string.web_generate_trip),actionEnabled,onGo) }
                         }

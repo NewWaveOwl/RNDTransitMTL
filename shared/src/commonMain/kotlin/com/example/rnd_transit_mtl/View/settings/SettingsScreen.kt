@@ -51,6 +51,7 @@ internal fun SettingsScreen(
     val language = LocalAppLanguage.current
 
     SettingsContent(
+        onLeaderboardChange = viewModel::updateLeaderboard,
         shakeToOpenCompass = shakeToOpenCompass,
         onShakeToOpenCompassChange = onShakeToOpenCompassChange,
         state = state,

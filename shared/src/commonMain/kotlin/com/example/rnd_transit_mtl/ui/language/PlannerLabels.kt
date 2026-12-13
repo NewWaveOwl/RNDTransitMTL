@@ -1,7 +1,6 @@
 package com.example.rnd_transit_mtl.ui.language
 
 import androidx.compose.runtime.Composable
-import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 /** A stored walking pace ("Amble", "Walk", "Dash") in the app's language. */

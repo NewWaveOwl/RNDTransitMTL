@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.AnimatedStartupOverlay
 import com.example.rnd_transit_mtl.state.refresh.InactivityRefreshCoordinator
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
 /** Replays the boot animation while the existing screen and its state remain composed underneath. */
