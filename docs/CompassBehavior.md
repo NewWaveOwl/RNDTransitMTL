@@ -18,7 +18,7 @@ Automated checks cover rotation, wraparound, trip switches, rejected GPS updates
 
 ## Android heading verification
 
-The Android adapter accepts rotation-vector samples with an estimated heading error of 0–30°. A missing or invalid estimate makes the heading unavailable. `trueNorthHeadingDegrees()` remaps the rotation matrix for the display orientation, converts the magnetic azimuth to degrees, and applies magnetic declination using the accepted fix and sample time. It wraps the result to 0–360°, with 360° equivalent to 0°. Compass and the live map marker share these samples. The marker subtracts the map camera bearing and uses GPS movement heading when the device heading is unavailable or stale.
+The Android adapter prefers the standard rotation vector and uses the geomagnetic rotation vector when the standard sensor is missing or goes 500 ms without a usable sample. Samples can omit their heading error estimate or report it as unknown. Reported estimates above 30° are rejected. `trueNorthHeadingDegrees()` remaps the rotation matrix for the display orientation, converts the magnetic azimuth to degrees, and applies magnetic declination using the accepted fix and sample time. It wraps the result to 0–360°, with 360° equivalent to 0°. Compass and the live map marker share these samples. The marker subtracts the map camera bearing and uses GPS movement heading when the device heading is unavailable or stale.
 
 | Display rotation | X axis | Y axis |
 | --- | --- | --- |
@@ -29,6 +29,6 @@ The Android adapter accepts rotation-vector samples with an estimated heading er
 
 On a physical Android device with a usable fix, hold the phone roughly flat and rotate in place through 90° and 360°. Check that the pointer stays aimed at the destination in portrait and landscape, and that losing heading restores the north-up label without hiding the distance.
 
-Repeat on a second Android phone. Some phones may never report a heading error estimate and will stay north-up with **Device heading unavailable** while outside the arrival radius.
+Repeat on a phone that provides a geomagnetic rotation vector and lacks a standard rotation vector. Check that the pointer follows the device as it rotates.
 
 Repeat the rotation in place on the map. Check that the live marker turns without a position change and that it points in the correct screen direction when the map camera is rotated. Establish a GPS movement heading by walking, then verify that the marker returns to that heading when device heading becomes unavailable.

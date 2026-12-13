@@ -19,9 +19,10 @@ import kotlinx.coroutines.flow.conflate
 
 // Allow at most 30 degrees of estimated heading error.
 private val MaxHeadingErrorRadians = (Math.PI / 6).toFloat()
+private const val PrimaryHeadingGraceNanos = 500_000_000L
 
 /**
- * Listens for rotation-vector samples while the flow is collected.
+ * Listens for north-referenced rotation vectors while the flow is collected.
  *
  * @param view View used to resolve the sensor service and the current display rotation.
  * @param currentFix Latest accepted fix from the shared Android map session.
@@ -32,42 +33,48 @@ internal fun androidCompassHeadings(
 ): Flow<CompassHeading?> = callbackFlow {
     trySend(null)
     val manager = view.context.getSystemService(SensorManager::class.java)
-    val sensor = manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-    if (manager == null || sensor == null) {
+    if (manager == null) {
         close()
         return@callbackFlow
     }
 
     val rotationMatrix = FloatArray(9)
+    var lastPrimaryHeadingNanos: Long? = null
     val listener = object : SensorEventListener {
         override fun onSensorChanged(event: SensorEvent) {
-            val fix = currentFix()
-            val displayRotation = view.display?.rotation
-            // Some devices (e.g. Samsung) report -1 or omit the heading error when they don't estimate it.
-            // Treat that as unknown and keep the sample; only reject a reported error above the limit.
-            val headingError = event.values.getOrNull(4)
-            val headingTooUncertain = headingError != null && headingError > MaxHeadingErrorRadians
-            if (headingTooUncertain || fix == null || displayRotation == null) {
-                trySend(null)
+            val primary = event.sensor.type == Sensor.TYPE_ROTATION_VECTOR
+            val lastPrimary = lastPrimaryHeadingNanos
+            if (!primary && lastPrimary != null && event.timestamp - lastPrimary < PrimaryHeadingGraceNanos) {
                 return
             }
 
+            // Android reports -1 when no heading error estimate is available.
+            val headingError = event.values.getOrNull(4)
+            if (headingError != null && (!headingError.isFinite() || headingError > MaxHeadingErrorRadians)) return
+            val fix = currentFix() ?: return
+            val displayRotation = view.display?.rotation ?: return
+
             // Sensor timestamps use elapsed realtime. Preserve the sample's age in UTC.
             val ageNanos = SystemClock.elapsedRealtimeNanos() - event.timestamp
-            if (ageNanos < 0) {
-                trySend(null)
-                return
-            }
+            if (ageNanos < 0) return
             val measuredAtMillis = System.currentTimeMillis() - ageNanos / 1_000_000L
             SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
             val heading = trueNorthHeadingDegrees(rotationMatrix, displayRotation, fix.point, measuredAtMillis)
-            trySend(heading?.let { CompassHeading(it, measuredAtMillis, reliable = true) })
+                ?: return
+            if (primary) lastPrimaryHeadingNanos = event.timestamp
+            trySend(CompassHeading(heading, measuredAtMillis, reliable = true))
         }
 
         override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
     }
 
-    if (!manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)) {
+    // Geomagnetic rotation vectors can provide magnetic north on devices without a usable
+    // gyroscope-backed rotation vector. Keep both registered so a quiet primary can recover.
+    val registered = listOf(Sensor.TYPE_ROTATION_VECTOR, Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
+        .mapNotNull { manager.getDefaultSensor(it) }
+        .map { manager.registerListener(listener, it, SensorManager.SENSOR_DELAY_UI) }
+        .any { it }
+    if (!registered) {
         close()
         return@callbackFlow
     }
