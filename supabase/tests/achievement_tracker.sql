@@ -67,11 +67,11 @@ begin
         or r.leaders->0->>'score' is distinct from '2' then
         raise exception 'Anonymous riders must never appear in a ranking';
     end if;
-    if r.leaders->0->>'nickname' is distinct from 'L…'
+    if r.leaders->0->>'nickname' is distinct from 'Léa'
         or r.leaders->1->>'nickname' is not null or r.leaders->2->>'nickname' is not null
         or r.leaders->3->>'nickname' is not null
-        or r.leaders->4->>'nickname' is distinct from 'Long…'
-        or r.leaders->5->>'nickname' is not null then
+        or r.leaders->4->>'nickname' is distinct from 'LongNickname'
+        or r.leaders->5->>'nickname' is distinct from 'Z' then
         raise exception 'Missing nickname or unsafe profile fallback';
     end if;
     if r.trips <> 0 or cardinality(r.badges) <> 2 or jsonb_array_length(r.leaders) <> 20
@@ -90,7 +90,7 @@ begin
     select * into strict r from public.achievement_tracker();
     if r.trips <> 1 or r.walked <> 100 or r.metres <> 200 or r.badges <> '{first_trip}'
         or jsonb_array_length(r.leaders) <> 21
-        or r.leaders->20 <> '{"nickname":"Blue…","place":22,"position":22,"mine":true,"score":1}'::jsonb then
+        or r.leaders->20 <> '{"nickname":"Blue Owl","place":22,"position":22,"mine":true,"score":1}'::jsonb then
         raise exception 'Incorrect owner totals or rank outside top 20';
     end if;
 end;
@@ -123,7 +123,7 @@ begin
     select boards into strict b from public.achievement_tracker();
     if (select jsonb_object_agg(key, value->0->'score') from jsonb_each(b)) is distinct from
         '{"walk":150,"bike":200,"total":2150,"train":300,"metro":400,"bus":500,"time":945,"trips":2}'::jsonb
-        or exists (select 1 from jsonb_each(b) where value->0->>'nickname' is distinct from 'Blue…')
+        or exists (select 1 from jsonb_each(b) where value->0->>'nickname' is distinct from 'Blue Owl')
         or b->'walk'->0->>'mine' is distinct from 'true' then
         raise exception 'Incorrect activity scores %', b;
     end if;
@@ -155,7 +155,7 @@ begin
     end if;
     perform public.leaderboard_preference(false);
     select * into strict r from public.achievement_tracker();
-    if r.leaders::text like '%L…%' or jsonb_array_length(r.leaders) <> 20 then
+    if r.leaders::text like '%Léa%' or jsonb_array_length(r.leaders) <> 20 then
         raise exception 'Badge opt-out must happen before ranking and limiting';
     end if;
 end;
@@ -170,7 +170,7 @@ begin
     end if;
     perform public.leaderboard_preference(true);
     select * into strict r from public.achievement_tracker();
-    if r.boards->'walk'->0->>'nickname' is distinct from 'Blue…' then
+    if r.boards->'walk'->0->>'nickname' is distinct from 'Blue Owl' then
         raise exception 'Rejoining failed';
     end if;
 end;

@@ -107,6 +107,8 @@ internal fun SettingsContent(
                 .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
             verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing),
         ) {
+            LeaderboardSetting(state, onLeaderboardChange)
+
             TripLabelValueField(
                 label = "Default available time",
                 value = "${state.availableTime.duration.inWholeMinutes} minutes",
@@ -127,7 +129,6 @@ internal fun SettingsContent(
 
             LocationAccuracySettingsEntry()
 
-            LeaderboardSetting(state, onLeaderboardChange)
             SettingsTextField("Display name", state.username, onUsernameChange)
 
             SettingsTextField("New password", newPassword, onNewPasswordChange, isPassword = true)
@@ -200,7 +201,7 @@ internal fun GuestSettingsContent(
             CompassToggle("Shake to open Compass", shakeToOpenCompass, onShakeToOpenCompassChange)
             CompassSoundSetting()
             Text(
-                "Sign in to manage account settings.",
+                "Sign in to manage account settings and leaderboard participation. Guests don’t appear in rankings.",
                 color = TransitComplementary,
                 fontSize = 15.sp,
                 lineHeight = 22.sp,
@@ -225,20 +226,23 @@ internal fun CompassSoundSetting() {
 internal fun LeaderboardSetting(state: SettingsUIState, onChange: (Boolean?) -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val enabled = state.participates
-        when {
-            state.leaderboardStatus == SaveStatus.Failed -> {
+        val title = "Participate in leaderboards"
+        if (enabled == null) {
+            Text(title, color = TransitComplementary, style = MaterialTheme.typography.bodyLarge)
+            if (state.leaderboardStatus == SaveStatus.Failed) {
                 Text("Couldn’t confirm your leaderboard setting.", color = TransitComplementary)
                 TransitOutlineButton("Retry", onClick = { onChange(null) })
+            } else {
+                Text("Loading…", color = TransitComplementary)
             }
-            enabled == null -> Text("Loading leaderboard setting…", color = TransitComplementary)
-            else -> CompassToggle("Participate in leaderboards", enabled, onChange,
-                interactive = state.leaderboardStatus != SaveStatus.Saving)
+        } else {
+            CompassToggle(title, enabled, onChange, interactive = state.leaderboardStatus != SaveStatus.Saving)
         }
         Text(
             when {
                 state.leaderboardStatus == SaveStatus.Saving && enabled != null -> "Saving…"
                 enabled == false -> "You’re hidden from new rankings. You can still view them."
-                else -> "When on, other registered riders can see part of your nickname, trip totals and badge count. Changes save immediately."
+                else -> "When on, other registered riders can see your full display name, trip totals and badge count. Changes save immediately."
             },
             color = TransitComplementary, fontSize = 14.sp,
         )

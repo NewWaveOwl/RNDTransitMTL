@@ -75,7 +75,7 @@ internal fun AchievementShare(
             failed -> "Couldn’t load statistics. Check your connection and try again."
             busy -> "Loading statistics…"
             guest -> "Send your trip totals and earned badges to Achievement Tracker? Sign in to view rankings."
-            else -> "Send trip totals, earned badges and rankings with masked nicknames to Achievement Tracker?"
+            else -> "Send trip totals, earned badges and rankings with full display names to Achievement Tracker?"
         }, color = TransitWhite) },
         confirmButton = {
             TextButton(enabled = !busy, onClick = { attempt++ }) {

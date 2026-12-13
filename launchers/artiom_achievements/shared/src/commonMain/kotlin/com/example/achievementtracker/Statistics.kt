@@ -65,8 +65,7 @@ private fun JsonElement.riders() = jsonArray.map {
     val row = it.jsonObject
     Rider(row.getValue("place").jsonPrimitive.int, row.getValue("position").jsonPrimitive.int,
         row.getValue("score").jsonPrimitive.double, row.getValue("mine").jsonPrimitive.boolean,
-        // Older servers sent full nicknames. Fall back to the rider number for those rows.
-        row["nickname"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.endsWith('…') && it.length > 1 })
+        row["nickname"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() })
 }
 
 internal enum class Ranking(val key: String, val title: String, val unit: String = "km") {
