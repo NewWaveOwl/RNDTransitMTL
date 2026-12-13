@@ -186,7 +186,11 @@ internal fun CompassScreen(
         CompassState.LocationStale -> "Location out of date"
         CompassState.LowAccuracy -> if (browser) "Low accuracy" else "Waiting for a more accurate location"
         is CompassState.Arrived -> "Arrived"
-        is CompassState.Direction -> if (state.northUp) "Device heading unavailable" else null
+        is CompassState.Direction -> when {
+            state.northUp -> "Device heading unavailable"
+            state.lowHeadingAccuracy -> "Low compass accuracy"
+            else -> null
+        }
     }
 
     Column(modifier.fillMaxSize().background(TransitComplementary).safeDrawingPadding()) {

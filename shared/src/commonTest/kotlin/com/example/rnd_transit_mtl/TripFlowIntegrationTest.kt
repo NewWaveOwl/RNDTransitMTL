@@ -13,6 +13,7 @@ import com.example.rnd_transit_mtl.model.ids.ZoneId
 import com.example.rnd_transit_mtl.model.ids.RouteId
 import com.example.rnd_transit_mtl.model.ids.TransportId
 import androidx.navigation3.runtime.NavKey
+import androidx.compose.runtime.snapshots.Snapshot
 import com.example.rnd_transit_mtl.data.generation.MockTripGenerator
 import com.example.rnd_transit_mtl.data.generation.TripGenerationInput
 import com.example.rnd_transit_mtl.data.generation.TripGenerationResult
@@ -21,6 +22,8 @@ import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.review.TripReviewMode
 import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
+import com.example.rnd_transit_mtl.state.trip.ActiveTripSessionStorage
+import com.example.rnd_transit_mtl.state.trip.SessionTripsStores
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 import kotlinx.serialization.PolymorphicSerializer
@@ -43,6 +46,8 @@ import com.example.rnd_transit_mtl.navigation.ReviewOrigin
 import com.example.rnd_transit_mtl.navigation.backStackConfig
 import com.example.rnd_transit_mtl.model.trip.TripStatus
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 
 class TripFlowIntegrationTest {
     private val types = listOf(
@@ -54,6 +59,35 @@ class TripFlowIntegrationTest {
         serializersModule = backStackConfig.serializersModule
     }
     private val stackSerializer = ListSerializer(PolymorphicSerializer(NavKey::class))
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun activeTripSurvivesSessionRecreationAndCancellationClearsTheSnapshot() = runTest {
+        val snapshots = mutableMapOf<String, String>()
+        val storage = object : ActiveTripSessionStorage {
+            override fun read(identity: String) = snapshots[identity]
+            override fun write(identity: String, snapshot: String?) {
+                if (snapshot == null) snapshots.remove(identity) else snapshots[identity] = snapshot
+            }
+        }
+        val identity = "account:traveller"
+        val session = SessionTripsStores()
+        val store = session.forIdentity(identity, storage)
+        val trip = generatedTrip()
+        assertEquals(TripActionResult.Applied, store.start(trip))
+        assertEquals(TripActionResult.Applied, store.updateElapsed(trip.id, 2_000))
+        val writer = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            session.saveActiveTrip(identity, store, storage)
+        }
+        assertEquals(store.state.value.activeTrip, SessionTripsStores().forIdentity(identity, storage).state.value.activeTrip)
+        assertNull(SessionTripsStores().forIdentity("guest", storage).activeTrip)
+
+        assertEquals(TripActionResult.Applied, store.cancel(trip.id))
+        Snapshot.sendApplyNotifications()
+        testScheduler.runCurrent()
+        assertNull(SessionTripsStores().forIdentity(identity, storage).activeTrip)
+        writer.cancel()
+    }
 
     @Test
     fun finalTripRetryAfterLostResponseReusesTheRecordAcrossStoreReset() = runTest {

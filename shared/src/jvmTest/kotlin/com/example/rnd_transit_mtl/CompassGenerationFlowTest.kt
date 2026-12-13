@@ -27,6 +27,9 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.navigationevent.compose.rememberNavigationEventDispatcherOwner
+import com.example.rnd_transit_mtl.View.compass.AutomaticCompassExchange
+import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import com.example.rnd_transit_mtl.data.generation.BackendGenerationRequest
 import com.example.rnd_transit_mtl.data.generation.BackendGenerationResponse
@@ -71,6 +74,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -92,7 +96,11 @@ class CompassGenerationFlowTest {
     @Test
     fun idleShakeOpensCompassAndStartsOneRandomizedTrip() = exerciseCompassGeneration(shakeToStart = true)
 
-    private fun exerciseCompassGeneration(shakeToStart: Boolean) = runBlocking(Dispatchers.Main) {
+    @Test
+    fun deepLinkStartsOneRandomizedTripAndReturnsItsFirstFreshHeading() =
+        exerciseCompassGeneration(shakeToStart = false, externalLaunch = true)
+
+    private fun exerciseCompassGeneration(shakeToStart: Boolean, externalLaunch: Boolean = false) = runBlocking(Dispatchers.Main) {
         val requests = Channel<BackendGenerationRequest>(Channel.UNLIMITED)
         val routeReady = CompletableDeferred<Unit>()
         val origin = Place("Selected pin", GeoPoint(45.5, -73.6))
@@ -123,6 +131,9 @@ class CompassGenerationFlowTest {
         val mapHeights = mutableSetOf<Int>()
         var shakeEnabled by mutableStateOf(false)
         var shake: (() -> Unit)? = null
+        var requestExternalTrip by mutableStateOf(false)
+        val headings = MutableStateFlow<CompassHeading?>(CompassHeading(25.0, 1L, reliable = true))
+        val returnedHeadings = mutableListOf<Double?>()
         val scene = ImageComposeScene(412, 892) {
             CompositionLocalProvider(
                 LocalNavigationEventDispatcherOwner provides rememberNavigationEventDispatcherOwner(parent = null),
@@ -131,6 +142,7 @@ class CompassGenerationFlowTest {
                 LocalNavigator provides navigator,
                 LocalTripNavigation provides navigation,
                 LocalTripsStore provides store,
+                LocalCompassHeadings provides headings,
                 LocalDebugModeState provides debugMode,
                 LocalBackendTripGenerator provides backend,
                 LocalTripShakeEffect provides { _, onShake -> SideEffect { shake = onShake } },
@@ -140,6 +152,7 @@ class CompassGenerationFlowTest {
                 },
             ) {
                 RNDTransitTheme {
+                    if (requestExternalTrip) AutomaticCompassExchange(store) { returnedHeadings += it }
                     MainLayout(showTopBar = false, contentHandlesBarPadding = true) {
                         Router(
                             backStack = backStack,
@@ -148,6 +161,7 @@ class CompassGenerationFlowTest {
                             loadingError = false,
                             shakeToOpenCompass = shakeEnabled,
                             onShakeToOpenCompassChange = {},
+                            requestRandomCompassTrip = requestExternalTrip,
                         )
                     }
                 }
@@ -196,12 +210,16 @@ class CompassGenerationFlowTest {
             val model = owner.viewModelStore.keys().mapNotNull { owner.viewModelStore[it] as? MainPlannerViewModel }.single()
             model.setOrigin(origin)
             model.setMinutes(37)
-            if (shakeToStart) {
+            if (shakeToStart || externalLaunch) {
                 assertNull(shake)
                 assertNull(store.activeTrip)
-                shakeEnabled = true
-                await("shake listener") { shake != null }
-                repeat(2) { assertNotNull(shake).invoke() }
+                if (externalLaunch) {
+                    requestExternalTrip = true
+                } else {
+                    shakeEnabled = true
+                    await("shake listener") { shake != null }
+                    repeat(2) { assertNotNull(shake).invoke() }
+                }
 
                 await("Compass search") { navigator.current == CompassScreenKey && find("Cancel search") != null }
                 val request = withTimeout(2_000) { requests.receive() }
@@ -209,6 +227,7 @@ class CompassGenerationFlowTest {
                 assertTrue(request.walkingPreference in MainPlannerViewModel.walkingPreferences)
                 assertEquals(origin, request.origin)
                 assertEquals(37, model.uiState.value.minutes)
+                assertTrue(returnedHeadings.isEmpty())
 
                 routeReady.complete(Unit)
                 await("active randomized trip") { store.activeTrip != null && find("Cancel search") == null }
@@ -216,6 +235,16 @@ class CompassGenerationFlowTest {
                 assertEquals(request.plannedMinutes, store.activeTrip?.plannedMinutes)
                 assertEquals(listOf(MainScreenKey, CompassScreenKey), backStack.toList())
                 assertTrue(requests.tryReceive().isFailure)
+                if (externalLaunch) {
+                    assertTrue(returnedHeadings.isEmpty())
+                    headings.value = CompassHeading(
+                        123.0, Clock.System.now().toEpochMilliseconds(), reliable = true, lowAccuracy = true,
+                    )
+                    await("heading returned") { returnedHeadings.isNotEmpty() }
+                    headings.value = CompassHeading(222.0, Clock.System.now().toEpochMilliseconds(), reliable = true)
+                    render()
+                    assertEquals(listOf<Double?>(123.0), returnedHeadings)
+                }
                 return@runBlocking
             }
             val mapHeight = mapHeights.single()

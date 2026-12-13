@@ -49,14 +49,14 @@ class MainActivity : ComponentActivity() {
             ?: true
         val compassLaunch = intent.data?.takeIf {
             intent.action == Intent.ACTION_VIEW && it.scheme == "rndtransit" && it.host == "launch"
-        }?.path?.takeIf { it == "/compass" || it == "/compass/confirm" }
+        }?.path?.takeIf { it == "/compass" || it == "/compass/confirm" || it == "/compass/trip" }
         setContent {
             var mapReady by remember { mutableStateOf(false) }
             ProvideAndroidTransitMap(
                 styleUrl = getString(R.string.map_style_url),
                 onMapReady = { mapReady = true }
             ) {
-                if (compassLaunch != null) {
+                if (compassLaunch != null && compassLaunch != "/compass/trip") {
                     CompassDeepLink { heading ->
                         if (compassLaunch == "/compass/confirm") returnCompassHeading(heading)
                         else finish()
@@ -66,15 +66,16 @@ class MainActivity : ComponentActivity() {
                         generationEndpoint = generationEndpoint,
                         generationRequiresAuth = generationRequiresAuth,
                         achievementPreviewsEnabled = BuildConfig.DEBUG,
+                        onCompassTripHeading = if (compassLaunch == "/compass/trip") ::returnCompassHeading else null,
                     )
-                    if (showStartup) AnimatedStartupOverlay(readyToReveal = { mapReady })
+                    if (showStartup && compassLaunch == null) AnimatedStartupOverlay(readyToReveal = { mapReady })
                 }
             }
         }
     }
 
     private fun returnCompassHeading(heading: Double?) {
-        val result = heading?.toString() ?: "Compass heading is unavailable."
+        val result = heading?.toString() ?: "No compass heading was returned."
         setResult(RESULT_OK, Intent().putExtra("resultData", result))
         finish()
     }

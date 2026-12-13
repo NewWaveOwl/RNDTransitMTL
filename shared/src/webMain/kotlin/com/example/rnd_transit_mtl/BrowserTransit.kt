@@ -22,6 +22,8 @@ import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.state.trip.ActiveTripSessionStorage
+import com.example.rnd_transit_mtl.state.trip.LocalActiveTripSessionStorage
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import kotlinx.coroutines.delay
@@ -36,6 +38,19 @@ private external fun rndClearLocation(watch: Int)
 private external fun rndInstallPhoneBack(onBack: () -> Unit)
 private external fun rndSetPhoneBackEnabled(enabled: Boolean)
 private external fun rndRemovePhoneBack()
+
+private object BrowserActiveTripStorage : ActiveTripSessionStorage {
+    override fun read(identity: String): String? =
+        runCatching { window.sessionStorage.getItem("rndtransit.activeTrip.$identity") }.getOrNull()
+
+    override fun write(identity: String, snapshot: String?) {
+        runCatching {
+            val key = "rndtransit.activeTrip.$identity"
+            if (snapshot == null) window.sessionStorage.removeItem(key)
+            else window.sessionStorage.setItem(key, snapshot)
+        }
+    }
+}
 
 private class PhoneBrowserBackInput : NavigationEventInput() {
     override fun onHasEnabledHandlersChanged(hasEnabledHandlers: Boolean) {
@@ -53,13 +68,13 @@ fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean =
     val headings = remember { browserCompassHeadings() }
     val compassPermission = remember { browserCompassPermissionRequest() }
     val compassLaunch = remember { window.location.hash.substringBefore('?') }
+    val remoteUrl = "${window.location.protocol}//${window.location.hostname}:8081/"
     if (compassLaunch == "#/compass" || compassLaunch == "#/compass/confirm") {
         CompositionLocalProvider(
             LocalBrowserPlatform provides true,
             LocalCompassHeadings provides headings,
             LocalBrowserCompassPermission provides compassPermission,
         ) {
-            val remoteUrl = "${window.location.protocol}//${window.location.hostname}:8081/"
             CompassDeepLink { heading ->
                 val destination = if (compassLaunch == "#/compass/confirm") {
                     "${remoteUrl}#/callback?result=${heading ?: "unavailable"}"
@@ -117,12 +132,16 @@ fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean =
         LocalCompassHeadings provides headings,
         LocalBrowserCompassPermission provides compassPermission,
         LocalBrowserLocationPermissionHint provides permissionHint,
+        LocalActiveTripSessionStorage provides BrowserActiveTripStorage,
         LocalTransitMap provides renderer,
     ) {
         App(
             generationEndpoint = generationEndpoint,
             achievementPreviewsEnabled = achievementPreviewsEnabled,
             reduceMotion = reduceMotion,
+            onCompassTripHeading = if (compassLaunch == "#/compass/trip") {
+                { heading -> window.location.replace("${remoteUrl}#/callback?result=${heading ?: "unavailable"}") }
+            } else null,
         )
     }
 }
