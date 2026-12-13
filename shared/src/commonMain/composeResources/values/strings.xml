@@ -318,6 +318,14 @@
     <string name="location_low_accuracy">Low accuracy</string>
     <string name="compass_waiting_accuracy">Waiting for a more accurate location</string>
     <string name="compass_heading_unavailable">Device heading unavailable</string>
+    <string name="compass_heading_reading_unavailable">Compass heading is unavailable.</string>
+    <string name="compass_low_accuracy">Low compass accuracy</string>
+    <string name="compassremote_title">Continue with CompassRemote?</string>
+    <string name="compassremote_start_trip">Start a randomized trip and share the first compass heading with CompassRemote.</string>
+    <string name="compassremote_keep_trip">Keep your current trip and share the first compass heading with CompassRemote.</string>
+    <string name="compassremote_save_failed">Couldn’t save this trip for CompassRemote. The trip is still open.</string>
+    <string name="compassremote_return">Return to CompassRemote</string>
+    <string name="compass_enable_location">Enable location</string>
     <string name="compass_enable_heading">Enable device heading</string>
     <string name="compass_find_direction">Find your next direction</string>
     <string name="compass_follow_curiosity">Follow your curiosity</string>

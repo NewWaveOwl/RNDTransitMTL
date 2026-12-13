@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.rnd_transit_mtl.View.compass.AutomaticCompassExchange
+import com.example.rnd_transit_mtl.View.compass.BrowserCompassPermissionButton
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.currentStateAsState
 import androidx.lifecycle.ViewModelStore
@@ -97,6 +100,8 @@ import com.example.rnd_transit_mtl.navigation.Router
 import com.example.rnd_transit_mtl.navigation.TripNavigation
 import com.example.rnd_transit_mtl.navigation.backStackConfig
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
+import com.example.rnd_transit_mtl.state.trip.LocalActiveTripSessionStorage
+import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.state.debug.DebugModeState
 import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.SessionTripsStores
@@ -140,6 +145,7 @@ fun App(
     generationRequiresAuth: Boolean = true,
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
+    onCompassTripHeading: ((Double?) -> Unit)? = null,
 ) {
     App(
         authRepository = remember { SupabaseAuthRepository() },
@@ -150,6 +156,7 @@ fun App(
         achievementRepository = remember { SupabaseAchievementRepository(SupabaseBackend.client) },
         achievementPreviewsEnabled = achievementPreviewsEnabled,
         reduceMotion = reduceMotion,
+        onCompassTripHeading = onCompassTripHeading,
     )
 }
 
@@ -163,6 +170,7 @@ internal fun App(
     achievementRepository: AchievementRepository? = null,
     achievementPreviewsEnabled: Boolean = false,
     reduceMotion: Boolean = false,
+    onCompassTripHeading: ((Double?) -> Unit)? = null,
 ) {
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
@@ -197,10 +205,6 @@ internal fun App(
         initialValue = AccountSession.Restoring,
     )
 
-    var continueAsGuest by rememberSaveable {
-        mutableStateOf(false)
-    }
-
     val outbox = remember(tripRepository != null) {
         tripRepository?.let { FinalTripOutbox() }
     }
@@ -214,8 +218,15 @@ internal fun App(
     val guestTransfers = remember(tripRepository != null) {
         tripRepository?.let { GuestTripTransfers() }
     }
-    val guestStore = remember(guestTransfers, sessionStores) {
-        sessionStores.forIdentity("guest").also { guestTransfers?.restoreGuest(it) }
+    val activeTripStorage = LocalActiveTripSessionStorage.current
+    val guestStore = remember(guestTransfers, sessionStores, activeTripStorage) {
+        sessionStores.forIdentity("guest", activeTripStorage).also { guestTransfers?.restoreGuest(it) }
+    }
+    var continueAsGuest by rememberSaveable {
+        mutableStateOf(guestStore.activeTrip != null)
+    }
+    LaunchedEffect(guestStore, activeTripStorage) {
+        if (activeTripStorage != null) sessionStores.saveActiveTrip("guest", guestStore, activeTripStorage)
     }
     LaunchedEffect(guestTransfers, guestStore) {
         if (guestTransfers != null) {
@@ -253,7 +264,7 @@ internal fun App(
         when (val session = accountSession.value) {
             is AccountSession.SignedIn -> {
                 TripHistoryCache.clearInactive(session.userId)
-                sessionStores.clearAccountStores(except = signedIdentity)
+                sessionStores.clearAccountStores(signedIdentity, activeTripStorage)
                 continueAsGuest = false
 //                val owner  = (accountSession.value as AccountSession.SignedIn).userId
 
@@ -265,7 +276,7 @@ internal fun App(
 
             AccountSession.Guest -> {
                 TripHistoryCache.clearInactive()
-                sessionStores.clearAccountStores()
+                sessionStores.clearAccountStores(null, activeTripStorage)
                 lastSignedIdentity = null
             }
 
@@ -305,11 +316,22 @@ internal fun App(
             val paceSpeeds = remember(identity) { PaceSpeedPreference(identity) }
             val pendingPreferences = remember(identity) { PendingPreferences(identity) }
             val tripsStore = remember(sessionStores, identity) {
-                if (identity == "guest") guestStore else sessionStores.forIdentity(identity)
+                if (identity == "guest") guestStore else sessionStores.forIdentity(identity, activeTripStorage)
             }
 
             val owner = (accountSession.value as? AccountSession.SignedIn)
                 ?.userId
+            if (activeTripStorage != null) {
+                LifecycleStartEffect(identity, tripsStore) {
+                    sessionStores.recoverActiveTrip(identity, tripsStore, activeTripStorage)
+                    onStopOrDispose {}
+                }
+            }
+            LaunchedEffect(owner, tripsStore, activeTripStorage) {
+                if (owner != null && activeTripStorage != null) {
+                    sessionStores.saveActiveTrip(identity, tripsStore, activeTripStorage)
+                }
+            }
             val achievements = remember { AchievementUnlockQueue() }
             DisposableEffect(tripsStore, achievements) {
                 tripsStore.onGuestAchievementsEarned = achievements::earned
@@ -492,7 +514,7 @@ internal fun App(
                 Box(Modifier.fillMaxSize()) {
                 val showAccountScreen =
                     accountSession.value !is AccountSession.SignedIn &&
-                        !continueAsGuest
+                        !continueAsGuest && tripsStore.activeTrip == null
 
                 if (
                     accountSession.value == AccountSession.Restoring ||
@@ -509,6 +531,41 @@ internal fun App(
                         },
                     )
                 } else {
+                    var exchangeConfirmed by rememberSaveable { mutableStateOf(false) }
+                    var failedHandoffTrip by remember(tripsStore) { mutableStateOf<TripId?>(null) }
+                    if (onCompassTripHeading != null && !exchangeConfirmed) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { onCompassTripHeading(null) },
+                            title = { Text(stringResource(Res.string.compassremote_title)) },
+                            text = {
+                                Text(stringResource(if (tripsStore.activeTrip == null) {
+                                    Res.string.compassremote_start_trip
+                                } else {
+                                    Res.string.compassremote_keep_trip
+                                }))
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { exchangeConfirmed = true }) { Text(stringResource(Res.string.action_continue)) }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { onCompassTripHeading(null) }) { Text(stringResource(Res.string.action_cancel)) }
+                            },
+                        )
+                    }
+                    if (onCompassTripHeading != null && exchangeConfirmed && failedHandoffTrip == null) {
+                        AutomaticCompassExchange(tripsStore) { heading ->
+                            val active = tripsStore.state.value.activeTrip
+                            if (active == null) {
+                                onCompassTripHeading(null)
+                            } else if (activeTripStorage != null &&
+                                sessionStores.persistHandoffTrip(identity, active, activeTripStorage)
+                            ) {
+                                onCompassTripHeading(heading)
+                            } else {
+                                failedHandoffTrip = active.trip.id
+                            }
+                        }
+                    }
                     val lifecycle = LocalLifecycleOwner.current.lifecycle
                     val lifecycleState by lifecycle.currentStateAsState()
                     val foreground = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
@@ -551,11 +608,24 @@ internal fun App(
                                 loadingError = loadingError,
                                 shakeToOpenCompass = compassShake.enabled,
                                 onShakeToOpenCompassChange = compassShake::updateEnabled,
+                                requestRandomCompassTrip = onCompassTripHeading != null && exchangeConfirmed &&
+                                    failedHandoffTrip == null,
                             )
 
                             // Save status must not reserve a strip below the shared header.
                             val guestStatus = transferStatus
-                            if (guestStatus != null) {
+                            if (failedHandoffTrip != null && failedHandoffTrip == tripsStore.activeTrip?.id) {
+                                Snackbar(
+                                    modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
+                                    action = {
+                                        TextButton(onClick = {
+                                            if (failedHandoffTrip == tripsStore.activeTrip?.id) failedHandoffTrip = null
+                                        }) { Text(stringResource(Res.string.action_retry)) }
+                                    },
+                                ) {
+                                    Text(stringResource(Res.string.compassremote_save_failed))
+                                }
+                            } else if (guestStatus != null) {
                                 Snackbar(
                                     modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
@@ -574,6 +644,11 @@ internal fun App(
                                     Text(stringResource(Res.string.app_sync_failed))
                                 }
                             }
+                        }
+                    }
+                    if (onCompassTripHeading != null && exchangeConfirmed) {
+                        Box(Modifier.align(Alignment.TopCenter)) {
+                            BrowserCompassPermissionButton(visible = true)
                         }
                     }
                     AchievementUnlockOverlay(

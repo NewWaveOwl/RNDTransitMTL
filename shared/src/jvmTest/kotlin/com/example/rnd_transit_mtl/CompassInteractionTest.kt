@@ -93,6 +93,9 @@ class CompassInteractionTest {
             render()
             assertContains(texts(), "Device heading unavailable")
             assertContains(texts(), "Mystery destination")
+            // The active trip is named on the Compass (#134) while its destination stays hidden.
+            assertContains(texts(), trip.title)
+            assertFalse(trip.destination.label in texts())
             assertTrue(hasPointer())
             assertTrue(hasDistance())
 
@@ -107,6 +110,14 @@ class CompassInteractionTest {
             render()
             assertFalse("Device heading unavailable" in texts())
             assertTrue(hasPointer())
+
+            val initialDeviceDirection = pointerDescription()
+            headings.value = CompassHeading(180.0, Clock.System.now().toEpochMilliseconds(), reliable = true, lowAccuracy = true)
+            render()
+            assertContains(texts(), "Low compass accuracy")
+            assertFalse("Device heading unavailable" in texts())
+            assertTrue(pointerDescription()?.endsWith("the top of the screen") == true)
+            assertFalse(initialDeviceDirection == pointerDescription())
 
             headings.value = null
             render()
