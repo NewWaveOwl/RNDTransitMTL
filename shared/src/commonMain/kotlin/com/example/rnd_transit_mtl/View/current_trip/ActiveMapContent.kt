@@ -300,19 +300,25 @@ fun ActiveMapContent(
                     directions()
                     if (directionsLayout != null) Spacer(Modifier.height(PhonePageNavigationClearance))
 
-                    Surface(
-                        modifier = Modifier.padding(ActiveMapBadgePadding),
-                        color = TransitWhite,
-                        shape = RoundedCornerShape(ActiveMapBadgeCornerRadius),
-                    ) {
-                        Text(
-                            stringResource(if (simulationEnabled) Res.string.trip_sample_reference else Res.string.trip_reference, trip.title) +
-                                positionLabel?.let { " · $it" }.orEmpty(),
-                            color = TransitMain,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        )
+                    // The trip sheet owns the live trip name. Only show map-specific status here.
+                    val badge = if (simulationEnabled) {
+                        stringResource(Res.string.trip_sample_reference, trip.title) +
+                            positionLabel?.let { " · $it" }.orEmpty()
+                    } else positionLabel
+                    if (badge != null) {
+                        Surface(
+                            modifier = Modifier.padding(ActiveMapBadgePadding),
+                            color = TransitWhite,
+                            shape = RoundedCornerShape(ActiveMapBadgeCornerRadius),
+                        ) {
+                            Text(
+                                badge,
+                                color = TransitMain,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
                     }
 
                     if (!simulationEnabled) {
