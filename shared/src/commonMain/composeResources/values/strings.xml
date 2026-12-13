@@ -8,7 +8,7 @@
     <string name="settings_saving">Saving…</string>
     <string name="settings_save_changes">Save changes</string>
     <string name="settings_changes_saved">Changes saved.</string>
-    <string name="settings_save_failed">Couldn’t save your changes. Check your connection and try again.</string>
+    <string name="settings_save_failed">Couldn’t save to your account. Your speeds are kept on this device. Check your connection and try again.</string>
     <string name="settings_guest_sign_in_hint">Sign in to manage account settings.</string>
     <string name="settings_sign_in">Sign in</string>
     <string name="settings_shake_to_open_compass">Shake to open Compass</string>
@@ -20,6 +20,7 @@
     <string name="settings_language_system">System default</string>
     <string name="settings_walking_speed">Walking speed</string>
     <string name="settings_dash_speed">Dash/running</string>
+    <string name="settings_speed_range">Enter speeds from %1$s to %2$s.</string>
     <string name="settings_distance_unit">Distance units</string>
 
     <!-- Unit symbols -->

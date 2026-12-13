@@ -101,7 +101,9 @@ internal fun SettingsContent(
             onUsernameChange,
             onNewPasswordChange,
             onOpenTripPreferences,
-            onSave
+            onSave,
+            onWalkSpeedChange,
+            onDashSpeedChange,
         )
         return
     }

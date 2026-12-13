@@ -114,6 +114,8 @@ import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import com.example.rnd_transit_mtl.ui.units.DistanceUnitPreference
+import com.example.rnd_transit_mtl.data.preferences.LocalPaceSpeeds
+import com.example.rnd_transit_mtl.data.preferences.PaceSpeedPreference
 import com.example.rnd_transit_mtl.ui.units.ProvideDistanceUnit
 
 private data class TransportData(
@@ -165,6 +167,7 @@ internal fun App(
     // Built before any text is composed: it applies the saved language.
     val language = remember { LanguagePreference() }
     val distanceUnit = remember { DistanceUnitPreference() }
+    val paceSpeeds = remember { PaceSpeedPreference() }
     val compassSound = remember { CompassSoundPreference() }
     val playCompassSound = if (compassSound.enabled) rememberCompassSound() else ({})
 
@@ -423,11 +426,13 @@ internal fun App(
             LaunchedEffect(accountRepository) {
                 try {
                     accountRepository?.ensureAccount()
-                    // The account's saved unit and language replace this device's,
+                    // The account's saved unit, language and speeds replace this device's,
                     // once per sign-in so later refreshes don't undo unsaved changes.
+                    // Speeds whose account save failed stay until the next successful save.
                     accountRepository?.loadedAccount?.value?.preferences?.let { saved ->
                         saved.distanceUnit?.let(distanceUnit::update)
                         saved.language?.let(language::update)
+                        paceSpeeds.applyAccount(saved.walkSpeedKmh, saved.dashSpeedKmh)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -452,6 +457,7 @@ internal fun App(
             val compassFeedback = remember(tripsStore, feedbackTripId) { feedbackTripId?.let(::CompassTripFeedback) }
             CompositionLocalProvider(
                 LocalCompassSoundPreference provides compassSound,
+                LocalPaceSpeeds provides paceSpeeds,
                 LocalCompassSound provides playCompassSound,
                 LocalCompassTripFeedback provides compassFeedback,
                 LocalDebugModeState provides debugMode,

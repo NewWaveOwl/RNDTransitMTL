@@ -1,4 +1,5 @@
 package com.example.rnd_transit_mtl.View.settings
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.WalkPaceSetting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,7 +24,8 @@ import com.example.rnd_transit_mtl.View.settings.SettingsContent.CompassSoundSet
 
 @Composable
 internal fun WebSettingsContent(state: SettingsUIState,password: String,
-    onName: (String) -> Unit,onPassword: (String) -> Unit,onPlanner: () -> Unit,onSave: () -> Unit) {
+    onName: (String) -> Unit,onPassword: (String) -> Unit,onPlanner: () -> Unit,onSave: () -> Unit,
+    onWalkSpeed: (Double?) -> Unit = {},onDashSpeed: (Double?) -> Unit = {}) {
     val nav = LocalNavigator.current
     val session = LocalAccountSession.current as? AccountSession.SignedIn
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
@@ -44,7 +46,9 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,
                     onPassword,
                     isPassword = true
                 )
-                Button(onClick = onSave,enabled = state.username.isNotBlank() && state.saveStatus != SaveStatus.Saving) { Text(stringResource(if(state.saveStatus == SaveStatus.Saving) Res.string.settings_saving else Res.string.settings_save_changes)) }
+                HorizontalDivider()
+                WalkPaceSetting(state.walkSpeedKmh,onWalkSpeed,state.dashSpeedKmh,onDashSpeed)
+                Button(onClick = onSave,enabled = state.username.isNotBlank() && state.speedsValid && state.saveStatus != SaveStatus.Saving) { Text(stringResource(if(state.saveStatus == SaveStatus.Saving) Res.string.settings_saving else Res.string.settings_save_changes)) }
                 if(state.saveStatus == SaveStatus.Saved) Text(stringResource(Res.string.settings_changes_saved))
                 if(state.saveStatus == SaveStatus.Failed) Text(stringResource(Res.string.settings_save_failed),color = MaterialTheme.colorScheme.error)
                 HorizontalDivider()

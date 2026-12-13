@@ -57,6 +57,24 @@ class BackendTripGeneratorTest {
     }
 
     @Test
+    fun theSavedWalkingSpeedIsSentOnlyWhenSet() = runTest {
+        for ((preference, sent) in listOf(input to null, input.copy(walkingPreference = "Dash", walkSpeedKmh = 9.5) to 9.5)) {
+            val result = BackendTripGenerator(post = { body, _ ->
+                val request = Json.parseToJsonElement(body).jsonObject
+                assertEquals(sent?.let(::JsonPrimitive), request["walkingSpeedKmh"])
+                response()
+            }).generate(preference, modes, emptySet())
+            assertIs<TripGenerationResult.Success>(result)
+        }
+        for (invalid in listOf(0.5, 31.0)) {
+            assertIs<TripGenerationResult.InvalidInput>(
+                BackendTripGenerator(post = { _, _ -> fail("An out-of-range speed reached the server") })
+                    .generate(input.copy(walkingPreference = "Walk", walkSpeedKmh = invalid), modes, emptySet())
+            )
+        }
+    }
+
+    @Test
     fun fixedDestinationIsSentAndValidatedWithoutChangingTheInputOrigin() = runTest {
         val fixed = input.copy(destinationPlace = destination, compareModes = true)
         var failure: Exception? = null

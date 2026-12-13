@@ -8,7 +8,7 @@
     <string name="settings_saving">Enregistrement…</string>
     <string name="settings_save_changes">Enregistrer</string>
     <string name="settings_changes_saved">Modifications enregistrées.</string>
-    <string name="settings_save_failed">Impossible d’enregistrer vos modifications. Vérifiez votre connexion et réessayez.</string>
+    <string name="settings_save_failed">Impossible d’enregistrer dans votre compte. Vos vitesses sont gardées sur cet appareil. Vérifiez votre connexion et réessayez.</string>
     <string name="settings_guest_sign_in_hint">Connectez-vous pour gérer les paramètres du compte.</string>
     <string name="settings_sign_in">Se connecter</string>
     <string name="settings_shake_to_open_compass">Secouer pour ouvrir la boussole</string>
@@ -20,6 +20,7 @@
     <string name="settings_language_system">Langue de l’appareil</string>
     <string name="settings_walking_speed">Vitesse de marche</string>
     <string name="settings_dash_speed">Foncer/course</string>
+    <string name="settings_speed_range">Entrez des vitesses de %1$s à %2$s.</string>
     <string name="settings_distance_unit">Unités de distance</string>
 
     <!-- Unit symbols -->

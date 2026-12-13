@@ -4,6 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.rnd_transit_mtl.data.accounts.IAccountRepository
 import com.example.rnd_transit_mtl.data.authentication.AuthRepository
+import com.example.rnd_transit_mtl.data.preferences.DEFAULT_DASH_SPEED_KMH
+import com.example.rnd_transit_mtl.data.preferences.DEFAULT_WALK_SPEED_KMH
+import com.example.rnd_transit_mtl.data.preferences.PaceSpeedPreference
+import com.example.rnd_transit_mtl.data.preferences.SPEED_RANGE_KMH
 import com.example.rnd_transit_mtl.data.remote.dto.AccountDto
 import com.example.rnd_transit_mtl.model.Accounts.UserPreferences
 import com.example.rnd_transit_mtl.ui.language.AppLanguage
@@ -19,12 +23,6 @@ import kotlinx.coroutines.launch
 
 internal enum class SaveStatus { Idle, Saving, Saved, Failed }
 
-internal const val DEFAULT_WALK_SPEED_KMH = 4.8
-internal const val DEFAULT_DASH_SPEED_KMH = 6.8
-
-/** Walk and dash speeds Settings accepts, in km/h. */
-internal val SPEED_RANGE_KMH = 1.0..30.0
-
 internal data class SettingsUIState(
     val displayName: String = "",
     val username: String = "",
@@ -39,26 +37,40 @@ internal data class SettingsUIState(
         get() = walkSpeedKmh?.let { it in SPEED_RANGE_KMH } == true && dashSpeedKmh?.let { it in SPEED_RANGE_KMH } == true
 }
 
+/**
+ * @param paceSpeeds This device's walk and dash speeds: the form starts from them, and Save
+ * writes them here before the account, so a failed account save doesn't lose them.
+ */
 internal class SettingsViewModel(
     private val accountRepository: IAccountRepository,
     private val authRepository: AuthRepository,
+    private val paceSpeeds: PaceSpeedPreference? = null,
 ) : ViewModel() {
 
-    private val mutableState = MutableStateFlow(SettingsUIState())
+    private val mutableState = MutableStateFlow(
+        SettingsUIState(
+            walkSpeedKmh = paceSpeeds?.walkSpeedKmh ?: DEFAULT_WALK_SPEED_KMH,
+            dashSpeedKmh = paceSpeeds?.dashSpeedKmh ?: DEFAULT_DASH_SPEED_KMH,
+        )
+    )
     val state = mutableState.asStateFlow()
 
     val account = accountRepository.loadedAccount;
 
-    /** Fill the form once from the first loaded account, so later edits aren't overwritten. */
+    /**
+     * Fill the form once from the first loaded account, so later edits aren't overwritten.
+     * Speeds this device couldn't save to the account last time win over the account's.
+     */
     init {
         viewModelScope.launch {
             val loaded = accountRepository.loadedAccount.filterNotNull().first()
             val preferences = loaded.preferences
+            val keepDeviceSpeeds = paceSpeeds?.pendingSync == true
             mutableState.update {
                 it.copy(
                     username = loaded.username,
-                    walkSpeedKmh = preferences?.walkSpeedKmh ?: it.walkSpeedKmh,
-                    dashSpeedKmh = preferences?.dashSpeedKmh ?: it.dashSpeedKmh,
+                    walkSpeedKmh = if (keepDeviceSpeeds) it.walkSpeedKmh else preferences?.walkSpeedKmh ?: it.walkSpeedKmh,
+                    dashSpeedKmh = if (keepDeviceSpeeds) it.dashSpeedKmh else preferences?.dashSpeedKmh ?: it.dashSpeedKmh,
                 )
             }
         }
@@ -83,6 +95,9 @@ internal class SettingsViewModel(
     /**
      * Saves the username and preferences, then the new password if one was typed.
      *
+     * The speeds are saved on this device first and marked as waiting for the account;
+     * the mark is cleared once the account has them.
+     *
      * The outcome is reported through [SettingsUIState.saveStatus]; a row that
      * wasn't updated (e.g. blocked by RLS) counts as a failure, not a success.
      *
@@ -95,8 +110,9 @@ internal class SettingsViewModel(
         mutableState.update { it.copy(saveStatus = SaveStatus.Saving) }
 
         viewModelScope.launch {
+            val form = state.value
+            paceSpeeds?.update(form.walkSpeedKmh, form.dashSpeedKmh, pendingSync = true)
             val status = try {
-                val form = state.value
                 val preferences = (account.value?.preferences ?: UserPreferences()).copy(
                     distanceUnit = distanceUnit,
                     language = language,
@@ -104,6 +120,7 @@ internal class SettingsViewModel(
                     dashSpeedKmh = form.dashSpeedKmh,
                 )
                 val updated = accountRepository.updateAccount(AccountDto(form.username, preferences))
+                if (updated) paceSpeeds?.markSynced()
                 if (updated && newPassword.isNotEmpty()) authRepository.changePassword(newPassword)
                 if (updated) SaveStatus.Saved else SaveStatus.Failed
             } catch (cancelled: CancellationException) {
