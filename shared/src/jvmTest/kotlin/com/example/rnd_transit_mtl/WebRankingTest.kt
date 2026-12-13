@@ -37,11 +37,11 @@ class WebRankingTest {
         try {
             render()
             assertNotNull(find("RiderName"))
-            select("achievements")
+            select("Achievements")
             assertNotNull(find("LongNickname123 (you)"))
             assertNull(find("RiderName"))
-            select("metro")
-            assertNotNull(find("no scores in this category yet."))
+            select("Metro")
+            assertNotNull(find("No scores in this category yet."))
         } finally {
             scene.close()
         }

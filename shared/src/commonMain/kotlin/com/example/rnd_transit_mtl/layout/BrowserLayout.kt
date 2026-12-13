@@ -253,7 +253,7 @@ internal fun WebEmptyTripContent(onOpenMap: () -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(Res.string.title_current_trip), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.title_current_trip).lowercase(), fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(Res.string.nav_no_trip_started))
         Button(onClick = onOpenMap) { Text(stringResource(Res.string.nav_open_map)) }
     }

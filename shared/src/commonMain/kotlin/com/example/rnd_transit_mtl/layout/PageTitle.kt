@@ -25,7 +25,7 @@ import rnd_transit_mtl.shared.generated.resources.*
 @Composable
 internal fun PhonePageHeading(title: String) {
     Text(
-        title, color = com.example.rnd_transit_mtl.ui.theme.TransitComplementary,
+        if (LocalBrowserPlatform.current) title.lowercase() else title, color = com.example.rnd_transit_mtl.ui.theme.TransitComplementary,
         fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
     )
 }
@@ -46,7 +46,7 @@ internal fun PageTitle(
     browserTitle: String = title,
 ) {
     if (LocalBrowserLayout.current) {
-        Text(browserTitle,
+        Text(browserTitle.lowercase(),
             color = com.example.rnd_transit_mtl.ui.theme.TransitComplementary, fontSize = 39.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             modifier = Modifier.fillMaxWidth().background(TransitWhite).padding(24.dp))
@@ -75,7 +75,7 @@ internal fun PageTitle(
         }
 
         Text(
-            text = title,
+            text = if (LocalBrowserPlatform.current) title.lowercase() else title,
             color = if (highlighted) TransitMain else TransitWhite,
             fontSize = (
                     if (highlighted) 40.sp else 26.sp

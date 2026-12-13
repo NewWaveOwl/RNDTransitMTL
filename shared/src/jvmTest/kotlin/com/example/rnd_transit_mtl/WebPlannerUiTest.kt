@@ -42,23 +42,23 @@ class WebPlannerUiTest {
         try {
             render()
             val fields = nodes().filter { it.config.getOrNull(SemanticsActions.SetText) != null }
-            assertEquals(listOf("time available"), fields.flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() })
-            edit("time available","37")
+            assertEquals(listOf("Time available"), fields.flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() })
+            edit("Time available","37")
             assertEquals(37,minutes)
-            edit("time available","9999")
-            assertEquals("37",value("time available"))
+            edit("Time available","9999")
+            assertEquals("37",value("Time available"))
             val preset = nodes().first { it.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "60 min" } == true }
             scene.sendPointerEvent(PointerEventType.Press,preset.boundsInRoot.center)
             scene.sendPointerEvent(PointerEventType.Release,preset.boundsInRoot.center)
             render()
-            assertEquals(60,minutes); assertEquals("60",value("time available"))
-            val duration = input("time available")
+            assertEquals(60,minutes); assertEquals("60",value("Time available"))
+            val duration = input("Time available")
             scene.sendPointerEvent(PointerEventType.Press,duration.boundsInRoot.center)
             scene.sendPointerEvent(PointerEventType.Release,duration.boundsInRoot.center)
             render()
-            input("time available").config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("37"))
+            input("Time available").config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("37"))
             render()
-            val go = nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("generate trip") == true }
+            val go = nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Generate trip") == true }
             scene.sendPointerEvent(PointerEventType.Press,go.boundsInRoot.center)
             scene.sendPointerEvent(PointerEventType.Release,go.boundsInRoot.center)
             render()
