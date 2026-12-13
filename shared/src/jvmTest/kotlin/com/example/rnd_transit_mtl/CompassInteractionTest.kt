@@ -93,6 +93,9 @@ class CompassInteractionTest {
             render()
             assertContains(texts(), "Device heading unavailable")
             assertContains(texts(), "Mystery destination")
+            // The active trip is named on the Compass (#134) while its destination stays hidden.
+            assertContains(texts(), trip.title)
+            assertFalse(trip.destination.label in texts())
             assertTrue(hasPointer())
             assertTrue(hasDistance())
 
