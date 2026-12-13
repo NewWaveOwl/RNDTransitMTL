@@ -219,7 +219,8 @@
     <string name="minutes_increase">Increase planned time by one minute</string>
     <string name="minutes_decrease">Decrease planned time by one minute</string>
     <string name="minutes_description">Planned time: %1$s. Drag up to increase or down to decrease.</string>
-    <string name="bike_speed">Biking speed</string>
+    <string name="bike_speed_with_unit">Biking speed - %1$s</string>
+    <string name="bike_speed_pace">%1$s - %2$s</string>
     <string name="bike_pace_slow">slow</string>
     <string name="bike_pace_normal">normal</string>
     <string name="bike_pace_steady">steady</string>

@@ -1,5 +1,8 @@
 package com.example.rnd_transit_mtl.View.main.components
 
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +39,15 @@ private val BikePaceBadgeHeight = 63.dp
 private val BikePaceBadgeWidthFraction = 147f / 332f
 private val BikePaceBadgeCornerRadius = 18.dp
 private val BikePaceBadgeTextBottomPadding = 8.dp
+private val BikePaceBadgeTextHorizontalPadding = 8.dp
+/** The part of the badge below the slider, where its text must fit. */
+private val BikePaceBadgeTextHeight =
+    BikePaceBadgeHeight - (BikeSpeedSliderHeight - BikePaceBadgeTopOffset) - BikePaceBadgeTextBottomPadding
+private val BikePaceBadgeMinFontSize = 6.sp
+private val BikeRangeLabelSpacing = 12.dp
+
+/** Keeps a unit such as "km/h" on one line; otherwise a line may break after its slash. */
+private fun String.keptTogether() = replace("/", "\u2060/\u2060")
 
 /** Cycling speed preference using the attraction slider's fill and gesture behavior.
  * @param speedKmh Selected whole-number speed in km/h.
@@ -50,7 +62,7 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
     Column(Modifier.fillMaxWidth().background(TransitComplementary)
         .padding(horizontal = BikePanelHorizontalPadding * scale, vertical = BikePanelVerticalPadding * scale),
         verticalArrangement = Arrangement.spacedBy(BikePanelContentSpacing * scale)) {
-        Text(stringResource(Res.string.bike_speed), color = TransitWhite, fontSize = 20.sp * scale,
+        Text(stringResource(Res.string.bike_speed_with_unit, units.speedSymbol.keptTogether()), color = TransitWhite, fontSize = 20.sp * scale,
             lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold)
         Box(Modifier.fillMaxWidth().height(BikeSliderWithPaceHeight * scale)) {
             // Draw the badge first: the slider covers its upper portion, as in PROPER_BIKE_BOXSLIDER.
@@ -60,26 +72,37 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
                 .background(Brush.horizontalGradient(listOf(TransitMain, TransitSelected))),
                 contentAlignment = Alignment.BottomCenter) {
                 val pace = MainPlannerViewModel.bikePaceLabel(speedKmh)
-                Text(stringResource(when (pace) {
+                val paceText = stringResource(when (pace) {
                     "Slow" -> Res.string.bike_pace_slow
                     "Steady" -> Res.string.bike_pace_steady
                     "Fast" -> Res.string.bike_pace_speedy
                     else -> Res.string.bike_pace_normal
-                }), color = TransitWhite,
-                    fontSize = 20.sp * scale, lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = BikePaceBadgeTextBottomPadding * scale))
+                })
+                // Shrinks from 20 sp so the whole "32 - speedy" fits, even with large system text.
+                Text(stringResource(Res.string.bike_speed_pace, units.speedNumber(speedKmh.toDouble()), paceText), color = TransitWhite,
+                    // The line height follows the shrunk font, so a smaller size really is shorter.
+                    fontWeight = FontWeight.Bold, lineHeight = 1.2.em, textAlign = TextAlign.Center, maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = BikePaceBadgeMinFontSize, maxFontSize = 20.sp * scale),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = BikePaceBadgeTextHorizontalPadding * scale)
+                        .padding(bottom = BikePaceBadgeTextBottomPadding * scale)
+                        .height(BikePaceBadgeTextHeight * scale)
+                        .wrapContentHeight(Alignment.CenterVertically))
             }
             IntensitySlider(scale, speedKmh.toFloat(), { if (it.isFinite()) onSpeedChange(it.roundToInt()) },
                 modifier = Modifier.fillMaxWidth().height(BikeSpeedSliderHeight * scale),
                 valueRange = MainPlannerViewModel.MIN_BIKE_SPEED_KMH.toFloat()..MainPlannerViewModel.MAX_BIKE_SPEED_KMH.toFloat(),
                 label = stringResource(if (miles) Res.string.bike_speed_slider_mph else Res.string.bike_speed_slider),
-                valueText = units.speedNumber(speedKmh.toDouble()), enabled = enabled,
+                valueText = "", enabled = enabled,
                 valueFontSizeSp = 26f, roundFilledEnd = true, trackColor = TransitWhite)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(Res.string.bike_slow_range, units.speed(MainPlannerViewModel.MIN_BIKE_SPEED_KMH.toDouble())), color = TransitWhite, fontSize = 13.sp * scale)
-            Text(stringResource(Res.string.bike_fast_range, units.speed(MainPlannerViewModel.MAX_BIKE_SPEED_KMH.toDouble())), color = TransitWhite, fontSize = 13.sp * scale)
+        // Each label gets half the row, so with large text they wrap instead of running into each other.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(BikeRangeLabelSpacing * scale)) {
+            fun bound(kmh: Int) = "${units.speedNumber(kmh.toDouble())}\u00A0${units.speedSymbol.keptTogether()}"
+            Text(stringResource(Res.string.bike_slow_range, bound(MainPlannerViewModel.MIN_BIKE_SPEED_KMH)), color = TransitWhite,
+                fontSize = 13.sp * scale, modifier = Modifier.weight(1f))
+            Text(stringResource(Res.string.bike_fast_range, bound(MainPlannerViewModel.MAX_BIKE_SPEED_KMH)), color = TransitWhite,
+                fontSize = 13.sp * scale, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
     }
 }

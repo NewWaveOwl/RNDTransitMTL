@@ -219,7 +219,8 @@
     <string name="minutes_increase">Augmenter le temps prévu d’une minute</string>
     <string name="minutes_decrease">Diminuer le temps prévu d’une minute</string>
     <string name="minutes_description">Temps prévu : %1$s. Glissez vers le haut pour augmenter ou vers le bas pour diminuer.</string>
-    <string name="bike_speed">Vitesse à vélo</string>
+    <string name="bike_speed_with_unit">Vitesse à vélo - %1$s</string>
+    <string name="bike_speed_pace">%1$s - %2$s</string>
     <string name="bike_pace_slow">lent</string>
     <string name="bike_pace_normal">normal</string>
     <string name="bike_pace_steady">régulier</string>

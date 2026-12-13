@@ -70,3 +70,25 @@ student.
 | Outcome | Preferences screen finished; distances and speeds follow the km/mi choice; preferences saved to the account. PR to `main`. |
 | Productivity / learning reflection | [Student reflection needed] |
 
+## M4B-A4 - Bike speed shown in the pace badge, with the unit in the heading (#129)
+
+**Contributor:** Caio
+**Date:** 2026-12-13
+**Conversation(s):** Claude Code sessions `b9234303-dc67-4ecf-9daa-44aca11791e5` and `027b8114-7b15-4989-854a-56b9dcc4971b`; [Conversation link needed]
+**Decision record / full prompts:** [M4B-A4](ML4B-AI-Decision-Log.md#m4b-a4---bike-speed-shown-in-the-pace-badge-with-the-unit-in-the-heading-129)
+
+| Field | Student record |
+| --- | --- |
+| Challenge addressed / context | The bike speed number inside the slider did not fit at the end of the track (#129). |
+| AI(s) used | Claude Code (Claude Opus 5.5), no subagents. |
+| Techniques deliberately used | None as a technique: questions to locate code and understand the unit setting, then a request to commit and open the PR. |
+| Iterations | Four prompts: find the slider, create the branch, ask where km/mi applies, commit and open the PR. |
+| Debugging / refinement | None by the AI on the design. One existing test was updated for the new heading and badge text. |
+| Failed / rejected approaches | None. |
+| Strategy changes | The student chose to include the km/mi branch so the unit shown follows the setting. |
+| Verification | Agent-run: full JVM tests pass; all platform builds pass; new `BikeSpeedPanelUnitTest`. Device check pending. |
+| Code impact | **0% AI / 100% human (student statement).** Factual: the student's change is 3 lines in `BikeSpeedPanel.kt`. The AI made the merge with #127, the two unit-aware strings, one test update and one new test. |
+| Time | [Student estimate needed] |
+| Outcome | Speed shown in the pace badge and unit in the heading, both following km/mi. PR to `main`. |
+| Productivity / learning reflection | [Student reflection needed] |
+
