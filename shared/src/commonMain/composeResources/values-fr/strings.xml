@@ -319,6 +319,14 @@
     <string name="location_low_accuracy">Précision faible</string>
     <string name="compass_waiting_accuracy">En attente d’une position plus précise</string>
     <string name="compass_heading_unavailable">Orientation de l’appareil indisponible</string>
+    <string name="compass_heading_reading_unavailable">L’orientation de la boussole est indisponible.</string>
+    <string name="compass_low_accuracy">Précision de la boussole faible</string>
+    <string name="compassremote_title">Continuer avec CompassRemote ?</string>
+    <string name="compassremote_start_trip">Lancer un trajet au hasard et partager la première orientation de la boussole avec CompassRemote.</string>
+    <string name="compassremote_keep_trip">Garder votre trajet en cours et partager la première orientation de la boussole avec CompassRemote.</string>
+    <string name="compassremote_save_failed">Impossible d’enregistrer ce trajet pour CompassRemote. Le trajet est toujours ouvert.</string>
+    <string name="compassremote_return">Retour à CompassRemote</string>
+    <string name="compass_enable_location">Activer la localisation</string>
     <string name="compass_enable_heading">Activer l’orientation de l’appareil</string>
     <string name="compass_find_direction">Trouvez votre prochaine direction</string>
     <string name="compass_follow_curiosity">Suivez votre curiosité</string>

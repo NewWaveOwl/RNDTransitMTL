@@ -12,6 +12,7 @@ class CompassFeedbackTrackerTest {
     fun alignmentWrapsAndRearmsOnlyAfterLeavingTheWiderAngle() {
         val tracker = CompassFeedbackTracker()
         assertNull(tracker.update(CompassState.Direction(150.0, 0f, northUp = true)))
+        assertNull(tracker.update(direction(150.0, 0f).copy(lowHeadingAccuracy = true)))
         assertEquals(CompassFeedbackEvent.Aligned, tracker.update(direction(150.0, 350f)))
         assertNull(tracker.update(direction(150.0, 15f)))
         assertNull(tracker.update(CompassState.Direction(150.0, 180f, northUp = true)))

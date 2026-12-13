@@ -161,6 +161,8 @@ class ReturnFlowIntegrationTest {
             assertNotEquals(host.original.id, returning.id)
             assertEquals(host.original.origin, returning.destination)
             assertEquals(host.original, host.store.findCompleted(host.original.id))
+            // The return trip has its own generic title; "You're back" must name the outbound trip instead.
+            assertNotEquals(host.original.title, returning.title)
             assertTrue(host.has("Returning to your start"))
             host.scrollPanelToBottom()
             host.click("I'm back at the start")
@@ -168,10 +170,9 @@ class ReturnFlowIntegrationTest {
             assertNull(host.store.activeTrip)
             assertEquals(2, host.store.completedTrips.size)
             assertTrue(host.has("You're back at the start!"))
-            assertTrue(
-                host.has("${host.original.title} is saved. Would you like to review your adventure?") ||
-                    host.has("${host.original.title} finished"),
-            )
+            assertTrue(host.has("${host.original.title} is saved. Would you like to review your adventure?"))
+            assertFalse(host.has("${returning.title} finished"))
+            assertFalse(host.has("${returning.title} is saved. Would you like to review your adventure?"))
             host.click("Trip Review")
             assertEquals(host.original.id, assertIs<TripReviewScreenKey>(host.navigator.current).tripId)
             assertEquals(host.original, host.store.findCompleted(host.original.id))

@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.rnd_transit_mtl.View.compass.CompassDeepLink
 import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
 import com.example.rnd_transit_mtl.View.compass.LocalBrowserCompassPermission
 import com.example.rnd_transit_mtl.View.compass.browserCompassHeadings
@@ -21,10 +22,13 @@ import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
+import com.example.rnd_transit_mtl.state.trip.ActiveTripSessionStorage
+import com.example.rnd_transit_mtl.state.trip.LocalActiveTripSessionStorage
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.TransitMapData
 import kotlinx.coroutines.delay
 import rnd_transit_mtl.shared.generated.resources.*
+import kotlinx.browser.window
 
 private typealias BrowserFix = (Double, Double, Double, Double, Double) -> Unit
 private external fun rndIsPhoneBrowser(): Boolean
@@ -35,6 +39,22 @@ private external fun rndClearLocation(watch: Int)
 private external fun rndInstallPhoneBack(onBack: () -> Unit)
 private external fun rndSetPhoneBackEnabled(enabled: Boolean)
 private external fun rndRemovePhoneBack()
+
+private object BrowserActiveTripStorage : ActiveTripSessionStorage {
+    override fun read(identity: String): String? =
+        runCatching { window.sessionStorage.getItem("rndtransit.activeTrip.$identity") }.getOrNull()
+
+    override fun write(identity: String, snapshot: String?) {
+        runCatching {
+            val key = "rndtransit.activeTrip.$identity"
+            if (snapshot == null) window.sessionStorage.removeItem(key)
+            else window.sessionStorage.setItem(key, snapshot)
+        }
+    }
+
+    override fun persistHandoff(identity: String, snapshot: String): Boolean =
+        runCatching { window.sessionStorage.setItem("rndtransit.activeTrip.$identity", snapshot) }.isSuccess
+}
 
 private class PhoneBrowserBackInput : NavigationEventInput() {
     override fun onHasEnabledHandlersChanged(hasEnabledHandlers: Boolean) {
@@ -47,10 +67,32 @@ private class PhoneBrowserBackInput : NavigationEventInput() {
 internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -> Unit)?
 
 @Composable
-fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean = false, reduceMotion: Boolean = false) {
+fun BrowserApp(
+    generationEndpoint: String,
+    achievementPreviewsEnabled: Boolean = false,
+    reduceMotion: Boolean = false,
+    compassRemoteOrigin: String? = null,
+) {
     val location = remember { BrowserLocation() }
     val headings = remember { browserCompassHeadings() }
     val compassPermission = remember { browserCompassPermissionRequest() }
+    val compassLaunch = remember { window.location.hash.substringBefore('?') }
+    val remoteUrl = compassRemoteOrigin?.let { "${it.trimEnd('/')}/" }
+    if (remoteUrl != null && (compassLaunch == "#/compass" || compassLaunch == "#/compass/confirm")) {
+        CompositionLocalProvider(
+            LocalBrowserPlatform provides true,
+            LocalCompassHeadings provides headings,
+            LocalBrowserCompassPermission provides compassPermission,
+        ) {
+            CompassDeepLink { heading ->
+                val destination = if (compassLaunch == "#/compass/confirm") {
+                    "${remoteUrl}#/callback?result=${heading ?: "unavailable"}"
+                } else remoteUrl
+                window.location.replace(destination)
+            }
+        }
+        return
+    }
     val phoneBrowser = remember { rndIsPhoneBrowser() }
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     DisposableEffect(phoneBrowser, dispatcher) {
@@ -98,12 +140,16 @@ fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean =
         LocalCompassHeadings provides headings,
         LocalBrowserCompassPermission provides compassPermission,
         LocalBrowserLocationPermissionHint provides permissionHint,
+        LocalActiveTripSessionStorage provides BrowserActiveTripStorage,
         LocalTransitMap provides renderer,
     ) {
         App(
             generationEndpoint = generationEndpoint,
             achievementPreviewsEnabled = achievementPreviewsEnabled,
             reduceMotion = reduceMotion,
+            onCompassTripHeading = if (remoteUrl != null && compassLaunch == "#/compass/trip") {
+                { heading -> window.location.replace("${remoteUrl}#/callback?result=${heading ?: "unavailable"}") }
+            } else null,
         )
     }
 }
