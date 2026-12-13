@@ -36,10 +36,11 @@ internal data class WildExploration(
     @OptIn(ExperimentalUuidApi::class)
     fun withTripId(): WildExploration = if (tripId == null) copy(tripId = TripId(Uuid.random().toString())) else this
 
-    fun asTrip(fallbackMinutes: Int, fallbackPace: String, now: Long): Trip {
+    /** @param speedKmh The user's speed for this pace from Settings; null uses the standard pace speed. */
+    fun asTrip(fallbackMinutes: Int, fallbackPace: String, now: Long, speedKmh: Double? = null): Trip {
         val walk = TransportId("walk")
         val pace = walkingPreference ?: fallbackPace
-        val kilometresPerHour = when (pace) {
+        val kilometresPerHour = speedKmh ?: when (pace) {
             "Dash" -> 6.8
             "Walk" -> 4.8
             else -> 3.0

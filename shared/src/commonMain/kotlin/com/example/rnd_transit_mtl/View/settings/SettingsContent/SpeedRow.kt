@@ -116,6 +116,18 @@ private fun speedText(speedKmh: Double?, unit: DistanceUnit): String {
     return if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
 }
 
+/**
+ * A range bound in [unit] at the box's one-decimal precision, rounded inwards so that typing
+ * it back gives a speed inside the range: 30 km/h shows as "18.6" mph, 1 km/h as "0.7" mph.
+ *
+ * @param lower Whether this is the lowest allowed speed (rounded up) or the highest (rounded down).
+ */
+internal fun speedBoundText(boundKmh: Double, unit: DistanceUnit, lower: Boolean): String {
+    val tenths = unit.fromKilometres(boundKmh) * 10
+    val rounded = if (lower) kotlin.math.ceil(tenths - 1e-9).toLong() else kotlin.math.floor(tenths + 1e-9).toLong()
+    return if (rounded % 10 == 0L) "${rounded / 10}" else "${rounded / 10}.${rounded % 10}"
+}
+
 /** The typed speed in km/h, or null when [text] isn't a number. */
-private fun parseSpeedKmh(text: String, unit: DistanceUnit): Double? =
+internal fun parseSpeedKmh(text: String, unit: DistanceUnit): Double? =
     text.replace(',', '.').toDoubleOrNull()?.let(unit::toKilometres)

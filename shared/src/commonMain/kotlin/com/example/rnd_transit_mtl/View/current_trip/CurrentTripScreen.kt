@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.View.current_trip
 
+import com.example.rnd_transit_mtl.data.preferences.LocalPaceSpeeds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -124,6 +125,7 @@ fun CurrentTripScreen(
 
     val backend = LocalBackendTripGenerator.current
     val cloudTrips = LocalCloudTrips.current
+    val paceSpeeds = LocalPaceSpeeds.current
     val returnModel = viewModel(key = "trip-return:${trip.id.value}") {
         ReturnTripViewModel(tripsStore, trip.id, generate = { input, existingIds ->
             backend?.generate(
@@ -134,7 +136,7 @@ fun CurrentTripScreen(
                 ?: TripGenerationResult.RoutingUnavailable(
                     textReturnNotConfigured,
                 )
-        })
+        }, paceSpeeds = paceSpeeds)
     }
     val returnState by returnModel.state.collectAsStateWithLifecycle()
     val phoneLayout = !LocalBrowserLayout.current

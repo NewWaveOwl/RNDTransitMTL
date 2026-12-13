@@ -64,6 +64,8 @@ internal fun GuestSettingsContent(
 
             AppUnitSetting()
 
+            DeviceWalkPaceSetting()
+
             LanguageSetting()
             Text(
                 stringResource(Res.string.settings_guest_sign_in_hint),

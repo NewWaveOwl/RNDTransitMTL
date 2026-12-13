@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.View.main
 
+import com.example.rnd_transit_mtl.data.preferences.PaceSpeedPreference
 import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
@@ -55,6 +56,7 @@ internal sealed interface PreparedTripGeneration {
  * @param suggestTitle Resolves the next default title after validation.
  * @param sampleOutcome Explicit preview/test fixture; [Trip33Sample.Normal] runs real generation.
  * @param onDefaultOriginResolved Called when a fresh automatic live location is resolved.
+ * @param paceSpeeds The user's Walk and Dash speeds from Settings; null keeps the server's.
  * @return Ready request payload or explicit failure cause.
  */
 internal suspend fun prepareTripGenerationInput(
@@ -68,6 +70,7 @@ internal suspend fun prepareTripGenerationInput(
     sampleOutcome: Trip33Sample,
     onDefaultOriginResolved: (Place) -> Unit,
     routeFromSampleMap: Boolean = false,
+    paceSpeeds: PaceSpeedPreference? = null,
 ): PreparedTripGeneration {
     val bounds = if (liveMap) TripGenerationBounds() else generationBounds
     if (bounds == null) {
@@ -153,6 +156,7 @@ internal suspend fun prepareTripGenerationInput(
         origin = origin?.copy(),
         originPlace = routingOrigin,
         walkingPreference = planner.walkingPreference,
+        walkSpeedKmh = paceSpeeds?.speedFor(planner.walkingPreference),
         bikeSpeedKmh = planner.bikeSpeedKmh,
         roundTrip = planner.roundTrip,
         interestZoneCount = explorationZoneCount(planner.selectedAttractionIds.size),

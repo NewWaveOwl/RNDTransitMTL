@@ -25,26 +25,40 @@ enum class AppLanguage(val tag: String?) {
 }
 
 /**
- * The language chosen in Settings, stored on this device.
+ * The language chosen in Settings, stored on this device for each owner (an account or the guest).
  *
- * Creating it applies the saved language, so build it before any text is shown.
+ * Creating it applies the last language used on this device, so build it before any text
+ * is shown; [useOwner] then switches to the signed-in account's or the guest's own choice.
  */
 internal class LanguagePreference(private val settings: Settings = Settings()) {
-    var language by mutableStateOf(
-        AppLanguage.entries.firstOrNull { it.name == settings.getStringOrNull(APP_LANGUAGE_KEY) }
-            ?: AppLanguage.System
-    )
+    private var owner: String? = null
+
+    var language by mutableStateOf(stored(APP_LANGUAGE_KEY) ?: AppLanguage.System)
         private set
 
     init {
         applyPlatformLanguage(language.tag)
     }
 
+    /** Switches to [owner]'s language, or the default when that owner never chose one. */
+    fun useOwner(owner: String) {
+        this.owner = owner
+        show(stored("$owner/$APP_LANGUAGE_KEY") ?: AppLanguage.System)
+    }
+
     fun update(value: AppLanguage) {
+        owner?.let { settings.putString("$it/$APP_LANGUAGE_KEY", value.name) }
+        show(value)
+    }
+
+    private fun show(value: AppLanguage) {
+        // The device-wide copy is only what the next launch shows before the session is known.
         settings.putString(APP_LANGUAGE_KEY, value.name)
         applyPlatformLanguage(value.tag)
         language = value
     }
+
+    private fun stored(key: String) = AppLanguage.entries.firstOrNull { it.name == settings.getStringOrNull(key) }
 }
 
 /**

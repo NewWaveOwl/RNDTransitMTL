@@ -1,5 +1,7 @@
 package com.example.rnd_transit_mtl.navigation
 
+import com.example.rnd_transit_mtl.data.preferences.LocalPendingPreferences
+import com.example.rnd_transit_mtl.data.preferences.LocalPaceSpeeds
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -416,9 +418,11 @@ private fun DestinationDisplay(
             entry<SettingsScreenKey>(metadata = scrollingPhonePage) {
                 val accountRepository = LocalAccountRepository.current
                 val authRepository = LocalAuthRepository.current
+                val paceSpeeds = LocalPaceSpeeds.current
+                val pendingPreferences = LocalPendingPreferences.current
                 // Guests have no account repository, so they get no ViewModel.
                 val settingsViewModel = accountRepository?.let {
-                    viewModel { SettingsViewModel(it, authRepository) }
+                    viewModel { SettingsViewModel(it, authRepository, paceSpeeds, pendingPreferences) }
                 }
                 SettingsScreen(settingsViewModel, shakeToOpenCompass, onShakeToOpenCompassChange)
             }

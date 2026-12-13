@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.View.main
 
+import com.example.rnd_transit_mtl.data.preferences.LocalPaceSpeeds
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -157,6 +158,7 @@ internal fun TransitOpeningScreen(
     val generationBounds = plannerSession.generationBounds
     val plannerViewModel = plannerSession.viewModel
     val planner by plannerViewModel.uiState.collectAsStateWithLifecycle()
+    val paceSpeeds = LocalPaceSpeeds.current
     val plannerPresentationState = rememberSaveableStateHolder()
 
     var originMode by rememberSaveable { mutableStateOf("planner") }
@@ -502,6 +504,7 @@ internal fun TransitOpeningScreen(
                             liveRecenterRequest += 1
                         },
                         routeFromSampleMap = routeFromSampleMap,
+                        paceSpeeds = paceSpeeds,
                     )
                 ) {
                     is PreparedTripGeneration.Failed -> fail(prepared.kind, prepared.message)
@@ -669,7 +672,7 @@ internal fun TransitOpeningScreen(
         val wildAchievement = LocalWildModeAchievement.current
         fun finishExploration(simulated: Boolean) {
             if (!latestDestinationActive || plannerSession.wildExploration != wildExploration) return
-            val trip = wildExploration.asTrip(boundedMinutes, planner.walkingPreference, Clock.System.now().toEpochMilliseconds())
+            val trip = wildExploration.asTrip(boundedMinutes, planner.walkingPreference, Clock.System.now().toEpochMilliseconds(), paceSpeeds?.speedFor(wildExploration.walkingPreference ?: planner.walkingPreference))
             if (tripsStore.recordCompletedExploration(trip) == TripActionResult.Applied) {
                 plannerSession.wildExploration = null
                 if (!simulated) wildAchievement?.unlock(trip.id)

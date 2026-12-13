@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.ViewModels.current_trip
 
+import com.example.rnd_transit_mtl.data.preferences.PaceSpeedPreference
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.rnd_transit_mtl.ViewModels.main.isPlannerTransportAvailable
@@ -51,7 +52,9 @@ internal class ReturnTripViewModel(
     private val store: TripsStore,
     private val outboundTripId: TripId,
     private val generate: suspend (TripGenerationInput, Set<TripId>) -> TripGenerationResult,
-    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() }
+    /** The user's Walk and Dash speeds from Settings; null keeps the server's. */
+    private val paceSpeeds: PaceSpeedPreference? = null,
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(ReturnTripState())
     val state = mutableState.asStateFlow()
@@ -98,6 +101,7 @@ internal class ReturnTripViewModel(
             outbound.attractionIntensity, selectedZoneIds = zones.values.flatten().distinct(),
             selectedZonesByTransport = zones, ownerId = outbound.ownerId, originPlace = start,
             destinationPlace = outbound.origin, walkingPreference = outbound.walkingPreference ?: "Amble",
+            walkSpeedKmh = paceSpeeds?.speedFor(outbound.walkingPreference ?: "Amble"),
             compareModes = option == ReturnTransportOption.Fastest)
         val token = ++revision
         mutableState.value = ReturnTripState(ReturnPhase.Finding, option, hasRequested = true, startLabel = start.label)
