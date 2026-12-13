@@ -27,6 +27,17 @@ class StatisticsTest {
         assertEquals("4", Ranking.Trips.format(4.0))
     }
 
+    @Test fun guestKeepsPersonalProgressWithoutClaimingAnyRank() {
+        val stats = assertNotNull(readStatistics("""{"guest":true,"trips":4,"metres":3200,"badges":["first_trip"],
+            "leaders":[{"place":1,"position":1,"score":4,"mine":true}],
+            "boards":{"trips":[{"place":1,"position":1,"score":7,"mine":true}]}}"""))
+        assertTrue(stats.guest)
+        assertEquals(4L, stats.trips)
+        assertEquals(setOf("first_trip"), stats.badges)
+        assertEquals(2, stats.boards.size)
+        stats.boards.values.forEach { assertFalse(it.single().mine) }
+    }
+
     @Test fun rejectsInvalidResults() {
         for (raw in listOf("1|NaN|2", "1|9|8", "Cancelled", """{"trips":-1,"metres":0,"badges":[]}""")) {
             assertNull(readStatistics(raw))

@@ -8,11 +8,24 @@ select id, 'first_trip' from auth.users where id::text like '96000000-%';
 insert into achievement_private.awards(owner_id, badge)
 select id, 'night' from auth.users where id::text like '96000000-%' and id::text not like '%22';
 insert into achievement_private.progress values ('96000000-0000-4000-8000-000000000022', 1, 100, 200);
+-- This anonymous account would top the badge and activity boards if included.
+insert into achievement_private.awards(owner_id, badge)
+values ('96000000-0000-4000-8000-000000000023', 'ten_trips');
+insert into public.trips (id, owner_id, status, title, description, origin, destination, legs,
+    planned_minutes, transports, routes, attraction_intensity, created_at, completed_at, routed_duration_seconds)
+select gen_random_uuid(), '96000000-0000-4000-8000-000000000023', 'completed', 'Guest', 'Test',
+    '{}', '{}', '[{"transport_id":"walk","distance_meters":99999}]', 10, '[{}]', '[]', 50,
+    '2026-12-01T16:00Z', '2026-12-01T16:30Z', 1800
+from generate_series(1,3);
 set local role anon;
 do $$
 declare r record;
 begin
     select * into strict r from public.achievement_tracker();
+    if exists (select 1 from jsonb_each(r.boards) where value <> '[]'::jsonb)
+        or r.leaders->0->>'score' is distinct from '2' then
+        raise exception 'Anonymous riders must never appear in a ranking';
+    end if;
     if r.trips <> 0 or r.badges <> '{}' or jsonb_array_length(r.leaders) <> 20
         or r.leaders->19->>'place' <> '1' or r.leaders::text like '%96000000-%' then
         raise exception 'Incorrect guest totals, ties, limit or identity disclosure';

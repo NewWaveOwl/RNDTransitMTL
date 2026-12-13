@@ -35,6 +35,7 @@ internal fun AchievementShare(
         failed = !tryCloudAction {
             val data = cloud
             val result = buildJsonObject {
+                put("guest", guest)
                 if (guest) {
                     put("trips", progress?.receipts?.size ?: 0)
                     put("walked", progress?.walkingMeters ?: 0.0)

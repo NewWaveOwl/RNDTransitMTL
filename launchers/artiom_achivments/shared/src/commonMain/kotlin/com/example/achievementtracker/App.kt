@@ -1,5 +1,12 @@
 package com.example.achievementtracker
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.ui.draw.drawBehind
@@ -40,6 +47,7 @@ import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.roundToLong
 
+private val screenSlide = tween<IntOffset>(durationMillis = 480, easing = FastOutSlowInEasing)
 private val blue = Color(0xFF0076B3)
 private val teal = Color(0xFF28454C)
 private val white = Color(0xFFF8F8F8)
@@ -81,24 +89,38 @@ fun App() {
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
                 Column(Modifier.widthIn(max = 460.dp).fillMaxSize().padding(horizontal = 16.dp)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Image(painterResource(Res.drawable.rnd_logo_on_blue), null, Modifier.size(46.dp))
-                        Text(if (global) "leaderboard" else "personal statistics", Modifier.weight(1f).padding(start = 8.dp),
-                            fontSize = if (global) 24.sp else 20.sp, fontWeight = bold)
-                        IconButton(onClick = refresh, modifier = Modifier.semantics { contentDescription = "Refresh from RND Transit" }) {
-                            Icon(painterResource(Res.drawable.refresh), null, tint = white)
-                        }
-                    }
                     val personalScroll = rememberScrollState()
                     val pager = rememberPagerState(initialPage = Ranking.entries.size * 500) { Ranking.entries.size * 1000 }
-                    Column(Modifier.weight(1f).fillMaxWidth()) {
-                        if (global) {
-                            val ranking = Ranking.entries[pager.settledPage % Ranking.entries.size]
-                            IconWheel(pager, ranking)
-                            key(ranking) { Leaderboard(stats, ranking) }
-                        } else {
-                            Column(Modifier.verticalScroll(personalScroll).padding(vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)) { Personal(stats) }
+                    val screens = rememberSaveableStateHolder()
+                    AnimatedContent(
+                        targetState = global,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        transitionSpec = {
+                            val direction = if (targetState) SlideDirection.Left else SlideDirection.Right
+                            slideIntoContainer(direction, screenSlide) togetherWith
+                                slideOutOfContainer(direction, screenSlide)
+                        },
+                        label = "Launcher tabs",
+                    ) { showLeaderboard ->
+                        screens.SaveableStateProvider(showLeaderboard) {
+                            Column(Modifier.fillMaxSize()) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Image(painterResource(Res.drawable.rnd_logo_on_blue), null, Modifier.size(46.dp))
+                                    Text(if (showLeaderboard) "leaderboard" else "personal statistics", Modifier.weight(1f).padding(start = 8.dp),
+                                        fontSize = if (showLeaderboard) 24.sp else 20.sp, fontWeight = bold)
+                                    IconButton(onClick = refresh, modifier = Modifier.semantics { contentDescription = "Refresh from RND Transit" }) {
+                                        Icon(painterResource(Res.drawable.refresh), null, tint = white)
+                                    }
+                                }
+                                if (showLeaderboard) {
+                                    val ranking = Ranking.entries[pager.settledPage % Ranking.entries.size]
+                                    IconWheel(pager, ranking)
+                                    key(ranking) { Leaderboard(stats, ranking) }
+                                } else {
+                                    Column(Modifier.verticalScroll(personalScroll).padding(vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp)) { Personal(stats) }
+                                }
+                            }
                         }
                     }
                     if (message.isNotBlank()) Text(message, fontSize = 13.sp)
@@ -250,6 +272,11 @@ private fun Rider.name() = if (mine) "You" else "Rider $position"
 private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
     val rows = stats?.boards?.get(ranking.key)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (stats?.guest == true) {
+            Text("Guests can view rankings. Sign in to RND Transit to appear on the leaderboard.",
+                Modifier.fillMaxWidth().background(Color(0xFF375962), RoundedCornerShape(16.dp)).padding(12.dp),
+                color = white, fontSize = 14.sp, lineHeight = 20.sp)
+        }
         when {
             stats == null -> Text("Open RND Transit and tap Return achievements to load rankings.")
             rows == null -> Text("Rankings are unavailable. Tap refresh to try again.")

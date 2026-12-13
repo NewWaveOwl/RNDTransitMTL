@@ -10,20 +10,23 @@ internal data class Statistics(
     val metres: Double,
     val badges: Set<String>,
     val boards: Map<String, List<Rider>>,
+    val guest: Boolean = false,
 )
 
 internal fun readStatistics(raw: String): Statistics? = runCatching {
     val stats = if (raw.startsWith("{")) {
         val obj = Json.parseToJsonElement(raw).jsonObject
+        val guest = obj["guest"]?.jsonPrimitive?.boolean == true
         Statistics(
             obj.getValue("trips").jsonPrimitive.long,
             obj["walked"]?.jsonPrimitive?.double,
             obj.getValue("metres").jsonPrimitive.double,
             obj.getValue("badges").jsonArray.map { it.jsonPrimitive.content }.toSet(),
             buildMap {
-                obj["leaders"]?.let { put("badges", it.riders()) }
-                obj["boards"]?.jsonObject?.forEach { (key, rows) -> put(key, rows.riders()) }
+                obj["leaders"]?.let { put("badges", it.riders(guest)) }
+                obj["boards"]?.jsonObject?.forEach { (key, rows) -> put(key, rows.riders(guest)) }
             },
+            guest = guest,
         )
     } else {
         // Original three-field callback used by older launchers and web builds.
@@ -46,10 +49,10 @@ internal fun readStatistics(raw: String): Statistics? = runCatching {
 }.getOrNull()
 
 
-private fun JsonElement.riders() = jsonArray.map {
+private fun JsonElement.riders(guest: Boolean) = jsonArray.map {
     val row = it.jsonObject
     Rider(row.getValue("place").jsonPrimitive.int, row.getValue("position").jsonPrimitive.int,
-        row.getValue("score").jsonPrimitive.double, row.getValue("mine").jsonPrimitive.boolean)
+        row.getValue("score").jsonPrimitive.double, !guest && row.getValue("mine").jsonPrimitive.boolean)
 }
 
 internal enum class Ranking(val key: String, val title: String, val unit: String = "km") {
