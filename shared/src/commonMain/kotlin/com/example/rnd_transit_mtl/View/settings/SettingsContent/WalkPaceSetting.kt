@@ -56,8 +56,8 @@ internal fun WalkPaceSetting(
             Text(
                 stringResource(
                     Res.string.settings_speed_range,
-                    units.speed(SPEED_RANGE_KMH.start),
-                    units.speed(SPEED_RANGE_KMH.endInclusive),
+                    "${speedBoundText(SPEED_RANGE_KMH.start, units.unit, lower = true)} ${units.speedSymbol}",
+                    "${speedBoundText(SPEED_RANGE_KMH.endInclusive, units.unit, lower = false)} ${units.speedSymbol}",
                 ),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,

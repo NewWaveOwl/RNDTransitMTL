@@ -1,5 +1,8 @@
 package com.example.rnd_transit_mtl
 
+import com.example.rnd_transit_mtl.data.preferences.applyAccountPreferences
+import com.example.rnd_transit_mtl.data.preferences.LocalPendingPreferences
+import com.example.rnd_transit_mtl.data.preferences.PendingPreferences
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.AchievementRepository
 import com.example.rnd_transit_mtl.data.trips.FIRST_WILD_MODE_BADGE
@@ -167,7 +170,6 @@ internal fun App(
     // Built before any text is composed: it applies the saved language.
     val language = remember { LanguagePreference() }
     val distanceUnit = remember { DistanceUnitPreference() }
-    val paceSpeeds = remember { PaceSpeedPreference() }
     val compassSound = remember { CompassSoundPreference() }
     val playCompassSound = if (compassSound.enabled) rememberCompassSound() else ({})
 
@@ -291,6 +293,9 @@ internal fun App(
             val navigator = remember(backStack) {
                 Navigator(backStack)
             }
+            // Speeds and unsynced preferences belong to this account (or the guest).
+            val paceSpeeds = remember(identity) { PaceSpeedPreference(identity) }
+            val pendingPreferences = remember(identity) { PendingPreferences(identity) }
             val tripsStore = remember(sessionStores, identity) {
                 if (identity == "guest") guestStore else sessionStores.forIdentity(identity)
             }
@@ -426,13 +431,11 @@ internal fun App(
             LaunchedEffect(accountRepository) {
                 try {
                     accountRepository?.ensureAccount()
-                    // The account's saved unit, language and speeds replace this device's,
-                    // once per sign-in so later refreshes don't undo unsaved changes.
-                    // Speeds whose account save failed stay until the next successful save.
-                    accountRepository?.loadedAccount?.value?.preferences?.let { saved ->
-                        saved.distanceUnit?.let(distanceUnit::update)
-                        saved.language?.let(language::update)
-                        paceSpeeds.applyAccount(saved.walkSpeedKmh, saved.dashSpeedKmh)
+                    // The account's unit, language and speeds replace this device's, once per
+                    // sign-in so later refreshes don't undo unsaved changes. Preferences
+                    // whose save failed on this device win until a save succeeds.
+                    accountRepository?.loadedAccount?.value?.let { loaded ->
+                        applyAccountPreferences(loaded.preferences, pendingPreferences, distanceUnit, language, paceSpeeds)
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -458,6 +461,7 @@ internal fun App(
             CompositionLocalProvider(
                 LocalCompassSoundPreference provides compassSound,
                 LocalPaceSpeeds provides paceSpeeds,
+                LocalPendingPreferences provides pendingPreferences.takeIf { identity != "guest" },
                 LocalCompassSound provides playCompassSound,
                 LocalCompassTripFeedback provides compassFeedback,
                 LocalDebugModeState provides debugMode,

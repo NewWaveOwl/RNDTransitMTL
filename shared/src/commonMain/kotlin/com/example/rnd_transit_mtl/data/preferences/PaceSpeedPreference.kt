@@ -12,51 +12,34 @@ internal const val DEFAULT_DASH_SPEED_KMH = 6.8
 /** Walk and dash speeds Settings accepts, in km/h. The backend checks the same range. */
 internal val SPEED_RANGE_KMH = 1.0..30.0
 
-private const val WALK_SPEED_KEY = "walkSpeedKmh"
-private const val DASH_SPEED_KEY = "dashSpeedKmh"
-private const val PENDING_SYNC_KEY = "paceSpeedsPendingSync"
-
 /**
- * The walking and dash/running speeds from Settings, in km/h, kept on this device.
+ * The walking and dash/running speeds from Settings, in km/h, kept on this device
+ * for one owner: a signed-in account or the guest.
  *
- * This is where trip generation reads them, so they work for guests and still
- * apply when saving them to the account fails. A signed-in account's saved
- * speeds replace them when the account loads, unless this device has newer
- * speeds the account never received ([pendingSync]).
+ * Trip generation reads them from here, so they work for guests. Each owner has its
+ * own entry, so one account's speeds never reach another account.
+ *
+ * @param owner The app's identity for the session, such as "account:<id>" or "guest".
  */
-internal class PaceSpeedPreference(private val settings: Settings = Settings()) {
-    var walkSpeedKmh by mutableStateOf(stored(WALK_SPEED_KEY, DEFAULT_WALK_SPEED_KMH))
+internal class PaceSpeedPreference(owner: String = "guest", private val settings: Settings = Settings()) {
+    private val walkKey = "$owner/walkSpeedKmh"
+    private val dashKey = "$owner/dashSpeedKmh"
+
+    var walkSpeedKmh by mutableStateOf(stored(walkKey, DEFAULT_WALK_SPEED_KMH))
         private set
-    var dashSpeedKmh by mutableStateOf(stored(DASH_SPEED_KEY, DEFAULT_DASH_SPEED_KMH))
+    var dashSpeedKmh by mutableStateOf(stored(dashKey, DEFAULT_DASH_SPEED_KMH))
         private set
 
-    /** True when an account save failed after these speeds were changed on this device. */
-    var pendingSync by mutableStateOf(settings.getBoolean(PENDING_SYNC_KEY, false))
-        private set
-
-    /**
-     * Saves the valid speeds on this device; a null or out-of-range value keeps the current one.
-     *
-     * @param pendingSync Whether the account still has to receive these speeds.
-     */
-    fun update(walkKmh: Double?, dashKmh: Double?, pendingSync: Boolean = this.pendingSync) {
+    /** Saves the valid speeds on this device; a null or out-of-range value keeps the current one. */
+    fun update(walkKmh: Double?, dashKmh: Double?) {
         walkKmh?.takeIf { it in SPEED_RANGE_KMH }?.let {
-            settings.putDouble(WALK_SPEED_KEY, it)
+            settings.putDouble(walkKey, it)
             walkSpeedKmh = it
         }
         dashKmh?.takeIf { it in SPEED_RANGE_KMH }?.let {
-            settings.putDouble(DASH_SPEED_KEY, it)
+            settings.putDouble(dashKey, it)
             dashSpeedKmh = it
         }
-        storePendingSync(pendingSync)
-    }
-
-    /** The account now has this device's speeds. */
-    fun markSynced() = storePendingSync(false)
-
-    /** Takes the account's saved speeds, unless this device has newer ones the account never got. */
-    fun applyAccount(walkKmh: Double?, dashKmh: Double?) {
-        if (!pendingSync) update(walkKmh, dashKmh)
     }
 
     /** Speed in km/h for a planner pace, or null for Amble, which keeps the server's own speed. */
@@ -66,14 +49,9 @@ internal class PaceSpeedPreference(private val settings: Settings = Settings()) 
         else -> null
     }
 
-    private fun storePendingSync(value: Boolean) {
-        settings.putBoolean(PENDING_SYNC_KEY, value)
-        pendingSync = value
-    }
-
     private fun stored(key: String, default: Double) =
         settings.getDoubleOrNull(key)?.takeIf { it in SPEED_RANGE_KMH } ?: default
 }
 
-/** The device's walk and dash speeds; null outside the app (previews, tests), where defaults apply. */
+/** The session owner's walk and dash speeds; null outside the app (previews, tests), where defaults apply. */
 internal val LocalPaceSpeeds = staticCompositionLocalOf<PaceSpeedPreference?> { null }

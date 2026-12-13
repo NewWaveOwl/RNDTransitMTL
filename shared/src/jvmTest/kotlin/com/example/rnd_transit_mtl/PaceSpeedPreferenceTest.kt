@@ -19,6 +19,14 @@ import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.authentication.AuthRepository
 import com.example.rnd_transit_mtl.data.preferences.LocalPaceSpeeds
 import com.example.rnd_transit_mtl.data.preferences.PaceSpeedPreference
+import com.example.rnd_transit_mtl.data.preferences.PendingPreferences
+import com.example.rnd_transit_mtl.data.preferences.SPEED_RANGE_KMH
+import com.example.rnd_transit_mtl.data.preferences.applyAccountPreferences
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.isSpeedInput
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.parseSpeedKmh
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.speedBoundText
+import com.example.rnd_transit_mtl.ui.language.LanguagePreference
+import com.example.rnd_transit_mtl.ui.units.DistanceUnitPreference
 import com.example.rnd_transit_mtl.data.remote.dto.AccountDto
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.View.main.PreparedTripGeneration
@@ -52,7 +60,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 
-/** #127 review: speeds live on the device, survive a failed account save, and reach guests and the web. */
+/** #127 reviews: speeds and unsynced preferences are kept per account, survive a failed save, and reach guests and the web. */
 @OptIn(ExperimentalComposeUiApi::class)
 class PaceSpeedPreferenceTest {
     private class Accounts(saved: UserPreferences?, var accept: Boolean) : IAccountRepository {
@@ -86,9 +94,9 @@ class PaceSpeedPreferenceTest {
     }
 
     @Test
-    fun speedsAreStoredOnTheDeviceAndUsedForWalkAndDash() {
+    fun speedsAreStoredPerOwnerAndUsedForWalkAndDash() {
         val stored = Properties()
-        val speeds = PaceSpeedPreference(PropertiesSettings(stored))
+        val speeds = PaceSpeedPreference("account:a", PropertiesSettings(stored))
         assertEquals(4.8, speeds.speedFor("Walk"))
         assertEquals(6.8, speeds.speedFor("Dash"))
         assertNull(speeds.speedFor("Amble"))
@@ -97,49 +105,101 @@ class PaceSpeedPreferenceTest {
         assertEquals(5.5, speeds.walkSpeedKmh)
         assertEquals(6.8, speeds.dashSpeedKmh, "An out-of-range speed is ignored")
 
-        val reopened = PaceSpeedPreference(PropertiesSettings(stored))
-        assertEquals(5.5, reopened.speedFor("Walk"))
-        assertEquals(6.8, reopened.speedFor("Dash"))
+        assertEquals(5.5, PaceSpeedPreference("account:a", PropertiesSettings(stored)).speedFor("Walk"))
+        assertEquals(4.8, PaceSpeedPreference("account:b", PropertiesSettings(stored)).speedFor("Walk"))
+        assertEquals(4.8, PaceSpeedPreference("guest", PropertiesSettings(stored)).speedFor("Walk"))
     }
 
     @Test
-    fun aFailedAccountSaveKeepsTheSpeedsOnTheDeviceUntilASaveWorks() = runBlocking(Dispatchers.Main) {
+    fun aFailedAccountSaveKeepsThePreferencesOnTheDeviceUntilASaveWorks() = runBlocking(Dispatchers.Main) {
         val stored = Properties()
+        val settings = PropertiesSettings(stored)
         val accounts = Accounts(UserPreferences(walkSpeedKmh = 4.0, dashSpeedKmh = 6.0), accept = false)
-        val first = SettingsViewModel(accounts, NoAuth, PaceSpeedPreference(PropertiesSettings(stored)))
+        val first = SettingsViewModel(accounts, NoAuth, PaceSpeedPreference("account:a", settings), PendingPreferences("account:a", settings))
         first.awaitUsername()
         assertEquals(4.0, first.state.value.walkSpeedKmh)
         first.onWalkSpeedChange(5.5)
         first.onDashSpeedChange(9.0)
-        first.save("", DistanceUnit.Kilometres, AppLanguage.English)
+        first.save("", DistanceUnit.Miles, AppLanguage.French)
         assertEquals(SaveStatus.Failed, first.awaitSave())
 
-        // "Restart": a new device preference and view model, with the account still holding 4/6.
-        val device = PaceSpeedPreference(PropertiesSettings(stored))
-        assertTrue(device.pendingSync)
-        device.applyAccount(4.0, 6.0)
-        assertEquals(5.5, device.speedFor("Walk"), "The account's older speed must not replace the unsaved one")
-        assertEquals(9.0, device.speedFor("Dash"))
-        val second = SettingsViewModel(accounts, NoAuth, device)
+        // "Restart": the account still holds 4/6, km and English.
+        val speeds = PaceSpeedPreference("account:a", settings)
+        val pending = PendingPreferences("account:a", settings)
+        val unit = DistanceUnitPreference(settings)
+        val language = LanguagePreference(settings)
+        applyAccountPreferences(accounts.loadedAccount.value?.preferences, pending, unit, language, speeds)
+        assertEquals(5.5, speeds.speedFor("Walk"), "The account's older speed must not replace the unsaved one")
+        assertEquals(9.0, speeds.speedFor("Dash"))
+        assertEquals(DistanceUnit.Miles, unit.unit)
+        assertEquals(AppLanguage.French, language.language)
+        val second = SettingsViewModel(accounts, NoAuth, speeds, pending)
         second.awaitUsername()
         assertEquals(5.5, second.state.value.walkSpeedKmh)
         assertEquals(9.0, second.state.value.dashSpeedKmh)
 
         accounts.accept = true
-        second.save("", DistanceUnit.Kilometres, AppLanguage.English)
+        second.save("", DistanceUnit.Miles, AppLanguage.French)
         assertEquals(SaveStatus.Saved, second.awaitSave())
-        assertFalse(device.pendingSync)
+        assertNull(pending.value)
         assertEquals(5.5, accounts.updates.last().preferences?.walkSpeedKmh)
-        assertEquals(9.0, accounts.updates.last().preferences?.dashSpeedKmh)
+        assertEquals(DistanceUnit.Miles, accounts.updates.last().preferences?.distanceUnit)
 
-        // Once synced, a later sign-in takes the account's speeds again.
-        device.applyAccount(7.0, 8.0)
-        assertEquals(7.0, device.speedFor("Walk"))
+        // Once synced, a later sign-in takes the account's preferences again.
+        applyAccountPreferences(UserPreferences(DistanceUnit.Kilometres, AppLanguage.English, 7.0, 8.0), pending, unit, language, speeds)
+        assertEquals(7.0, speeds.speedFor("Walk"))
+        assertEquals(DistanceUnit.Kilometres, unit.unit)
+        language.update(AppLanguage.System)
+    }
+
+    @Test
+    fun anotherAccountKeepsItsOwnSpeedsAfterAFailedSave() = runBlocking(Dispatchers.Main) {
+        val settings = PropertiesSettings(Properties())
+        val unit = DistanceUnitPreference(settings)
+        val language = LanguagePreference(settings)
+        val accountA = Accounts(UserPreferences(walkSpeedKmh = 4.0), accept = false)
+        val a = SettingsViewModel(accountA, NoAuth, PaceSpeedPreference("account:a", settings), PendingPreferences("account:a", settings))
+        a.awaitUsername()
+        a.onWalkSpeedChange(5.5)
+        a.save("", DistanceUnit.Kilometres, AppLanguage.System)
+        assertEquals(SaveStatus.Failed, a.awaitSave())
+
+        // Account B signs in on the same device with 7 km/h saved.
+        val accountB = Accounts(UserPreferences(walkSpeedKmh = 7.0), accept = true)
+        val speedsB = PaceSpeedPreference("account:b", settings)
+        val pendingB = PendingPreferences("account:b", settings)
+        applyAccountPreferences(accountB.loadedAccount.value?.preferences, pendingB, unit, language, speedsB)
+        assertEquals(7.0, speedsB.speedFor("Walk"), "Routing for B must use B's speed, not A's unsaved one")
+        val b = SettingsViewModel(accountB, NoAuth, speedsB, pendingB)
+        b.awaitUsername()
+        assertEquals(7.0, b.state.value.walkSpeedKmh)
+        b.save("", DistanceUnit.Kilometres, AppLanguage.System)
+        assertEquals(SaveStatus.Saved, b.awaitSave())
+        assertEquals(7.0, accountB.updates.single().preferences?.walkSpeedKmh)
+
+        // A's unsaved speed is still waiting for A.
+        assertEquals(5.5, PendingPreferences("account:a", settings).value?.walkSpeedKmh)
+        assertEquals(5.5, PaceSpeedPreference("account:a", settings).speedFor("Walk"))
+    }
+
+    @Test
+    fun theRangeHintShowsBoundsThatAreAcceptedWhenTyped() {
+        for (unit in DistanceUnit.entries) {
+            val lower = speedBoundText(SPEED_RANGE_KMH.start, unit, lower = true)
+            val upper = speedBoundText(SPEED_RANGE_KMH.endInclusive, unit, lower = false)
+            assertTrue(isSpeedInput(lower) && isSpeedInput(upper))
+            assertTrue(parseSpeedKmh(lower, unit)!! in SPEED_RANGE_KMH, "$lower in $unit")
+            assertTrue(parseSpeedKmh(upper, unit)!! in SPEED_RANGE_KMH, "$upper in $unit")
+        }
+        assertEquals("1", speedBoundText(1.0, DistanceUnit.Kilometres, lower = true))
+        assertEquals("30", speedBoundText(30.0, DistanceUnit.Kilometres, lower = false))
+        assertEquals("0.7", speedBoundText(1.0, DistanceUnit.Miles, lower = true))
+        assertEquals("18.6", speedBoundText(30.0, DistanceUnit.Miles, lower = false))
     }
 
     @Test
     fun theTripRequestCarriesTheSpeedOfTheChosenPace() = runBlocking {
-        val speeds = PaceSpeedPreference(PropertiesSettings(Properties())).apply { update(5.5, 9.0) }
+        val speeds = PaceSpeedPreference(settings = PropertiesSettings(Properties())).apply { update(5.5, 9.0) }
         val walk = listOf(TransportType(TransportId("walk"), "Walk", false))
         suspend fun sentSpeed(pace: String, paceSpeeds: PaceSpeedPreference?): Double? {
             val prepared = prepareTripGenerationInput(
@@ -164,7 +224,7 @@ class PaceSpeedPreferenceTest {
 
     @Test
     fun guestsEditSpeedsThatAreKeptOnTheDevice() = runBlocking(Dispatchers.Main) {
-        val speeds = PaceSpeedPreference(PropertiesSettings(Properties()))
+        val speeds = PaceSpeedPreference("guest", PropertiesSettings(Properties()))
         val scene = ImageComposeScene(412, 900) {
             CompositionLocalProvider(LocalPaceSpeeds provides speeds) {
                 RNDTransitTheme { GuestSettingsContent(onSignIn = {}, shakeToOpenCompass = false, onShakeToOpenCompassChange = {}) }
@@ -185,7 +245,6 @@ class PaceSpeedPreferenceTest {
             render()
             assertEquals(5.2, speeds.walkSpeedKmh)
             assertEquals(6.8, speeds.dashSpeedKmh, "40 km/h is out of range and isn't kept")
-            assertFalse(speeds.pendingSync)
         } finally {
             scene.close()
         }
