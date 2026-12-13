@@ -66,6 +66,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.joinWithAnd
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp padding, spacing, and maximum dial width for the compass presentation.
 private val CompassBodyHorizontalPadding = 28.dp
@@ -249,14 +250,14 @@ internal fun CompassScreen(
                 }
             }
             if (distanceMeters != null) {
-                val meters = distanceMeters.roundToInt()
-                if (wildDestination != null) Text(stringResource(Res.string.distance_meters, meters), color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                val distance = LocalDistanceFormat.current.shortDistance(distanceMeters)
+                if (wildDestination != null) Text(distance, color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (wildBearing != null) {
                         val heading = wildBearing.roundToInt() % 360
                         val cardinal = stringResource(CompassCardinals[(heading / 45f).roundToInt() % 8])
                         stringResource(Res.string.compass_distance_heading, cardinal, heading)
-                    } else if (wildDestination != null) stringResource(Res.string.compass_distance) else stringResource(Res.string.compass_distance_meters, meters),
+                    } else if (wildDestination != null) stringResource(Res.string.compass_distance) else stringResource(Res.string.compass_straight_line_distance, distance),
                     color = TransitWhite, fontSize = 14.sp,
                 )
             }

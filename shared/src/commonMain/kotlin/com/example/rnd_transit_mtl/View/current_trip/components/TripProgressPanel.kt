@@ -31,6 +31,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatDemoDistance
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.tripProgressPercentage
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 /**
  * Stateless status card and yellow progress footer.
@@ -72,17 +73,17 @@ fun TripProgressPanel(
     val remainingDistanceKm =
         distanceKm * (1f - boundedProgress).toDouble()
 
-    val formattedRemaining =
-        formatDemoDistanceKm(remainingDistanceKm)
+    val units = LocalDistanceFormat.current
+    val formattedRemaining = units.distanceNumber(remainingDistanceKm, decimals = 2)
 
     val remainingText = if (
         boundedProgress < 1f &&
         remainingDistanceKm > 0.0 &&
         formattedRemaining == "0.00"
     ) {
-        "<0.01 km"
+        "<0.01 ${units.distanceSymbol}"
     } else {
-        "$formattedRemaining km"
+        "$formattedRemaining ${units.distanceSymbol}"
     }
 
     val status = statusText ?: when (boundedProgress) {

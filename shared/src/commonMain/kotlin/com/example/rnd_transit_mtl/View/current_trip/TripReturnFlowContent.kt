@@ -69,6 +69,7 @@ import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.transportLabel
 import com.example.rnd_transit_mtl.ui.language.translatedMessage
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — Figma's return search, route-ready, and unavailable sheet heights and control sizes.
 private val ReturnSearchingPanelHeight = 366.dp
@@ -256,7 +257,7 @@ private fun ReturnReadyBody(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(Res.string.return_to_your_start), color = TransitComplementary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "${journeyMinutes(route.routedDurationSeconds ?: route.legs.sumOf { it.durationSeconds })} · ${journeyDistance(route.distanceKm)} · " +
+                    "${journeyMinutes(route.routedDurationSeconds ?: route.legs.sumOf { it.durationSeconds })} · ${journeyDistance(route.distanceKm, LocalDistanceFormat.current)} · " +
                         route.legs.map { it.transportId }.distinct().map { id ->
                             transportLabel(id, route.selectedTransports.first { it.id == id }.label)
                         }.joinToString(" + "),
@@ -267,7 +268,7 @@ private fun ReturnReadyBody(
         }
     }
     Text(
-        stringResource(Res.string.return_saved_review_after, outbound.id.value.takeLast(3), journeyDistance(outbound.distanceKm)),
+        stringResource(Res.string.return_saved_review_after, outbound.id.value.takeLast(3), journeyDistance(outbound.distanceKm, LocalDistanceFormat.current)),
         color = TransitWhite,
         fontSize = 12.sp,
     )
@@ -293,7 +294,7 @@ private fun ReturnUnavailableBody(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
     Text(
-        stringResource(Res.string.return_saved_short, outbound.id.value.takeLast(3), journeyDistance(outbound.distanceKm)),
+        stringResource(Res.string.return_saved_short, outbound.id.value.takeLast(3), journeyDistance(outbound.distanceKm, LocalDistanceFormat.current)),
         color = TransitWhite,
         fontSize = 12.sp,
     )

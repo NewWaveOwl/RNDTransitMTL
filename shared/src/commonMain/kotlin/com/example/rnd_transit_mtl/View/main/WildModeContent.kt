@@ -59,6 +59,7 @@ import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.wild_pine
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 @Composable
 internal fun ObserveWildModeArrival(exploration: WildExploration, onArrival: () -> Unit) {
@@ -130,7 +131,7 @@ internal fun WildExplorationMap(
     var panelHeight by remember { mutableIntStateOf(0) }
     var originFieldHeight by remember { mutableIntStateOf(0) }
     val origin = exploration.origin
-    val distance = (simulatedPosition ?: origin.point).distanceMetersTo(exploration.destination).roundToInt()
+    val distance = LocalDistanceFormat.current.shortDistance((simulatedPosition ?: origin.point).distanceMetersTo(exploration.destination))
     val distanceLabel = when (simulatedPosition) {
         null -> stringResource(Res.string.wild_distance_from_start, distance)
         exploration.destination -> stringResource(Res.string.wild_arrived)

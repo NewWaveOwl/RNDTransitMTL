@@ -36,6 +36,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp width limit, padding, map height, and action heights for stored trip details.
 private val TripDetailsMaxContentWidth = 820.dp
@@ -181,7 +182,7 @@ private fun TripDetailsMetadataCard(trip: Trip) {
     ) {
         Text(text = stringResource(Res.string.details_completed_trip), style = MaterialTheme.typography.titleMedium, color = TransitWhite)
         Text(
-            text = stringResource(Res.string.details_total_demo, formatDemoDistanceKm(trip.distanceKm)),
+            text = stringResource(Res.string.details_total_demo, LocalDistanceFormat.current.distance(trip.distanceKm, decimals = 2)),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitWhite,
         )

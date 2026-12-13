@@ -41,6 +41,7 @@ import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.displayLabel
+import com.example.rnd_transit_mtl.ui.units.DistanceFormat
 
 // Layout settings — dp dimensions shared across the V3 trip screens.
 internal val V3SectionPadding = 16.dp
@@ -219,13 +220,14 @@ internal fun V3Error(message: String?) {
 }
 
 /**
- * Formats a trip's distance rounded to one decimal place in kilometres.
+ * Formats a trip's distance rounded to one decimal place in the chosen unit.
  *
  * @param trip Trip whose distance is formatted.
+ * @param units Unit and symbols to format with.
  * @return Formatted distance label such as `"3.4 km"`.
  */
-internal fun v3DistanceText(trip: Trip): String =
-    "${(trip.distanceKm * 10).roundToInt() / 10.0} km"
+internal fun v3DistanceText(trip: Trip, units: DistanceFormat = DistanceFormat.Metric): String =
+    units.distance(trip.distanceKm)
 
 /**
  * Joins a trip's selected transport mode labels with `" + "`.

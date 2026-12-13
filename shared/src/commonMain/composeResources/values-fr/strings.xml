@@ -17,6 +17,17 @@
     <string name="settings_view_profile">Voir le profil</string>
     <string name="settings_language">Langue</string>
     <string name="settings_language_system">Langue de l’appareil</string>
+    <string name="settings_walking_speed">Vitesse de marche</string>
+    <string name="settings_dash_speed">Foncer/course</string>
+    <string name="settings_distance_unit">Unités de distance</string>
+
+    <!-- Unit symbols -->
+    <string name="unit_kilometres">km</string>
+    <string name="unit_miles">mi</string>
+    <string name="unit_metres">m</string>
+    <string name="unit_feet">pi</string>
+    <string name="unit_kilometres_per_hour">km/h</string>
+    <string name="unit_miles_per_hour">mi/h</string>
 
     <!-- Navigation -->
     <string name="title_home">Accueil</string>
@@ -169,7 +180,7 @@
     <string name="proposal_recenter">Recentrer sur l’aperçu de l’itinéraire</string>
     <string name="proposal_panel">Panneau d’aperçu du trajet</string>
     <string name="proposal_trip_name">Nom du trajet</string>
-    <string name="proposal_minutes_distance">%1$d min (%2$s km)</string>
+    <string name="proposal_minutes_distance">%1$d min (%2$s)</string>
     <string name="proposal_generate_another">Générer un autre</string>
     <string name="proposal_edit_settings">Modifier les réglages</string>
     <string name="proposal_start_trip">Commencer le trajet</string>
@@ -190,7 +201,7 @@
     <string name="route_shape_default">Par défaut</string>
     <string name="route_shape_straight">Direct</string>
     <string name="route_shape_puzzled">Sinueux</string>
-    <string name="proposal_minutes_km">%1$d min · %2$s km</string>
+    <string name="proposal_minutes_dot_distance">%1$d min · %2$s</string>
     <string name="proposal_sample_route">Itinéraire d’exemple · aperçu à vol d’oiseau</string>
     <string name="proposal_generated_route">Itinéraire généré</string>
     <string name="sample_map_picking">Choisissez un point de départ d’exemple. Touchez la carte, ou sélectionnez-la et utilisez les flèches.</string>
@@ -204,8 +215,9 @@
     <string name="bike_pace_steady">régulier</string>
     <string name="bike_pace_speedy">rapide</string>
     <string name="bike_speed_slider">Vitesse à vélo en kilomètres à l’heure</string>
-    <string name="bike_slow_range">Lent · 8 km/h</string>
-    <string name="bike_fast_range">Rapide · 32 km/h</string>
+    <string name="bike_speed_slider_mph">Vitesse à vélo en milles à l’heure</string>
+    <string name="bike_slow_range">Lent · %1$s</string>
+    <string name="bike_fast_range">Rapide · %1$s</string>
     <string name="attraction_intensity">Intensité des attraits</string>
     <string name="sheet_toggle">Afficher ou masquer les préférences</string>
     <string name="sheet_expand">Afficher les préférences</string>
@@ -263,9 +275,9 @@
     <string name="wild_mode">MODE SAUVAGE</string>
     <string name="wild_choose_new_start">Choisir un nouveau départ</string>
     <string name="wild_use_compass">Utilisez la boussole pour explorer vers un point mystère. Suivez les sentiers balisés.</string>
-    <string name="wild_distance_from_start">%1$d m à vol d’oiseau depuis le départ</string>
+    <string name="wild_distance_from_start">%1$s à vol d’oiseau depuis le départ</string>
     <string name="wild_arrived">Arrivé</string>
-    <string name="wild_distance_remaining">%1$d m à vol d’oiseau restants</string>
+    <string name="wild_distance_remaining">%1$s à vol d’oiseau restants</string>
     <string name="wild_direction_only">Direction seulement. Suivez les sentiers balisés.</string>
     <string name="wild_end_exploration">Terminer l’exploration</string>
 
@@ -283,8 +295,7 @@
     <string name="compass_show_controls">Afficher les commandes de la boussole</string>
     <string name="compass_distance_heading">Distance à vol d’oiseau · %1$s %2$d°</string>
     <string name="compass_distance">Distance à vol d’oiseau</string>
-    <string name="compass_distance_meters">Distance à vol d’oiseau · %1$d m</string>
-    <string name="distance_meters">%1$d m</string>
+    <string name="compass_straight_line_distance">Distance à vol d’oiseau · %1$s</string>
     <string name="compass_ready_summary">%1$d min · %2$s · Selon vos préférences de trajet</string>
     <string name="compass_no_active_trip">Aucun trajet en cours</string>
     <string name="compass_waiting_location">En attente de la position</string>
@@ -322,9 +333,9 @@
     <string name="compass_dial">Cadran de la boussole</string>
     <string name="compass_dial_north">Direction de la boussole : %1$d degrés dans le sens horaire depuis le nord</string>
     <string name="compass_dial_top">Direction de la boussole : %1$d degrés dans le sens horaire depuis le haut de l’écran</string>
-    <string name="compass_within_reveal">Vous êtes à moins de 250 m</string>
+    <string name="compass_within_reveal">Vous êtes à moins de %1$s</string>
     <string name="compass_revealed">Destination dévoilée</string>
-    <string name="compass_reveals_within">La destination se dévoile à moins de 250 m</string>
+    <string name="compass_reveals_within">La destination se dévoile à moins de %1$s</string>
     <string name="compass_from_start">Direction affichée depuis votre point de départ</string>
     <string name="compass_from_last_known">Direction affichée depuis votre dernière position connue</string>
     <string name="compass_check_map">Consultez la carte pour un itinéraire à pied</string>
@@ -384,8 +395,7 @@
     <string name="back_body">Trajet terminé et enregistré. Voulez-vous évaluer votre aventure?</string>
     <string name="trip_review">Évaluation du trajet</string>
     <string name="action_skip">Passer</string>
-    <string name="distance_km">%1$s km</string>
-    <string name="distance_km_demo">%1$s km (démo)</string>
+    <string name="distance_demo">%1$s (démo)</string>
     <string name="group_title">Groupe</string>
     <string name="trip_return_to_go">Retour à GO</string>
     <string name="action_close">Fermer</string>
@@ -452,7 +462,7 @@
     <string name="msg_image_failed">La référence d’image n’a pas pu être ouverte. Vous pouvez copier son URL depuis Informations sur le trajet.</string>
     <string name="progress_rate_trip">Évaluez votre trajet</string>
     <string name="progress_rate_complete">100 % · Évaluez votre trajet</string>
-    <string name="web_trip_summary">%1$d min · %2$s km · %3$s</string>
+    <string name="web_trip_summary">%1$d min · %2$s · %3$s</string>
     <string name="web_your_trip">Votre trajet</string>
     <string name="web_travel_time">Temps de déplacement</string>
     <string name="web_cancel_trip">Annuler le trajet</string>
@@ -484,7 +494,7 @@
     <string name="guide_ride">Prenez %1$s</string>
     <string name="guide_get_off">Descendez%1$s. %2$s</string>
     <string name="guide_follow_preview">Suivez la section d’aperçu : %1$s</string>
-    <string name="guide_in_meters">Dans %1$s m, %2$s</string>
+    <string name="guide_in_distance">Dans %1$s, %2$s</string>
     <string name="guide_go_to">Rendez-vous à %1$s</string>
     <string name="guide_start_on">Commencez sur %1$s</string>
     <string name="guide_start_towards">Partez vers %1$s</string>
@@ -633,7 +643,7 @@
     <string name="review_comment">Commentaire facultatif</string>
     <string name="review_image_link">Lien d’image (facultatif)</string>
 
-    <string name="details_total_demo">%1$s km de distance de démo au total</string>
+    <string name="details_total_demo">%1$s de distance de démo au total</string>
     <!-- Shared UI -->
     <string name="details_collapse_info">Masquer les informations du trajet</string>
     <string name="details_expand_info">Afficher les informations du trajet</string>
@@ -722,7 +732,7 @@
     <string name="loc_not_allowed">Non autorisée</string>
     <string name="loc_device_location">Position de l’appareil : %1$s</string>
     <string name="loc_estimated_accuracy">Précision estimée : %1$s</string>
-    <string name="loc_about_meters">environ %1$d m</string>
+    <string name="loc_about_distance">environ %1$s</string>
     <string name="loc_last_reading">Dernière lecture : %1$s</string>
     <string name="loc_permission">Autorisation de localisation : %1$s</string>
     <string name="loc_device_body">Dans les réglages de localisation de l’appareil, activez Localisation et Précision de la localisation si disponible. Le Wi-Fi et le réseau mobile aident votre téléphone à vous situer.</string>
@@ -887,8 +897,8 @@
     <string name="achievement_close_detail">Fermer le détail du succès</string>
 
     <plurals name="profile_totals">
-        <item quantity="one">%1$d trajet terminé · %2$s km</item>
-        <item quantity="other">%1$d trajets terminés · %2$s km</item>
+        <item quantity="one">%1$d trajet terminé · %2$s</item>
+        <item quantity="other">%1$d trajets terminés · %2$s</item>
     </plurals>
     <!-- Landing -->
     <string name="landing_enter_nickname">Entrez un surnom.</string>

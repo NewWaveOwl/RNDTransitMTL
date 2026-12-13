@@ -22,6 +22,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
+import com.example.rnd_transit_mtl.ui.units.DistanceUnit
 
 // Layout settings — horizontal padding controls the responsive slider width.
 private val BikePanelHorizontalPadding = 24.dp
@@ -43,6 +45,8 @@ private val BikePaceBadgeTextBottomPadding = 8.dp
  */
 @Composable
 internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: Float, enabled: Boolean) {
+    val units = LocalDistanceFormat.current
+    val miles = units.unit == DistanceUnit.Miles
     Column(Modifier.fillMaxWidth().background(TransitComplementary)
         .padding(horizontal = BikePanelHorizontalPadding * scale, vertical = BikePanelVerticalPadding * scale),
         verticalArrangement = Arrangement.spacedBy(BikePanelContentSpacing * scale)) {
@@ -69,12 +73,13 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
             IntensitySlider(scale, speedKmh.toFloat(), { if (it.isFinite()) onSpeedChange(it.roundToInt()) },
                 modifier = Modifier.fillMaxWidth().height(BikeSpeedSliderHeight * scale),
                 valueRange = MainPlannerViewModel.MIN_BIKE_SPEED_KMH.toFloat()..MainPlannerViewModel.MAX_BIKE_SPEED_KMH.toFloat(),
-                label = stringResource(Res.string.bike_speed_slider), valueText = speedKmh.toString(), enabled = enabled,
+                label = stringResource(if (miles) Res.string.bike_speed_slider_mph else Res.string.bike_speed_slider),
+                valueText = units.speedNumber(speedKmh.toDouble()), enabled = enabled,
                 valueFontSizeSp = 26f, roundFilledEnd = true, trackColor = TransitWhite)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(stringResource(Res.string.bike_slow_range), color = TransitWhite, fontSize = 13.sp * scale)
-            Text(stringResource(Res.string.bike_fast_range), color = TransitWhite, fontSize = 13.sp * scale)
+            Text(stringResource(Res.string.bike_slow_range, units.speed(MainPlannerViewModel.MIN_BIKE_SPEED_KMH.toDouble())), color = TransitWhite, fontSize = 13.sp * scale)
+            Text(stringResource(Res.string.bike_fast_range, units.speed(MainPlannerViewModel.MAX_BIKE_SPEED_KMH.toDouble())), color = TransitWhite, fontSize = 13.sp * scale)
         }
     }
 }

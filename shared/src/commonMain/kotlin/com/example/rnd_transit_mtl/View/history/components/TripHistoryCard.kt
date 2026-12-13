@@ -59,6 +59,8 @@ import rnd_transit_mtl.shared.generated.resources.ic_google_demo_delete
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_edit
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
+import com.example.rnd_transit_mtl.ui.units.DistanceFormat
 
 // Layout settings — dp sizes and horizontal swipe threshold used by the history card.
 private val HistoryCardContentPadding = 16.dp
@@ -253,7 +255,7 @@ private fun HistoryCardSummaryRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = historyCardSummaryLine(trip),
+                text = historyCardSummaryLine(trip, LocalDistanceFormat.current),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -431,11 +433,12 @@ private fun HistoryCardActionTray(
  * for a reviewed trip, its overall rating.
  *
  * @param trip Completed or kept cancelled trip.
+ * @param units Unit and symbols to show the distance in.
  * @return Formatted summary string.
  */
-internal fun historyCardSummaryLine(trip: Trip): String {
+internal fun historyCardSummaryLine(trip: Trip, units: DistanceFormat = DistanceFormat.Metric): String {
     val endedAt = trip.completedAt ?: trip.cancelledAt ?: trip.createdAt
     val date = formatTripTimestampUtc(endedAt).substringBefore(' ')
     val rating = trip.review?.let { " · ★ ${it.overall}/5" }.orEmpty()
-    return "${trip.plannedMinutes} min · ${formatDemoDistanceKm(trip.distanceKm)} km · $date$rating"
+    return "${trip.plannedMinutes} min · ${units.distance(trip.distanceKm, decimals = 2)} · $date$rating"
 }

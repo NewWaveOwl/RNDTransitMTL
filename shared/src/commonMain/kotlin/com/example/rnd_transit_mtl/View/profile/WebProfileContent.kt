@@ -22,6 +22,7 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.pluralStringResource
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 @Composable
 internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) {
@@ -65,7 +66,7 @@ internal fun WebProfileContent(model: ProfileViewModel?,state: ProfileUiState?) 
                 Column(Modifier.padding(24.dp),verticalArrangement = Arrangement.spacedBy(20.dp)) {
                     ProfileAchievements(web = true)
                     if (totals != null) {
-                        Text(pluralStringResource(Res.plurals.profile_totals, totals.completedTrips.toInt(), totals.completedTrips, "${(totals.distanceKm * 10).toLong() / 10.0}"))
+                        Text(pluralStringResource(Res.plurals.profile_totals, totals.completedTrips.toInt(), totals.completedTrips, LocalDistanceFormat.current.distance(totals.distanceKm, roundDown = true)))
                     }
                     if (totalsFailed) {
                         TextButton(onClick = { retryTotals++ }) { Text(stringResource(Res.string.profile_totals_failed)) }

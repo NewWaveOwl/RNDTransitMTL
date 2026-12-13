@@ -23,6 +23,7 @@ import com.example.rnd_transit_mtl.ui.theme.*
 import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 @Composable
 internal fun WebTripProposalContent(
@@ -75,7 +76,7 @@ internal fun WebTripProposalContent(
                     ),
                 )
                 Text(
-                    stringResource(Res.string.proposal_minutes_km, resolveProposalDurationMinutes(trip, scheduled), "${(trip.distanceKm * 10).roundToInt() / 10.0}"),
+                    stringResource(Res.string.proposal_minutes_dot_distance, resolveProposalDurationMinutes(trip, scheduled), LocalDistanceFormat.current.distance(trip.distanceKm)),
                     Modifier.padding(top = 8.dp),
                 )
                 Column(

@@ -24,6 +24,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripSection
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripInformationPanel
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — maximum fraction of the viewport used by scrollable trip information.
 private const val TripInformationMaximumHeightFraction = 0.6f
@@ -111,10 +112,9 @@ fun CurrentTripContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = stringResource(
-                                if (simulationEnabled) Res.string.distance_km_demo else Res.string.distance_km,
-                                formatDemoDistanceKm(trip.distanceKm),
-                            ),
+                            text = LocalDistanceFormat.current.distance(trip.distanceKm, decimals = 2).let { distance ->
+                                if (simulationEnabled) stringResource(Res.string.distance_demo, distance) else distance
+                            },
                             color = TransitMain
                         )
                         TripInformationPanel(

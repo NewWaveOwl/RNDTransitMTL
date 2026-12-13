@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.russhwolf.settings.Settings
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 private const val APP_LANGUAGE_KEY = "appLanguage"
 
@@ -15,10 +17,11 @@ private const val APP_LANGUAGE_KEY = "appLanguage"
  *
  * @property tag BCP 47 language tag, or null for [System], which follows the device.
  */
+@Serializable
 enum class AppLanguage(val tag: String?) {
-    System(null),
-    English("en"),
-    French("fr"),
+    @SerialName("system") System(null),
+    @SerialName("en") English("en"),
+    @SerialName("fr") French("fr"),
 }
 
 /**

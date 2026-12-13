@@ -17,6 +17,17 @@
     <string name="settings_view_profile">View profile</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_system">System default</string>
+    <string name="settings_walking_speed">Walking speed</string>
+    <string name="settings_dash_speed">Dash/running</string>
+    <string name="settings_distance_unit">Distance units</string>
+
+    <!-- Unit symbols -->
+    <string name="unit_kilometres">km</string>
+    <string name="unit_miles">mi</string>
+    <string name="unit_metres">m</string>
+    <string name="unit_feet">ft</string>
+    <string name="unit_kilometres_per_hour">km/h</string>
+    <string name="unit_miles_per_hour">mph</string>
 
     <!-- Navigation -->
     <string name="title_home">Home</string>
@@ -169,7 +180,7 @@
     <string name="proposal_recenter">Recenter on route preview</string>
     <string name="proposal_panel">Trip preview panel</string>
     <string name="proposal_trip_name">Trip name</string>
-    <string name="proposal_minutes_distance">%1$d min (%2$s km)</string>
+    <string name="proposal_minutes_distance">%1$d min (%2$s)</string>
     <string name="proposal_generate_another">Generate another</string>
     <string name="proposal_edit_settings">Edit settings</string>
     <string name="proposal_start_trip">Start Trip</string>
@@ -190,7 +201,7 @@
     <string name="route_shape_default">Default</string>
     <string name="route_shape_straight">Straight</string>
     <string name="route_shape_puzzled">Puzzled</string>
-    <string name="proposal_minutes_km">%1$d min · %2$s km</string>
+    <string name="proposal_minutes_dot_distance">%1$d min · %2$s</string>
     <string name="proposal_sample_route">Sample route · straight-line preview</string>
     <string name="proposal_generated_route">Generated route</string>
     <string name="sample_map_picking">Choose a sample starting point. Tap the map, or focus it and use the arrow keys.</string>
@@ -204,8 +215,9 @@
     <string name="bike_pace_steady">steady</string>
     <string name="bike_pace_speedy">speedy</string>
     <string name="bike_speed_slider">Biking speed in kilometres per hour</string>
-    <string name="bike_slow_range">Slow · 8 km/h</string>
-    <string name="bike_fast_range">Fast · 32 km/h</string>
+    <string name="bike_speed_slider_mph">Biking speed in miles per hour</string>
+    <string name="bike_slow_range">Slow · %1$s</string>
+    <string name="bike_fast_range">Fast · %1$s</string>
     <string name="attraction_intensity">Attraction intensity</string>
     <string name="sheet_toggle">Expand or collapse preferences</string>
     <string name="sheet_expand">Expand preferences</string>
@@ -263,9 +275,9 @@
     <string name="wild_mode">WILD MODE</string>
     <string name="wild_choose_new_start">Choose a new start</string>
     <string name="wild_use_compass">Use the compass to explore toward a mystery point. Follow marked trails.</string>
-    <string name="wild_distance_from_start">%1$d m straight-line distance from start</string>
+    <string name="wild_distance_from_start">%1$s straight-line distance from start</string>
     <string name="wild_arrived">Arrived</string>
-    <string name="wild_distance_remaining">%1$d m straight-line distance remaining</string>
+    <string name="wild_distance_remaining">%1$s straight-line distance remaining</string>
     <string name="wild_direction_only">Direction only. Follow marked trails.</string>
     <string name="wild_end_exploration">End exploration</string>
 
@@ -283,8 +295,7 @@
     <string name="compass_show_controls">Show compass controls</string>
     <string name="compass_distance_heading">Straight-line distance · %1$s %2$d°</string>
     <string name="compass_distance">Straight-line distance</string>
-    <string name="compass_distance_meters">Straight-line distance · %1$d m</string>
-    <string name="distance_meters">%1$d m</string>
+    <string name="compass_straight_line_distance">Straight-line distance · %1$s</string>
     <string name="compass_ready_summary">%1$d min · %2$s · From your trip preferences</string>
     <string name="compass_no_active_trip">No active trip</string>
     <string name="compass_waiting_location">Waiting for location</string>
@@ -322,9 +333,9 @@
     <string name="compass_dial">Compass dial</string>
     <string name="compass_dial_north">Compass direction %1$d degrees clockwise from north</string>
     <string name="compass_dial_top">Compass direction %1$d degrees clockwise from the top of the screen</string>
-    <string name="compass_within_reveal">You’re within 250 m</string>
+    <string name="compass_within_reveal">You’re within %1$s</string>
     <string name="compass_revealed">Destination revealed</string>
-    <string name="compass_reveals_within">Destination reveals within 250 m</string>
+    <string name="compass_reveals_within">Destination reveals within %1$s</string>
     <string name="compass_from_start">Showing the direction from your starting point</string>
     <string name="compass_from_last_known">Showing the direction from your last known location</string>
     <string name="compass_check_map">Check the map for a walkable route</string>
@@ -384,8 +395,7 @@
     <string name="back_body">Trip finished and saved. Would you like to review your adventure?</string>
     <string name="trip_review">Trip Review</string>
     <string name="action_skip">Skip</string>
-    <string name="distance_km">%1$s km</string>
-    <string name="distance_km_demo">%1$s km demo</string>
+    <string name="distance_demo">%1$s demo</string>
     <string name="group_title">Group</string>
     <string name="trip_return_to_go">Return to GO</string>
     <string name="action_close">Close</string>
@@ -452,7 +462,7 @@
     <string name="msg_image_failed">The image reference could not be opened. You can copy its URL from Trip information.</string>
     <string name="progress_rate_trip">Rate your trip</string>
     <string name="progress_rate_complete">100% · Rate your trip</string>
-    <string name="web_trip_summary">%1$d min · %2$s km · %3$s</string>
+    <string name="web_trip_summary">%1$d min · %2$s · %3$s</string>
     <string name="web_your_trip">Your trip</string>
     <string name="web_travel_time">Travel time</string>
     <string name="web_cancel_trip">Cancel trip</string>
@@ -484,7 +494,7 @@
     <string name="guide_ride">Ride %1$s</string>
     <string name="guide_get_off">Get off%1$s. %2$s</string>
     <string name="guide_follow_preview">Follow the preview section: %1$s</string>
-    <string name="guide_in_meters">In %1$s m, %2$s</string>
+    <string name="guide_in_distance">In %1$s, %2$s</string>
     <string name="guide_go_to">Go to %1$s</string>
     <string name="guide_start_on">Start on %1$s</string>
     <string name="guide_start_towards">Start towards %1$s</string>
@@ -633,7 +643,7 @@
     <string name="review_comment">Optional comment</string>
     <string name="review_image_link">Image link (optional)</string>
 
-    <string name="details_total_demo">%1$s km total demo distance</string>
+    <string name="details_total_demo">%1$s total demo distance</string>
     <!-- Shared UI -->
     <string name="details_collapse_info">Collapse trip information</string>
     <string name="details_expand_info">Expand trip information</string>
@@ -722,7 +732,7 @@
     <string name="loc_not_allowed">Not allowed</string>
     <string name="loc_device_location">Device location: %1$s</string>
     <string name="loc_estimated_accuracy">Estimated accuracy: %1$s</string>
-    <string name="loc_about_meters">about %1$d m</string>
+    <string name="loc_about_distance">about %1$s</string>
     <string name="loc_last_reading">Last reading: %1$s</string>
     <string name="loc_permission">Location permission: %1$s</string>
     <string name="loc_device_body">In device location settings, turn on Location and Location Accuracy when available. Wi-Fi and mobile signals can help your phone locate you.</string>
@@ -887,8 +897,8 @@
     <string name="achievement_close_detail">Close achievement detail</string>
 
     <plurals name="profile_totals">
-        <item quantity="one">%1$d completed trip · %2$s km</item>
-        <item quantity="other">%1$d completed trips · %2$s km</item>
+        <item quantity="one">%1$d completed trip · %2$s</item>
+        <item quantity="other">%1$d completed trips · %2$s</item>
     </plurals>
     <!-- Landing -->
     <string name="landing_enter_nickname">Enter a nickname.</string>

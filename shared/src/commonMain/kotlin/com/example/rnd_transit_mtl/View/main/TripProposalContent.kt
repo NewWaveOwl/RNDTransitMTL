@@ -68,6 +68,7 @@ import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_recenter
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp limits for the trip proposal sheet; shared max width is in TripLabelValueField.kt.
 private val ProposalPanelMaximumHeight = 340.dp
@@ -247,8 +248,7 @@ private fun ProposalSummarySheet(
                 bottom = ProposalSheetPadding,
             ),
         ) { scroll ->
-            val distanceTenths = (trip.distanceKm * 10).roundToInt()
-            val distance = "${distanceTenths / 10},${distanceTenths % 10}"
+            val distance = LocalDistanceFormat.current.distance(trip.distanceKm)
             val minutes = resolveProposalDurationMinutes(trip, scheduled)
             val textTripName = stringResource(Res.string.proposal_trip_name)
             val titleStyle = TextStyle(

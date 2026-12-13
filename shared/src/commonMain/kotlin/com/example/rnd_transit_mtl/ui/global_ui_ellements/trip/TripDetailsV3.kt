@@ -51,6 +51,7 @@ import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_down
 import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp limits for the saved-trip details map badge and bottom sheet.
 private val V3DetailsMaximumPanelHeight = 330.dp
@@ -239,7 +240,7 @@ private fun TripDetailsSummaryPanel(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    stringResource(Res.string.details_minutes_distance, trip.plannedMinutes, v3DistanceText(trip)),
+                    stringResource(Res.string.details_minutes_distance, trip.plannedMinutes, v3DistanceText(trip, LocalDistanceFormat.current)),
                     color = TransitWhite,
                     fontSize = 18.sp,
                 )

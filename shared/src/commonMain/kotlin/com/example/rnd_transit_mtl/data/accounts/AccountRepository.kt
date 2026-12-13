@@ -35,6 +35,7 @@ internal class AccountRepository(
         val updated = client.from(TABLE).update(
             {
                 set("username", account.username)
+                set("preferences", account.preferences)
             },
             {
                 select(ACCOUNT_COLUMNS)
@@ -62,9 +63,8 @@ internal class AccountRepository(
     private companion object {
         const val TABLE = "users"
 
-        // Only the columns Account has: the client rejects unknown keys, and
-        // the table still has the unused preferences column.
-        val ACCOUNT_COLUMNS = Columns.list("user_id", "username")
+        // Only the columns Account has: the client rejects unknown keys.
+        val ACCOUNT_COLUMNS = Columns.list("user_id", "username", "preferences")
     }
 
     suspend fun ensureAccount(): Unit {

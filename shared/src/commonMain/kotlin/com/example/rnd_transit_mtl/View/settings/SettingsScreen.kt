@@ -6,11 +6,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.GuestSettingsContent
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.SettingsContent
 import com.example.rnd_transit_mtl.ViewModels.Settings.SettingsViewModel
 import com.example.rnd_transit_mtl.navigation.AuthScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
 import com.example.rnd_transit_mtl.navigation.SettingsScreenKey
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceUnit
+import com.example.rnd_transit_mtl.ui.language.LocalAppLanguage
 
 // Layout settings — delegated to SettingsContent.kt.
 
@@ -43,6 +47,8 @@ internal fun SettingsScreen(
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var newPassword by remember { mutableStateOf("") }
+    val distanceUnit = LocalDistanceUnit.current
+    val language = LocalAppLanguage.current
 
     SettingsContent(
         shakeToOpenCompass = shakeToOpenCompass,
@@ -51,10 +57,13 @@ internal fun SettingsScreen(
         newPassword = newPassword,
         onUsernameChange = viewModel::onUsernameChange,
         onNewPasswordChange = { newPassword = it },
+        onWalkSpeedChange = viewModel::onWalkSpeedChange,
+        onDashSpeedChange = viewModel::onDashSpeedChange,
         onOpenTripPreferences = { navigator.popUntil(MainScreenKey) },
         onSave = {
-            viewModel.save(newPassword)
+            viewModel.save(newPassword, distanceUnit, language)
             newPassword = ""
+
         },
     )
 }

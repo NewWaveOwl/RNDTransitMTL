@@ -20,6 +20,7 @@ import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.displayLabel
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 @Composable
 internal fun WebActiveTripContent(trip: Trip, progress: Float, retainedMapProgress: Float, enabled: Boolean,onFinish: () -> Unit,
@@ -58,7 +59,7 @@ internal fun WebActiveTripContent(trip: Trip, progress: Float, retainedMapProgre
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(stringResource(Res.string.web_your_trip),color = TransitMain,fontWeight = FontWeight.Bold)
                         Text(trip.title,fontSize = 32.sp,lineHeight = 38.sp,fontWeight = FontWeight.Bold)
-                        Text(stringResource(Res.string.web_trip_summary, trip.plannedMinutes, "${(trip.distanceKm*10).roundToInt()/10.0}", trip.selectedTransports.map { it.displayLabel() }.joinToString(" + ")))
+                        Text(stringResource(Res.string.web_trip_summary, trip.plannedMinutes, LocalDistanceFormat.current.distance(trip.distanceKm), trip.selectedTransports.map { it.displayLabel() }.joinToString(" + ")))
                         HorizontalDivider()
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Column(Modifier.weight(1f)) {
@@ -67,7 +68,7 @@ internal fun WebActiveTripContent(trip: Trip, progress: Float, retainedMapProgre
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(Res.string.stat_distance), fontSize = 14.sp)
-                                Text(stringResource(Res.string.distance_km, "${(trip.distanceKm * 10).roundToInt() / 10.0}"), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                                Text(LocalDistanceFormat.current.distance(trip.distanceKm), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Text(listOfNotNull("${(progress * 100).toInt()}%", stringResource(Res.string.proposal_sample_trip).takeIf { simulation }, positionLabel)

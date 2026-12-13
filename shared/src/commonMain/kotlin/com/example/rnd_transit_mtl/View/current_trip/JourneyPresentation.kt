@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import com.example.rnd_transit_mtl.ui.units.DistanceFormat
 
 // Layout settings — heading type size for arrival and return sheets.
 private val JourneyHeadingFontSize = 20.sp
@@ -41,7 +42,8 @@ internal fun JourneyHeading(value: String) {
  * @param kilometres Distance in kilometres.
  * @return Formatted distance string such as `"2.5 km"`.
  */
-internal fun journeyDistance(kilometres: Double): String = "${(kilometres * 10).roundToInt() / 10.0} km"
+internal fun journeyDistance(kilometres: Double, units: DistanceFormat = DistanceFormat.Metric): String =
+    units.distance(kilometres)
 
 /**
  * Formats seconds as whole minutes rounded upward; zero remains `"0 min"`.

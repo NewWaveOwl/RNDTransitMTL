@@ -51,6 +51,7 @@ import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.transportLabel
 import com.example.rnd_transit_mtl.model.ids.TransportId
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — exact completion metrics and controls from Figma 371:2239 / 380:2800.
 // Shared action button height is defined in TripFlowButton.kt; arrival animation timing in TripJourneySheet.kt.
@@ -106,7 +107,7 @@ internal fun TripCompletionContent(
         collapsedContent = {
             Text(stringResource(Res.string.completion_title), color = TransitWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Text(
-                "${journeyDistance(statistics.distanceKm)} · ${journeyMinutes(statistics.durationSeconds)} · Trip #${trip.id.value.takeLast(3)} saved",
+                "${journeyDistance(statistics.distanceKm, LocalDistanceFormat.current)} · ${journeyMinutes(statistics.durationSeconds)} · Trip #${trip.id.value.takeLast(3)} saved",
                 color = TransitWhite,
                 fontSize = 12.sp,
             )
@@ -164,7 +165,7 @@ private fun CompletionMetrics(trip: Trip, statistics: TripCompletionStatistics, 
         Row(horizontalArrangement = Arrangement.spacedBy(CompletionMetricGap)) {
             Box(Modifier.weight(1f)) {
                 CompletionMetric(
-                    value = journeyDistance(statistics.distanceKm),
+                    value = journeyDistance(statistics.distanceKm, LocalDistanceFormat.current),
                     label = stringResource(Res.string.stat_distance),
                     detail = stringResource(Res.string.stat_tap_breakdown),
                     modifier = Modifier.fillMaxWidth().clickable(
@@ -201,12 +202,12 @@ private fun CompletionMetrics(trip: Trip, statistics: TripCompletionStatistics, 
                                     color = TransitComplementary,
                                     fontSize = 14.sp,
                                 )
-                                Text(journeyDistance(distance), color = TransitComplementary, fontSize = 14.sp)
+                                Text(journeyDistance(distance, LocalDistanceFormat.current), color = TransitComplementary, fontSize = 14.sp)
                             }
                         }
                         HorizontalDivider(color = TransitComplementary.copy(alpha = 0.2f))
                         Text(
-                            stringResource(Res.string.completion_total, journeyDistance(statistics.distanceKm)),
+                            stringResource(Res.string.completion_total, journeyDistance(statistics.distanceKm, LocalDistanceFormat.current)),
                             color = TransitComplementary,
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
@@ -219,14 +220,14 @@ private fun CompletionMetrics(trip: Trip, statistics: TripCompletionStatistics, 
             CompletionMetric(
                 "≈ ${statistics.walkingSteps}",
                 stringResource(Res.string.stat_walking_steps),
-                stringResource(Res.string.completion_estimated_distance, journeyDistance(statistics.walkingDistanceKm)),
+                stringResource(Res.string.completion_estimated_distance, journeyDistance(statistics.walkingDistanceKm, LocalDistanceFormat.current)),
                 Modifier.weight(1f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(CompletionMetricGap)) {
             CompletionMetric(journeyMinutes(statistics.walkingSeconds), stringResource(Res.string.stat_walking_time), stringResource(Res.string.stat_estimated_on_foot), Modifier.weight(1f))
             CompletionMetric(
-                statistics.averageSpeedKmh?.let { "${(it * 10).roundToInt() / 10.0} km/h" } ?: "—",
+                statistics.averageSpeedKmh?.let { LocalDistanceFormat.current.speed(it, decimals = 1) } ?: "—",
                 stringResource(Res.string.stat_average_speed),
                 stringResource(Res.string.stat_route_estimate),
                 Modifier.weight(1f),

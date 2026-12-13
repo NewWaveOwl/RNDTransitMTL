@@ -18,6 +18,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripBadge
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 /**
  * Browser History: a compact list under 800 dp, a table above.
@@ -109,7 +110,7 @@ private fun HistoryDestination(trip: Trip, enabled: Boolean, onDetails: ((TripId
         contentPadding = PaddingValues(0.dp)) {
         Text(trip.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TransitComplementary)
     }
-    Text(tripTransportSummary(trip) + " · " + stringResource(Res.string.distance_km, "${(trip.distanceKm * 10).toInt() / 10.0}"), color = TransitComplementary)
+    Text(tripTransportSummary(trip) + " · " + LocalDistanceFormat.current.distance(trip.distanceKm, roundDown = true), color = TransitComplementary)
     GroupTripBadge(state = group, contentColor = TransitComplementary)
     trip.review?.comment?.takeIf { it.isNotBlank() }?.let { Text(it, color = TransitMain) }
 }

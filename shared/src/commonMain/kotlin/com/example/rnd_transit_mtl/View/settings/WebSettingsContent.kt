@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.LanguageSetting
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.SettingsTextField
 import com.example.rnd_transit_mtl.ViewModels.Settings.*
 import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.data.authentication.*
@@ -16,6 +18,7 @@ import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.AppUnitSetting
 
 @Composable
 internal fun WebSettingsContent(state: SettingsUIState,password: String,
@@ -27,15 +30,25 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(24.dp),verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text(stringResource(Res.string.settings_account),fontSize = 26.sp,fontWeight = FontWeight.Bold)
-                SettingsTextField(stringResource(Res.string.settings_display_name),state.username,onName)
+                SettingsTextField(
+                    stringResource(Res.string.settings_display_name),
+                    state.username,
+                    onName
+                )
                 session?.email?.let { Text(stringResource(Res.string.settings_email)); Text(it) }
                 HorizontalDivider()
-                SettingsTextField(stringResource(Res.string.settings_new_password),password,onPassword,isPassword = true)
+                SettingsTextField(
+                    stringResource(Res.string.settings_new_password),
+                    password,
+                    onPassword,
+                    isPassword = true
+                )
                 Button(onClick = onSave,enabled = state.username.isNotBlank() && state.saveStatus != SaveStatus.Saving) { Text(stringResource(if(state.saveStatus == SaveStatus.Saving) Res.string.settings_saving else Res.string.settings_save_changes)) }
                 if(state.saveStatus == SaveStatus.Saved) Text(stringResource(Res.string.settings_changes_saved))
                 if(state.saveStatus == SaveStatus.Failed) Text(stringResource(Res.string.settings_save_failed),color = MaterialTheme.colorScheme.error)
                 HorizontalDivider()
                 LanguageSetting()
+                AppUnitSetting()
                 OutlinedButton(onClick = onPlanner) { Text(stringResource(Res.string.settings_open_trip_preferences)) }
                 OutlinedButton(onClick = { nav.navigate(ProfileScreenKey) }) { Text(stringResource(Res.string.settings_view_profile)) }
             }

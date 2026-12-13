@@ -6,6 +6,7 @@ import com.example.rnd_transit_mtl.ui.language.template
 import com.example.rnd_transit_mtl.ui.language.transportLabel
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 /** Direction phrases in the app's language, for [com.example.rnd_transit_mtl.model.trip.guidanceAt]. */
 @Composable
@@ -24,7 +25,8 @@ internal fun rememberGuidanceText(): GuidanceText {
     val ride = template(Res.string.guide_ride, 1)
     val getOff = template(Res.string.guide_get_off, 2)
     val followPreview = template(Res.string.guide_follow_preview, 1)
-    val inMeters = template(Res.string.guide_in_meters, 2)
+    val inDistance = template(Res.string.guide_in_distance, 2)
+    val units = LocalDistanceFormat.current
     val goTo = template(Res.string.guide_go_to, 1)
     val startOn = template(Res.string.guide_start_on, 1)
     val startTowards = template(Res.string.guide_start_towards, 1)
@@ -55,7 +57,7 @@ internal fun rememberGuidanceText(): GuidanceText {
         ride = { ride(it) },
         getOff = { stop, next -> getOff(stop, next) },
         followPreview = { followPreview(it) },
-        inMeters = { meters, action -> inMeters(meters, action) },
+        inMeters = { meters, action -> inDistance(units.shortDistance(meters.toDouble()), action) },
         goTo = { goTo(it) },
         startOn = { startOn(it) },
         startTowards = { startTowards(it) },

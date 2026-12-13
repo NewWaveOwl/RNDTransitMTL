@@ -29,6 +29,7 @@ import kotlin.math.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 internal fun compassBearing(from: GeoPoint, to: GeoPoint): Float {
     val a = from.latitude * PI / 180
@@ -36,7 +37,10 @@ internal fun compassBearing(from: GeoPoint, to: GeoPoint): Float {
     val delta = (to.longitude - from.longitude) * PI / 180
     return ((atan2(sin(delta)*cos(b),cos(a)*sin(b)-sin(a)*cos(b)*cos(delta))*180/PI+360)%360).toFloat()
 }
-internal fun compassDestinationRevealed(distanceMeters: Double?): Boolean = distanceMeters != null && distanceMeters.isFinite() && distanceMeters in 0.0..250.0
+/** The destination is revealed within this straight-line distance. */
+internal const val COMPASS_REVEAL_DISTANCE_METERS = 250.0
+
+internal fun compassDestinationRevealed(distanceMeters: Double?): Boolean = distanceMeters != null && distanceMeters.isFinite() && distanceMeters in 0.0..COMPASS_REVEAL_DISTANCE_METERS
 
 internal data class WebCompassGuidance(
     val bearing: Float,
@@ -111,7 +115,7 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
                 Text(stringResource(Res.string.compass_mode),color = TransitWhite)
                 Text(if (revealed) trip.destination.label else stringResource(Res.string.compass_mystery_destination), fontSize = if (wide) 44.sp else 36.sp,
                     lineHeight = if (wide) 50.sp else 42.sp, fontWeight = FontWeight.Bold, color = TransitWhite)
-                Text(stringResource(guidance.proximityLabel(revealed)),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
+                Text(stringResource(guidance.proximityLabel(revealed), LocalDistanceFormat.current.shortDistance(COMPASS_REVEAL_DISTANCE_METERS)),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
                 Text("${bearing.roundToInt()}°",fontSize = 44.sp,lineHeight = 50.sp,color = TransitWhite)
                 val sourceLabel = if (!simulated && state.availability == TripLocationAvailability.LowAccuracy) {
                     stringResource(Res.string.location_approximate_low)

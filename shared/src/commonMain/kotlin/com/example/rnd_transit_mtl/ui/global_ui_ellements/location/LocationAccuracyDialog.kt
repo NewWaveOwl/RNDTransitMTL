@@ -29,6 +29,7 @@ import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.pluralStringResource
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp dialog scroll height limit, section spacing, and button height.
 private val LocationDialogMaxContentHeight = 420.dp
@@ -121,7 +122,7 @@ private fun LocationDiagnosticsSummary(state: LocationAccuracyState) {
             stringResource(
                 Res.string.loc_estimated_accuracy,
                 state.accuracyMeters?.let {
-                    stringResource(Res.string.loc_about_meters, it.coerceAtMost(Int.MAX_VALUE.toDouble()).roundToInt())
+                    stringResource(Res.string.loc_about_distance, LocalDistanceFormat.current.shortDistance(it.coerceAtMost(Int.MAX_VALUE.toDouble())))
                 } ?: stringResource(Res.string.loc_waiting_reading),
             ),
         )

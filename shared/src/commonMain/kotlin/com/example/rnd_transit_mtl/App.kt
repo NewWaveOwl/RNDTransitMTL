@@ -101,6 +101,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.refresh.InactivityRefr
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
+import com.example.rnd_transit_mtl.ui.units.DistanceUnitPreference
+import com.example.rnd_transit_mtl.ui.units.ProvideDistanceUnit
 
 private data class TransportData(
     val types: List<TransportType>,
@@ -144,6 +146,7 @@ internal fun App(
     val compassShake = remember { CompassShakePreference() }
     // Built before any text is composed: it applies the saved language.
     val language = remember { LanguagePreference() }
+    val distanceUnit = remember { DistanceUnitPreference() }
 
     var transportData by remember {
         mutableStateOf<TransportData?>(null)
@@ -256,7 +259,7 @@ internal fun App(
         mutableStateOf(identity)
     }
 
-    ProvideAppLanguage(language) { RNDTransitTheme {
+    ProvideAppLanguage(language) { ProvideDistanceUnit(distanceUnit) { RNDTransitTheme {
         key(identity) {
             val backStack = rememberNavBackStack(
                 backStackConfig,
@@ -383,6 +386,12 @@ internal fun App(
             LaunchedEffect(accountRepository) {
                 try {
                     accountRepository?.ensureAccount()
+                    // The account's saved unit and language replace this device's,
+                    // once per sign-in so later refreshes don't undo unsaved changes.
+                    accountRepository?.loadedAccount?.value?.preferences?.let { saved ->
+                        saved.distanceUnit?.let(distanceUnit::update)
+                        saved.language?.let(language::update)
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -514,7 +523,7 @@ internal fun App(
                 DebugModeDialog(debugMode)
             }
         }
-    } }
+    } } }
 }
 
 /** Hosts the parked shared map alongside the session-restoring indicator or authentication screen. */
