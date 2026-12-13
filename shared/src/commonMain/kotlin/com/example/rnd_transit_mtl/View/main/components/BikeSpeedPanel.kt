@@ -1,5 +1,8 @@
 package com.example.rnd_transit_mtl.View.main.components
 
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +39,11 @@ private val BikePaceBadgeHeight = 63.dp
 private val BikePaceBadgeWidthFraction = 147f / 332f
 private val BikePaceBadgeCornerRadius = 18.dp
 private val BikePaceBadgeTextBottomPadding = 8.dp
+private val BikePaceBadgeTextHorizontalPadding = 8.dp
+/** The part of the badge below the slider, where its text must fit. */
+private val BikePaceBadgeTextHeight =
+    BikePaceBadgeHeight - (BikeSpeedSliderHeight - BikePaceBadgeTopOffset) - BikePaceBadgeTextBottomPadding
+private val BikePaceBadgeMinFontSize = 6.sp
 
 /** Cycling speed preference using the attraction slider's fill and gesture behavior.
  * @param speedKmh Selected whole-number speed in km/h.
@@ -66,10 +74,16 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
                     "Fast" -> Res.string.bike_pace_speedy
                     else -> Res.string.bike_pace_normal
                 })
+                // Shrinks from 20 sp so the whole "32 - speedy" fits, even with large system text.
                 Text(stringResource(Res.string.bike_speed_pace, units.speedNumber(speedKmh.toDouble()), paceText), color = TransitWhite,
-                    fontSize = 20.sp * scale, lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = BikePaceBadgeTextBottomPadding * scale))
+                    // The line height follows the shrunk font, so a smaller size really is shorter.
+                    fontWeight = FontWeight.Bold, lineHeight = 1.2.em, textAlign = TextAlign.Center, maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = BikePaceBadgeMinFontSize, maxFontSize = 20.sp * scale),
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = BikePaceBadgeTextHorizontalPadding * scale)
+                        .padding(bottom = BikePaceBadgeTextBottomPadding * scale)
+                        .height(BikePaceBadgeTextHeight * scale)
+                        .wrapContentHeight(Alignment.CenterVertically))
             }
             IntensitySlider(scale, speedKmh.toFloat(), { if (it.isFinite()) onSpeedChange(it.roundToInt()) },
                 modifier = Modifier.fillMaxWidth().height(BikeSpeedSliderHeight * scale),

@@ -1,5 +1,11 @@
 package com.example.rnd_transit_mtl
 
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.SemanticsNode
@@ -52,6 +58,37 @@ class BikeSpeedPanelUnitTest {
             assertContains(texts(), "Fast · 20 mph")
         } finally {
             scene.close()
+        }
+    }
+
+    @Test
+    fun theWholeBadgeTextFitsOnANarrowScreenWithLargeText() = runBlocking(Dispatchers.Main) {
+        for (fontScale in listOf(1f, 1.6f, 2f)) for (speed in listOf(8, 32)) {
+            val scene = ImageComposeScene(320, 400, density = Density(1f, fontScale)) {
+                RNDTransitTheme { BikeSpeedPanel(speedKmh = speed, onSpeedChange = {}, scale = 1f, enabled = true) }
+            }
+            try {
+                repeat(5) { yield(); scene.render(it * 16_000_000L).use { image ->
+                    if (it == 4 && speed == 32 && fontScale == 2f) {
+                        File("build/planner-previews").mkdirs()
+                        File("build/planner-previews/Bike-badge-320-200pct.png").writeBytes(image.encodeToData()!!.bytes)
+                    }
+                } }
+                fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
+                val nodes = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
+                val expected = if (speed == 8) "8 - slow" else "32 - speedy"
+                val badge = nodes.single { it.config.getOrNull(SemanticsProperties.Text)?.any { t -> t.text == expected } == true }
+                val layouts = mutableListOf<TextLayoutResult>()
+                assertTrue(badge.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts))
+                val layout = layouts.single()
+                assertFalse(layout.hasVisualOverflow, "\"$expected\" is cut off at ${fontScale * 100}% text")
+                assertEquals(expected.length, layout.getLineEnd(0, visibleEnd = true), "\"$expected\" is shortened at ${fontScale * 100}% text")
+                // The text sits in the part of the badge the slider doesn't cover.
+                val slider = nodes.single { it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.startsWith("Biking speed in") } == true }
+                assertTrue(badge.boundsInRoot.top >= slider.boundsInRoot.bottom - 1f, "Badge text hides under the slider at ${fontScale * 100}%")
+            } finally {
+                scene.close()
+            }
         }
     }
 }
