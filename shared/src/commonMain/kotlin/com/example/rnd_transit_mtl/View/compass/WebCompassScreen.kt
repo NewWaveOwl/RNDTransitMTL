@@ -32,6 +32,10 @@ import com.example.rnd_transit_mtl.ui.theme.*
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
 import kotlinx.coroutines.flow.combine
 import kotlin.math.*
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 import kotlin.time.Clock
 
 internal fun compassBearing(from: GeoPoint, to: GeoPoint): Float {
@@ -40,26 +44,29 @@ internal fun compassBearing(from: GeoPoint, to: GeoPoint): Float {
     val delta = (to.longitude - from.longitude) * PI / 180
     return ((atan2(sin(delta)*cos(b),cos(a)*sin(b)-sin(a)*cos(b)*cos(delta))*180/PI+360)%360).toFloat()
 }
-internal fun compassDestinationRevealed(distanceMeters: Double?): Boolean = distanceMeters != null && distanceMeters.isFinite() && distanceMeters in 0.0..250.0
+/** The destination is revealed within this straight-line distance. */
+internal const val COMPASS_REVEAL_DISTANCE_METERS = 250.0
+
+internal fun compassDestinationRevealed(distanceMeters: Double?): Boolean = distanceMeters != null && distanceMeters.isFinite() && distanceMeters in 0.0..COMPASS_REVEAL_DISTANCE_METERS
 
 internal data class WebCompassGuidance(
     val bearing: Float,
     val withinRevealDistance: Boolean,
-    val sourceLabel: String,
+    val sourceLabel: StringResource,
 ) {
     fun proximityLabel(revealed: Boolean) = when {
-        withinRevealDistance -> "You’re within 250 m"
-        revealed -> "Destination revealed"
-        else -> "Destination reveals within 250 m"
+        withinRevealDistance -> Res.string.compass_within_reveal
+        revealed -> Res.string.compass_revealed
+        else -> Res.string.compass_reveals_within
     }
 }
 
 internal fun webCompassGuidance(trip: Trip, position: GeoPoint?, fresh: Boolean): WebCompassGuidance {
     val distance = position?.takeIf { fresh }?.distanceMetersTo(trip.destination.point)
     val sourceLabel = when {
-        position == null -> "Showing the direction from your starting point"
-        !fresh -> "Showing the direction from your last known location"
-        else -> "Check the map for a walkable route"
+        position == null -> Res.string.compass_from_start
+        !fresh -> Res.string.compass_from_last_known
+        else -> Res.string.compass_check_map
     }
     return WebCompassGuidance(
         compassBearing(position ?: trip.origin.point, trip.destination.point),
@@ -77,13 +84,13 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("Compass", color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.title_compass), color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
             if (LocalShowCompassArrivalDial.current) {
                 CompassDial(null, Modifier.widthIn(max = 330.dp).fillMaxWidth().aspectRatio(1f))
             }
             if (onReview != null) {
-                Text("Finish your trip review before starting a new trip.", color = TransitWhite)
-                Button(onClick = onReview) { Text("Continue review") }
+                Text(stringResource(Res.string.compass_finish_review), color = TransitWhite)
+                Button(onClick = onReview) { Text(stringResource(Res.string.compass_continue_review)) }
             }
         }
         return
@@ -131,19 +138,19 @@ internal fun WebCompassScreen(trip: Trip?, onReview: (() -> Unit)?, onOpenMap: (
             Column(Modifier.padding(16.dp).then(if (wide) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(26.dp)) {
                 Text(trip.title, color = TransitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(if (revealed) trip.destination.label else "Mystery destination", fontSize = if (wide) 44.sp else 36.sp,
+                Text(if (revealed) trip.destination.label else stringResource(Res.string.compass_mystery_destination), fontSize = if (wide) 44.sp else 36.sp,
                     lineHeight = if (wide) 50.sp else 42.sp, fontWeight = FontWeight.Bold, color = TransitWhite)
-                Text(guidance.proximityLabel(revealed),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
+                Text(stringResource(guidance.proximityLabel(revealed), LocalDistanceFormat.current.shortDistance(COMPASS_REVEAL_DISTANCE_METERS)),color = TransitWhite,fontSize = 23.sp,lineHeight = 28.sp)
                 Text("${bearing.roundToInt()}°",fontSize = 44.sp,lineHeight = 50.sp,color = TransitWhite)
                 val sourceLabel = if (!simulated && state.availability == TripLocationAvailability.LowAccuracy) {
-                    "Approximate location · Low accuracy"
-                } else guidance.sourceLabel
+                    stringResource(Res.string.location_approximate_low)
+                } else stringResource(guidance.sourceLabel)
                 Text(sourceLabel, color = TransitWhite)
                 BrowserCompassPermissionButton(visible = northUp)
                 playback?.onToggle?.let { toggle ->
                     Button(onClick = toggle) { Text(playback.actionLabel) }
                 }
-                OutlinedButton(onClick = onOpenMap,colors = ButtonDefaults.outlinedButtonColors(containerColor = TransitWhite,contentColor = TransitMain)) { Text("Back to map") }
+                OutlinedButton(onClick = onOpenMap,colors = ButtonDefaults.outlinedButtonColors(containerColor = TransitWhite,contentColor = TransitMain)) { Text(stringResource(Res.string.compass_back_to_map)) }
             }
         }
         if (wide) Row(Modifier.fillMaxSize().padding(40.dp),verticalAlignment = Alignment.CenterVertically) {

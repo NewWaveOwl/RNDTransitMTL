@@ -57,7 +57,10 @@ class GuestSettingsNavigationTest {
             fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
             fun nodes() = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }
             fun texts() = nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.map { it.text }
-            fun shakeSwitch() = nodes().single { it.config.getOrNull(SemanticsProperties.Role) == Role.Switch }
+            fun shakeSwitch() = nodes().single {
+                it.config.getOrNull(SemanticsProperties.Role) == Role.Switch &&
+                    it.config.getOrNull(SemanticsProperties.Text)?.any { item -> item.text == "Shake to open Compass" } == true
+            }
             suspend fun click(node: SemanticsNode) {
                 val center = node.boundsInRoot.center
                 scene.sendPointerEvent(PointerEventType.Press, center, timeMillis = frame / 1_000_000L)

@@ -9,6 +9,8 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
+import org.jetbrains.compose.resources.StringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Literal sealed-class route hierarchy for Navigation 3 destinations.
@@ -17,33 +19,37 @@ import kotlinx.serialization.modules.polymorphic
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.ScreenKey")
 sealed class ScreenKey : NavKey {
-    /** User-facing title rendered by the shared page header. */
-    abstract val screenTitle: String
+    /** User-facing title rendered by the shared page header (a getter, so it is never serialized). */
+    abstract val screenTitle: StringResource
+
+    /** Title in the web layout's page header; defaults to [screenTitle]. */
+    open val browserTitle: StringResource get() = screenTitle
 }
 
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.MainScreenKey")
 data object MainScreenKey : ScreenKey() {
-    override val screenTitle = "Home"
+    override val screenTitle get() = Res.string.title_home
 }
 
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.CompassScreenKey")
 data object CompassScreenKey : ScreenKey() {
-    override val screenTitle = "Compass"
+    override val screenTitle get() = Res.string.title_compass
 }
 
 /** Together tab: create, join and follow a live group (#88). */
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.TogetherScreenKey")
 data object TogetherScreenKey : ScreenKey() {
-    override val screenTitle = "Together"
+    override val screenTitle get() = Res.string.title_together
 }
 
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.ProfileScreenKey")
 data object ProfileScreenKey : ScreenKey() {
-    override val screenTitle = "user"
+    override val screenTitle get() = Res.string.title_user
+    override val browserTitle get() = Res.string.title_profile
 }
 
 /**
@@ -54,25 +60,26 @@ data object ProfileScreenKey : ScreenKey() {
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.AuthScreenKey")
 data class AuthScreenKey(val register: Boolean = false) : ScreenKey() {
-    override val screenTitle = "Sign in"
+    override val screenTitle get() = Res.string.title_sign_in
 }
 
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.AboutScreenKey")
 data object AboutScreenKey : ScreenKey() {
-    override val screenTitle = "about"
+    override val screenTitle get() = Res.string.title_about
 }
 
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.SettingsScreenKey")
 data object SettingsScreenKey : ScreenKey() {
-    override val screenTitle = "settings"
+    override val screenTitle get() = Res.string.title_settings
 }
 
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.HistoryScreenKey")
 data object HistoryScreenKey : ScreenKey() {
-    override val screenTitle = "history"
+    override val screenTitle get() = Res.string.title_history
+    override val browserTitle get() = Res.string.title_trip_history
 }
 
 /**
@@ -85,7 +92,7 @@ data object HistoryScreenKey : ScreenKey() {
 data class CurrentTripScreenKey(
     val trip: Trip,
 ) : ScreenKey() {
-    override val screenTitle = "Current trip"
+    override val screenTitle get() = Res.string.title_current_trip
 }
 
 /**
@@ -98,7 +105,7 @@ data class CurrentTripScreenKey(
 data class TripDetailsScreenKey(
     val tripId: TripId,
 ) : ScreenKey() {
-    override val screenTitle = "Trip details"
+    override val screenTitle get() = Res.string.title_trip_details
 }
 
 /**
@@ -145,7 +152,7 @@ data class TripReviewScreenKey(
     val mode: TripReviewMode,
     val origin: ReviewOrigin = ReviewOrigin.History,
 ) : ScreenKey() {
-    override val screenTitle = "Rate your trip"
+    override val screenTitle get() = Res.string.title_rate_trip
 }
 
 /**
@@ -154,13 +161,13 @@ data class TripReviewScreenKey(
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.SharedScreenKey")
 data object SharedScreenKey : ScreenKey() {
-    override val screenTitle = "Shared"
+    override val screenTitle get() = Res.string.title_shared
 }
 
 @Serializable
 @SerialName("com.example.rnd_transit_mtl.EmptyTripScreenKey")
 internal data object EmptyTripScreenKey : ScreenKey() {
-    override val screenTitle = "Current trip"
+    override val screenTitle get() = Res.string.title_current_trip
 }
 
 val backStackConfig = SavedStateConfiguration {

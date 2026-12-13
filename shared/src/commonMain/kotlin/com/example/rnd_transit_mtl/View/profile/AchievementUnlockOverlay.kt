@@ -66,6 +66,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.Res
+import rnd_transit_mtl.shared.generated.resources.achievement_earned_short
+import rnd_transit_mtl.shared.generated.resources.achievement_unlocked
 
 internal class AchievementUnlockQueue {
     class Entry(val badge: Badge)
@@ -156,9 +160,8 @@ internal fun AchievementUnlockOverlay(
     key(entry, reduceMotion) {
         val entrance = remember { Animatable(0f) }
         val exit = remember { Animatable(0f) }
-        val percentage = remember {
-            stats[entry.badge.id]?.earnedPercentage()?.let { "$it% of users earned this" }
-        }
+        val earnedPercentage = remember { stats[entry.badge.id]?.earnedPercentage() }
+        val percentage = earnedPercentage?.let { stringResource(Res.string.achievement_earned_short, it) }
         LaunchedEffect(Unit) {
             val durationScale = currentCoroutineContext()[MotionDurationScale]
             if (reduceMotion || durationScale?.scaleFactor == 0f) {
@@ -201,7 +204,8 @@ private fun AchievementUnlockBanner(
     val nameStyle = baseStyle.copy(color = BannerInk, fontSize = 20.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold)
     val statsStyle = baseStyle.copy(color = BannerInk, fontSize = 14.sp, lineHeight = 18.sp)
     val measurer = rememberTextMeasurer()
-    val label = "ACHIEVEMENT UNLOCKED"
+    val label = stringResource(Res.string.achievement_unlocked)
+    val name = stringResource(badge.label)
     BoxWithConstraints(modifier.fillMaxSize().clipToBounds(), contentAlignment = AbsoluteAlignment.TopLeft) {
         val width = (maxWidth - margin * 2).coerceIn(0.dp, 420.dp)
         val tile = minOf(TileSize, width)
@@ -211,7 +215,7 @@ private fun AchievementUnlockBanner(
             val constraints = Constraints(maxWidth = textWidth.roundToPx())
             val textHeight = if (textWidth > 0.dp) {
                 measurer.measure(label, labelStyle, maxLines = 2, constraints = constraints).size.height +
-                    measurer.measure(badge.label, nameStyle, maxLines = 2, constraints = constraints).size.height +
+                    measurer.measure(name, nameStyle, maxLines = 2, constraints = constraints).size.height +
                     (percentage?.let { measurer.measure(it, statsStyle, maxLines = 2, constraints = constraints).size.height } ?: 0)
             } else 0
             maxOf(TileSize, textHeight.toDp() + 12.dp)
@@ -249,7 +253,7 @@ private fun AchievementUnlockBanner(
             ) {
                 Column {
                     Text(label, style = labelStyle, maxLines = 2)
-                    Text(badge.label, style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(name, style = nameStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (percentage != null) Text(percentage, style = statsStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }

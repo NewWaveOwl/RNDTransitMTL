@@ -60,6 +60,8 @@ import rnd_transit_mtl.shared.generated.resources.end_point_marker
 import rnd_transit_mtl.shared.generated.resources.map_sample
 import rnd_transit_mtl.shared.generated.resources.map_user_pointer_marker
 import rnd_transit_mtl.shared.generated.resources.start_point_marker
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp marker clearance, zoom control touch size, and zoom bounds.
 private val TripMapMarkerInset = 40.dp
@@ -218,6 +220,7 @@ fun MockTripMap(
         }
     }
 
+    val mapDescription = mockMapContentDescription(showPosition, userUncertaintyRing, legs, interactive)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -225,7 +228,7 @@ fun MockTripMap(
             .background(if (imageBounds == fullMapImage) TransitMain else TransitWhite)
             .onSizeChanged { viewport = Size(it.width.toFloat(), it.height.toFloat()) }
             .semantics {
-                contentDescription = mockMapContentDescription(showPosition, userUncertaintyRing, legs, interactive)
+                contentDescription = mapDescription
                 stateDescription = "$percentage percent complete"
             },
     ) {
@@ -311,6 +314,8 @@ private fun MockTripZoomControls(
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val textZoomOut = stringResource(Res.string.map_zoom_out)
+    val textZoomIn = stringResource(Res.string.map_zoom_in)
     Row(
         modifier = modifier
             .padding(start = 10.dp, end = 10.dp, top = controlsTopPadding)
@@ -320,14 +325,14 @@ private fun MockTripZoomControls(
         TextButton(
             onClick = onZoomOut,
             enabled = zoom > minimumZoom,
-            modifier = Modifier.size(TripMapControlSize).semantics { contentDescription = "Zoom out" },
+            modifier = Modifier.size(TripMapControlSize).semantics { contentDescription = textZoomOut },
         ) { Text("−", color = TransitWhite) }
         TextButton(
             onClick = onZoomIn,
             enabled = zoom < TripMapMaximumZoom,
-            modifier = Modifier.size(TripMapControlSize).semantics { contentDescription = "Zoom in" },
+            modifier = Modifier.size(TripMapControlSize).semantics { contentDescription = textZoomIn },
         ) { Text("+", color = TransitWhite) }
-        TextButton(onClick = onReset) { Text("Reset", color = TransitWhite) }
+        TextButton(onClick = onReset) { Text(stringResource(Res.string.map_reset), color = TransitWhite) }
     }
 }
 
@@ -367,17 +372,19 @@ private fun mockMapPanForPoint(point: Offset, cameraZoom: Float, viewport: Size,
 }
 
 /** Builds the accessibility description summarizing map markers, route type, and interactivity. */
+@Composable
 private fun mockMapContentDescription(
     showPosition: Boolean,
     userUncertaintyRing: List<TripPoint>,
     legs: List<TripMapLeg>,
     interactive: Boolean,
-): String = "Mock transit map. Yellow start triangle, green destination triangle. " +
-    (if (showPosition) "Directed yellow position pointer. " else "Position unavailable. ") +
-    (if (showPosition && userUncertaintyRing.isNotEmpty()) "Location uncertainty circle. " else "") +
-    (if (legs.all { it.isRouted }) "Solid line follows the planned route. "
-    else "Dashed line is a straight-line preview, not a real route. ") +
-    if (interactive) "Pinch to zoom and drag to move the picture." else ""
+): String = listOfNotNull(
+    Res.string.map_desc_base,
+    if (showPosition) Res.string.map_desc_pointer else Res.string.map_desc_no_position,
+    Res.string.map_desc_uncertainty.takeIf { showPosition && userUncertaintyRing.isNotEmpty() },
+    if (legs.all { it.isRouted }) Res.string.map_desc_routed else Res.string.map_desc_dashed,
+    Res.string.map_desc_interactive.takeIf { interactive },
+).map { stringResource(it) }.joinToString(" ")
 
 /** Draws the translucent yellow uncertainty polygon on [MockTripMap]. */
 private fun DrawScope.drawUncertaintyRing(ringPoints: List<TripPoint>, mapRect: Rect) {

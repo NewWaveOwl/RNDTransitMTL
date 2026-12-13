@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp values scaled by layoutScale except existing unscaled action/divider widths.
 // Minutes wheel tuning lives in ScrollableMinutes.kt.
@@ -36,7 +38,8 @@ private val GoBoxActionWidth = 60.dp
 private val GoBoxResumeActionWidth = 84.dp
 
 /** Word labels that need the wider action slot and smaller text. */
-private val GoBoxWordLabels = setOf("Resume trip", "Join trip", "Waiting")
+/** Word labels (Resume trip, Join trip, Waiting) need a wider, smaller slot than "GO" or "100%". */
+private fun isGoBoxWordLabel(label: String): Boolean = label != "GO" && !label.endsWith("%")
 private val GoBoxDividerWidth = 1.dp
 private val GoBoxCompactDividerHeight = 48.dp
 private val GoBoxStandardDividerHeight = 58.dp
@@ -105,11 +108,11 @@ internal fun GOBox(
         ControlDivider(layoutScale, compact)
         Box(
             modifier = Modifier
-                .width(if (actionLabel in GoBoxWordLabels) GoBoxResumeActionWidth else GoBoxActionWidth)
+                .width(if (isGoBoxWordLabel(actionLabel)) GoBoxResumeActionWidth else GoBoxActionWidth)
                 .fillMaxHeight()
                 .clickable(
                     enabled = actionEnabled,
-                    onClickLabel = if (actionLabel == "GO") "Generate trip" else null,
+                    onClickLabel = if (actionLabel == "GO") stringResource(Res.string.web_generate_trip) else null,
                     onClick = onGo,
                 )
                 .semantics { contentDescription = actionLabel },
@@ -119,7 +122,7 @@ internal fun GOBox(
                 text = actionLabel,
                 fontWeight = FontWeight.Bold,
                 color = TransitWhite.copy(alpha = if (actionEnabled) 1f else 0.5f),
-                fontSize = (if (actionLabel in GoBoxWordLabels) 16.sp else 22.sp) * layoutScale,
+                fontSize = (if (isGoBoxWordLabel(actionLabel)) 16.sp else 22.sp) * layoutScale,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
             )

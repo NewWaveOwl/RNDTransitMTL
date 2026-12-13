@@ -36,6 +36,9 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripInformationPa
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.TripReviewSummary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp width limit, padding, map height, and action heights for stored trip details.
 private val TripDetailsMaxContentWidth = 820.dp
@@ -89,14 +92,14 @@ fun TripDetailsContent(
             } else {
                 Text(text = trip.title, style = MaterialTheme.typography.headlineSmall, color = TransitMain)
                 Text(
-                    text = "${trip.origin.label} to ${trip.destination.label}",
+                    text = stringResource(Res.string.history_origin_to_destination, trip.origin.label, trip.destination.label),
                     style = MaterialTheme.typography.titleMedium,
                     color = TransitMain,
                 )
 
                 TripDetailsMetadataCard(trip)
 
-                Text(text = "Completed mock route", style = MaterialTheme.typography.titleLarge, color = TransitMain)
+                Text(text = stringResource(Res.string.details_completed_route), style = MaterialTheme.typography.titleLarge, color = TransitMain)
                 MockTripMap(
                     start = trip.origin.toSampleMapPoint(),
                     destination = trip.destination.toSampleMapPoint(),
@@ -106,18 +109,18 @@ fun TripDetailsContent(
                     modifier = Modifier.fillMaxWidth().height(TripDetailsMapHeight),
                 )
                 Text(
-                    text = "Start: ${formatGeoPoint(trip.origin.point)}\n" +
-                        "Destination: ${formatGeoPoint(trip.destination.point)}\n" +
-                        (if (trip.legs.all { it.isRouted }) "Drawn along the planned route. "
-                        else "Dashed parts are straight lines, not a street route. ") +
-                        "This map is static.",
+                    text = stringResource(
+                        if (trip.legs.all { it.isRouted }) Res.string.details_map_routed else Res.string.details_map_dashed,
+                        formatGeoPoint(trip.origin.point),
+                        formatGeoPoint(trip.destination.point),
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = TransitMain,
                 )
 
                 TripInformationPanel(trip = trip, onOpenImageReference = onOpenImageReference)
 
-                Text(text = "Saved review", style = MaterialTheme.typography.titleLarge, color = TransitMain)
+                Text(text = stringResource(Res.string.details_saved_review), style = MaterialTheme.typography.titleLarge, color = TransitMain)
                 TripReviewSummary(review = trip.review, linksEnabled = actionsEnabled)
 
                 if (errorMessage != null) {
@@ -133,7 +136,7 @@ fun TripDetailsContent(
                     enabled = actionsEnabled && onReview != null,
                     modifier = Modifier.fillMaxWidth().heightIn(min = TripDetailsPrimaryButtonMinHeight),
                 ) {
-                    Text(if (trip.review == null) "Review trip" else "Edit review")
+                    Text(stringResource(if (trip.review == null) Res.string.web_review_trip else Res.string.history_edit_review))
                 }
 
                 OutlinedButton(
@@ -141,7 +144,7 @@ fun TripDetailsContent(
                     enabled = actionsEnabled,
                     modifier = Modifier.fillMaxWidth().heightIn(min = TripDetailsSecondaryButtonMinHeight),
                 ) {
-                    Text("Return to History")
+                    Text(stringResource(Res.string.details_return_history))
                 }
             }
         }
@@ -154,9 +157,9 @@ private fun TripDetailsUnavailableBody(
     actionsEnabled: Boolean,
     onReturnToHistory: () -> Unit,
 ) {
-    Text(text = "Trip unavailable", style = MaterialTheme.typography.headlineSmall, color = TransitMain)
+    Text(text = stringResource(Res.string.unavailable_title), style = MaterialTheme.typography.headlineSmall, color = TransitMain)
     Text(
-        text = "This completed trip was removed or is not available in the current session.",
+        text = stringResource(Res.string.details_unavailable_body),
         style = MaterialTheme.typography.bodyLarge,
         color = TransitMain,
     )
@@ -165,7 +168,7 @@ private fun TripDetailsUnavailableBody(
         enabled = actionsEnabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = TripDetailsSecondaryButtonMinHeight),
     ) {
-        Text("Return to History")
+        Text(stringResource(Res.string.details_return_history))
     }
 }
 
@@ -179,25 +182,25 @@ private fun TripDetailsMetadataCard(trip: Trip) {
             .padding(TripDetailsContentPadding),
         verticalArrangement = Arrangement.spacedBy(TripDetailsSummarySpacing),
     ) {
-        Text(text = "Completed trip", style = MaterialTheme.typography.titleMedium, color = TransitWhite)
+        Text(text = stringResource(Res.string.details_completed_trip), style = MaterialTheme.typography.titleMedium, color = TransitWhite)
         Text(
-            text = "${formatDemoDistanceKm(trip.distanceKm)} km total demo distance",
+            text = stringResource(Res.string.details_total_demo, LocalDistanceFormat.current.distance(trip.distanceKm, decimals = 2)),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitWhite,
         )
         Text(
-            text = "Created: ${formatTripTimestampUtc(trip.createdAt)}",
+            text = stringResource(Res.string.details_created, formatTripTimestampUtc(trip.createdAt)),
             style = MaterialTheme.typography.bodyMedium,
             color = TransitWhite,
         )
         Text(
-            text = "Completed: ${trip.completedAt?.let(::formatTripTimestampUtc) ?: "Completion information unavailable"}",
+            text = stringResource(Res.string.history_completed_at, trip.completedAt?.let(::formatTripTimestampUtc) ?: stringResource(Res.string.history_completion_unavailable)),
             style = MaterialTheme.typography.bodyMedium,
             color = TransitWhite,
         )
         SelectionContainer {
             Text(
-                text = "Trip reference: ${trip.id}",
+                text = stringResource(Res.string.details_reference, trip.id.toString()),
                 style = MaterialTheme.typography.bodySmall,
                 color = TransitWhite,
             )

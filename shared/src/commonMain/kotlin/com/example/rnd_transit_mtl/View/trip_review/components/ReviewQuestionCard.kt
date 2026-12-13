@@ -28,6 +28,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.ratings.StarRatingRow
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * One stateless prompted question.
@@ -49,30 +51,30 @@ fun ReviewQuestionCard(
     modifier: Modifier = Modifier
 ) {
     val title = when (step) {
-        ReviewStep.OVERALL -> "Overall experience"
-        ReviewStep.QUALITY -> "Quality"
-        ReviewStep.INTERESTING -> "How interesting"
-        ReviewStep.FUN -> "Fun"
+        ReviewStep.OVERALL -> stringResource(Res.string.review_overall)
+        ReviewStep.QUALITY -> stringResource(Res.string.review_quality)
+        ReviewStep.INTERESTING -> stringResource(Res.string.review_interesting)
+        ReviewStep.FUN -> stringResource(Res.string.review_fun)
     }
 
     val question = when (step) {
         ReviewStep.OVERALL ->
-            "How was your overall experience?"
+            stringResource(Res.string.review_q_overall)
         ReviewStep.QUALITY ->
-            "How was the quality of your trip?"
+            stringResource(Res.string.review_q_quality)
         ReviewStep.INTERESTING ->
-            "How interesting was your trip?"
+            stringResource(Res.string.review_q_interesting)
         ReviewStep.FUN ->
-            "How much fun did you have?"
+            stringResource(Res.string.review_q_fun)
     }
 
     val ratingDescription = when (rating) {
-        null -> "Choose a rating"
-        1 -> "Poor"
-        2 -> "Fair"
-        3 -> "Okay"
-        4 -> "Good"
-        5 -> "Excellent"
+        null -> stringResource(Res.string.review_choose_rating)
+        1 -> stringResource(Res.string.review_poor)
+        2 -> stringResource(Res.string.review_fair)
+        3 -> stringResource(Res.string.review_okay)
+        4 -> stringResource(Res.string.review_good)
+        5 -> stringResource(Res.string.review_excellent)
         else -> error("Unsupported rating.")
     }
 
@@ -108,9 +110,9 @@ fun ReviewQuestionCard(
 
             Text(
                 text = if (step == ReviewStep.OVERALL) {
-                    "Required"
+                    stringResource(Res.string.review_required)
                 } else {
-                    "Optional — continue without selecting a rating."
+                    stringResource(Res.string.review_optional_rating)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TransitSelected
@@ -141,7 +143,7 @@ fun ReviewQuestionCard(
                 enabled = enabled && rating != null,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Clear optional rating")
+                Text(stringResource(Res.string.review_clear_rating))
             }
         }
 
@@ -162,10 +164,10 @@ fun ReviewQuestionCard(
                 errorContainerColor = TransitWhite
             )
             val commentPrompt = when {
-                rating == null -> "Tell us about your trip"
-                rating >= 4 -> "What did you enjoy about your trip?"
-                rating <= 2 -> "What could improve your trip?"
-                else -> "Tell us about your trip"
+                rating == null -> stringResource(Res.string.review_tell_us)
+                rating >= 4 -> stringResource(Res.string.review_enjoyed)
+                rating <= 2 -> stringResource(Res.string.review_improve)
+                else -> stringResource(Res.string.review_tell_us)
             }
 
             Text(
@@ -178,7 +180,7 @@ fun ReviewQuestionCard(
                 value = comment,
                 onValueChange = onCommentChange,
                 enabled = enabled,
-                label = { Text("Optional comment") },
+                label = { Text(stringResource(Res.string.review_comment)) },
                 colors = fieldColors,
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 4,
@@ -198,13 +200,12 @@ fun ReviewQuestionCard(
                 value = imageUrl,
                 onValueChange = onImageUrlChange,
                 enabled = enabled,
-                label = { Text("Image link (optional)") },
+                label = { Text(stringResource(Res.string.review_image_link)) },
                 colors = fieldColors,
                 singleLine = true,
                 isError = invalidUrl,
                 supportingText = {
-                    Text(if (invalidUrl) "Paste only an HTTPS URL, or leave this empty."
-                        else "Optional photo link. Paste the URL only; the photo appears in your saved review.")
+                    Text(stringResource(if (invalidUrl) Res.string.review_https_only else Res.string.review_photo_hint))
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth()

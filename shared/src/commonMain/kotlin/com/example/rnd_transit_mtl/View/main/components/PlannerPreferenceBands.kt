@@ -48,6 +48,11 @@ import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerViewModel
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.ui.theme.*
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.attractionLabel
+import com.example.rnd_transit_mtl.ui.language.displayLabel
+import com.example.rnd_transit_mtl.ui.language.walkingPaceLabel
 
 // Layout settings — padding/spacing determine responsive cell widths; fractions (0..1) size buttons within cells.
 private val PreferenceBandHorizontalPadding = 24.dp
@@ -116,7 +121,7 @@ internal fun LazyListScope.PlannerPreferenceBands(
         // Animate the dropdown itself so following bands move with its visible height.
         Column(Modifier.fillMaxWidth().background(TransitMain)) {
             PreferenceBand(TransitMain, scale) {
-                Text("Types of transport", color = TransitWhite, fontSize = 20.sp * scale,
+                Text(stringResource(Res.string.planner_types_of_transport), color = TransitWhite, fontSize = 20.sp * scale,
                     lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold)
                 val order = listOf("walk", "bike", "bus", "metro", "train", "rem")
                 val ordered = transportTypes.sortedBy { order.indexOf(it.id.value).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
@@ -125,7 +130,7 @@ internal fun LazyListScope.PlannerPreferenceBands(
                         row.forEach { transport ->
                             val available = isPlannerTransportAvailable(transport.id)
                             val selected = available && transport.id in selectedTransportIds
-                            val title = if (transport.id == TransportId("walk")) "Walk" else transport.label
+                            val title = transport.displayLabel()
                             val selectedZoneIds = selectedZonesByTransport[transport.id].orEmpty()
                             val zones = if (selected && transport.usesRoutes && selectedZoneIds.isNotEmpty())
                                 " " + selectedZoneIds.sortedBy { it.value }.joinToString(", ") else ""
@@ -170,11 +175,11 @@ internal fun LazyListScope.PlannerPreferenceBands(
             exit = preferenceDropdownExit()
         ) {
             PreferenceBand(TransitComplementary, scale) {
-                BandTitle("Choose your pace", TransitWhite, scale)
+                BandTitle(stringResource(Res.string.planner_choose_pace), TransitWhite, scale)
                 PreferenceChoiceRow(scale) {
                     MainPlannerViewModel.walkingPreferences.forEach { preference ->
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            PlannerChoice(preference, preference == walkingPreference, enabled && TransportId("walk") in selectedTransportIds,
+                            PlannerChoice(walkingPaceLabel(preference), preference == walkingPreference, enabled && TransportId("walk") in selectedTransportIds,
                                 { onWalkingPreferenceChange(preference) }, scale, Modifier.fillMaxWidth(WalkingButtonWidthFraction), Role.RadioButton)
                         }
                     }
@@ -184,10 +189,10 @@ internal fun LazyListScope.PlannerPreferenceBands(
     }
     item(key = "attractions") {
         PreferenceBand(TransitMain, scale) {
-            Text("Make it your kind of random", color = TransitWhite, fontSize = 22.sp * scale,
+            Text(stringResource(Res.string.planner_kind_of_random), color = TransitWhite, fontSize = 22.sp * scale,
                 lineHeight = 31.sp * scale, fontWeight = FontWeight.Bold)
-            ChoiceGrid(MainPlannerViewModel.attractionIds, selectedAttractionIds, enabled, onToggleAttraction, scale)
-            Text("The number of interests you select currently affects how many stops a round trip includes",
+            ChoiceGrid(MainPlannerViewModel.attractionIds, selectedAttractionIds, enabled, onToggleAttraction, scale) { attractionLabel(it) }
+            Text(stringResource(Res.string.planner_interests_note),
                 color = TransitWhite, style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -200,7 +205,7 @@ internal fun LazyListScope.PlannerPreferenceBands(
         PreferenceBand(TransitComplementary, scale) {
             TextButton(onClick = onOpenDetailedSettings, enabled = enabled,
                 modifier = Modifier.fillMaxWidth()) {
-                Text("More preferences in Settings", color = TransitWhite)
+                Text(stringResource(Res.string.planner_more_in_settings), color = TransitWhite)
             }
         }
     }
@@ -211,15 +216,14 @@ internal fun LazyListScope.PlannerTripTypeBand(scale: Float, roundTrip: Boolean,
     onRoundTripChange: (Boolean) -> Unit, enabled: Boolean) {
     item(key = "trip-type") {
         PreferenceBand(TransitComplementary, scale) {
-            BandTitle("Trip type", TransitWhite, scale)
+            BandTitle(stringResource(Res.string.planner_trip_type), TransitWhite, scale)
             PreferenceChoiceRow(scale, Modifier.selectableGroup()) {
-                listOf(false to "One way", true to "Round trip").forEach { (value, label) ->
+                listOf(false to stringResource(Res.string.planner_one_way), true to stringResource(Res.string.planner_round_trip)).forEach { (value, label) ->
                     PlannerChoice(label, roundTrip == value, enabled, { onRoundTripChange(value) },
                         scale, Modifier.weight(1f), Role.RadioButton)
                 }
             }
-            Text(if (roundTrip) "Explore and return to your start within your available time"
-                else "Explore to a new destination and plan a return when you arrive",
+            Text(stringResource(if (roundTrip) Res.string.planner_round_trip_body else Res.string.planner_one_way_body),
                 color = TransitWhite, fontSize = 13.sp * scale, lineHeight = 18.sp * scale)
         }
     }
@@ -281,12 +285,12 @@ private fun TransitZoneDropdown(
     ) {
         transportTypes.firstOrNull { it.usesRoutes && it.id == displayedTransportId }?.let { transport ->
             PreferenceBand(TransitHighlight, scale, Modifier.heightIn(min = ZoneDropdownMinimumHeight * scale)) {
-                BandTitle("${transport.label} zones", TransitComplementary, scale)
-                Text("Choose the zones for ${transport.label}", color = TransitComplementary,
+                BandTitle(stringResource(Res.string.planner_zones_title, transport.displayLabel()), TransitComplementary, scale)
+                Text(stringResource(Res.string.planner_zones_body, transport.displayLabel()), color = TransitComplementary,
                     fontSize = 13.sp * scale, lineHeight = 18.sp * scale)
                 ChoiceGrid(MainPlannerViewModel.zoneIds, selectedZonesByTransport[transport.id].orEmpty(),
                     enabled && requestedMode?.id == transport.id && visibility.targetState,
-                    { onToggleZone(transport.id, it) }, scale, buttonWidthFraction = ZoneButtonWidthFraction) { "ZONE $it" }
+                    { onToggleZone(transport.id, it) }, scale, buttonWidthFraction = ZoneButtonWidthFraction) { stringResource(Res.string.planner_zone, "$it") }
             }
         }
     }
@@ -333,7 +337,7 @@ private fun BandTitle(title: String, color: Color, scale: Float) {
 @Composable
 private fun <T> ChoiceGrid(ids: List<T>, selected: List<T>, enabled: Boolean,
     onToggle: (T) -> Unit, scale: Float,
-    buttonWidthFraction: Float = AttractionButtonWidthFraction, label: (T) -> String = { it.toString() }) {
+    buttonWidthFraction: Float = AttractionButtonWidthFraction, label: @Composable (T) -> String = { it.toString() }) {
     ids.chunked(PreferenceGridColumnCount).forEach { row ->
         PreferenceChoiceRow(scale) {
             row.forEach { id ->
@@ -378,6 +382,10 @@ private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, on
     scale: Float, modifier: Modifier = Modifier, role: Role = Role.Checkbox,
     dropdownExpanded: Boolean? = null, unavailable: Boolean = false, fullZoneLabel: String? = null) {
     val expanded = dropdownExpanded == true
+    val notAvailable = stringResource(Res.string.nav_not_available_yet)
+    val zoneToggleLabel = stringResource(if (dropdownExpanded == true) Res.string.planner_close_zones else Res.string.planner_open_zones)
+    val zoneState = stringResource(if (selected) Res.string.planner_included else Res.string.planner_not_included) +
+        stringResource(if (dropdownExpanded == true) Res.string.planner_zones_expanded else Res.string.planner_zones_collapsed)
     val animateTransportFill = dropdownExpanded != null
     val desktop = LocalBrowserLayout.current
     val height = if (desktop) {
@@ -394,17 +402,16 @@ private fun PlannerChoice(label: String, selected: Boolean, enabled: Boolean, on
     Surface(
         modifier = modifier.then(height)
             .graphicsLayer { alpha = if (unavailable) 0.45f else 1f }
-            .then(if (unavailable) Modifier.semantics { stateDescription = "Not available yet" } else Modifier)
+            .then(if (unavailable) Modifier.semantics { stateDescription = notAvailable } else Modifier)
             .then(if (dropdownExpanded == null) {
                 if (role == Role.RadioButton) Modifier.selectable(selected, enabled = enabled, role = role, onClick = onClick)
                 else Modifier.toggleable(selected, enabled = enabled, role = role, onValueChange = { onClick() })
             } else {
                 Modifier.clickable(enabled = enabled, role = Role.Button,
-                    onClickLabel = if (dropdownExpanded) "Close zone choices" else "Open zone choices",
+                    onClickLabel = zoneToggleLabel,
                     onClick = onClick)
                     .semantics {
-                        stateDescription = (if (selected) "Included" else "Not included") +
-                            (if (dropdownExpanded) ", zones expanded" else ", zones collapsed")
+                        stateDescription = zoneState
                     }
             }),
         color = if (animateTransportFill) TransitWhite else if (selected) TransitSelected else TransitWhite,

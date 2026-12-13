@@ -40,6 +40,8 @@ import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ellipse_starting
 import rnd_transit_mtl.shared.generated.resources.map_sample
 import rnd_transit_mtl.shared.generated.resources.rnd_origin_marker
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp marker sizes and normalized keyboard-step / viewport focus constants.
 private val OriginMarkerSize = 36.dp
@@ -91,6 +93,8 @@ internal fun FigmaOriginMap(
     val latestRect by rememberUpdatedState(rect)
     val latestOrigin by rememberUpdatedState(origin)
     val latestPick by rememberUpdatedState(onPick ?: onTap)
+    val textSelectedPoint = stringResource(Res.string.origin_selected_point)
+    val mapDescription = stringResource(if (picking) Res.string.sample_map_picking else Res.string.sample_map_browsing)
 
     Canvas(
         modifier
@@ -98,13 +102,7 @@ internal fun FigmaOriginMap(
             .background(TransitWhite)
             .onSizeChanged { viewport = Size(it.width.toFloat(), it.height.toFloat()) }
             .semantics {
-                contentDescription = if (picking) {
-                    "Choose a sample starting point. Tap the map, " +
-                        "or focus it and use the arrow keys."
-                } else {
-                    "Sample map. Tap to choose a starting point. Arrow keys move the map. " +
-                        "Home recenters on the starting point."
-                }
+                contentDescription = mapDescription
             }
             .onKeyEvent { event ->
                 handleOriginMapKeyEvent(
@@ -114,6 +112,7 @@ internal fun FigmaOriginMap(
                     latestOrigin = latestOrigin,
                     cameraX = cameraX,
                     cameraY = cameraY,
+                    selectedLabel = textSelectedPoint,
                     onPickPoint = { latestPick?.invoke(it) },
                     onCameraMove = { newX, newY ->
                         cameraX = newX
@@ -134,7 +133,7 @@ internal fun FigmaOriginMap(
                     if (bounds.width > 0f && bounds.height > 0f) {
                         latestPick?.invoke(
                             TripPoint(
-                                "Selected point on map",
+                                textSelectedPoint,
                                 ((up.position.x - bounds.left) / bounds.width).coerceIn(0f, 1f),
                                 ((up.position.y - bounds.top) / bounds.height).coerceIn(0f, 1f),
                             ),
@@ -196,6 +195,7 @@ private fun handleOriginMapKeyEvent(
     latestOrigin: TripPoint?,
     cameraX: Float,
     cameraY: Float,
+    selectedLabel: String,
     onPickPoint: (TripPoint) -> Unit,
     onCameraMove: (Float, Float) -> Unit,
 ): Boolean {
@@ -213,10 +213,10 @@ private fun handleOriginMapKeyEvent(
     return when {
         dx != 0f || dy != 0f -> {
             if (picking) {
-                val point = latestOrigin ?: TripPoint("Selected point", OriginDefaultCameraX, OriginDefaultCameraY)
+                val point = latestOrigin ?: TripPoint(selectedLabel, OriginDefaultCameraX, OriginDefaultCameraY)
                 onPickPoint(
                     point.copy(
-                        label = "Selected point on map",
+                        label = selectedLabel,
                         x = (point.x + dx).coerceIn(0f, 1f),
                         y = (point.y + dy).coerceIn(0f, 1f),
                     ),

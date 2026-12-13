@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 internal data class WebBadgeAnchor(
     val id: String,
@@ -69,7 +71,7 @@ internal fun WebAchievementOverlay(content: @Composable () -> Unit) {
                     dismiss()
                     it.key == Key.Escape
                 } else false
-            }.clickable(role = Role.Button, onClickLabel = "Close achievement detail", onClick = ::dismiss),
+            }.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.achievement_close_detail), onClick = ::dismiss),
             shape = RoundedCornerShape(12.dp), color = TransitWhite, shadowElevation = 8.dp) {
             Text(anchor.text, Modifier.padding(16.dp), color = TransitComplementary,
                 fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.sp)

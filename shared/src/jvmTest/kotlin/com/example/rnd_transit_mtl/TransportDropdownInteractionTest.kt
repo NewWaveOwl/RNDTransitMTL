@@ -58,7 +58,7 @@ class TransportDropdownInteractionTest {
         }
         fun all(node: SemanticsNode): List<SemanticsNode> = listOf(node) + node.children.flatMap(::all)
         fun bikeY(): Float = scene.semanticsOwners.flatMap { all(it.rootSemanticsNode) }.first {
-            it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Biking speed" } == true
+            it.config.getOrNull(SemanticsProperties.Text)?.any { text -> text.text == "Biking speed - km/h" } == true
         }.boundsInRoot.top
         try {
             frames(40)
@@ -259,7 +259,7 @@ class TransportDropdownInteractionTest {
             save("Bike-speed-32.png")
             vm.setBikeSpeedKmh(26)
             frames(2)
-            assertNotNull(textNode("speedy"))
+            assertNotNull(textNode("26 - speedy"))
             save("Bike-speed-26-design.png")
             vm.setBikeSpeedKmh(32)
             frames(2)
@@ -269,7 +269,7 @@ class TransportDropdownInteractionTest {
             val bikeClosing = headingY()
             frames(40)
             assertTrue(bikeClosing < withBike && bikeClosing > headingY())
-            assertNull(textNode("Biking speed"))
+            assertNull(textNode("Biking speed - km/h"))
             assertEquals(32, vm.uiState.value.bikeSpeedKmh)
             // Constrain the row so long summaries actually exceed the available button width.
             scene.constraints = Constraints.fixed(300, 1000)

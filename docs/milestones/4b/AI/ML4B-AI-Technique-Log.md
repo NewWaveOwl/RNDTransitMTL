@@ -47,3 +47,26 @@ student.
 | Time | [Student estimate needed] |
 | Outcome | Five browser previews and a written implementation prompt. Debug double-tap replay is a requested app feature. |
 | Productivity / learning reflection | [Student reflection needed] |
+
+## M4B-A3 - Finish the Preferences screen: speeds, km/mi units and saved preferences (#127)
+
+**Contributor:** Caio
+**Date:** 2026-12-13
+**Conversation(s):** Claude Code session `027b8114-7b15-4989-854a-56b9dcc4971b`; [Conversation link needed]
+**Decision record / full prompts:** [M4B-A3](ML4B-AI-Decision-Log.md#m4b-a3---finish-the-preferences-screen-speeds-kmmi-units-and-saved-preferences-127)
+
+| Field | Student record |
+| --- | --- |
+| Challenge addressed / context | Finish the Preferences screen (#127): walking and dash/running speeds in km/h, a km/mi switch applied across the app, and preferences saved to the account. |
+| AI(s) used | Claude Code (Claude Opus 5.5), one session, no subagents. |
+| Techniques deliberately used | [Student reflection needed] Visible in the prompts: asking for a design opinion before building (prompt 1), stating constraints (field size, one composable per file), and correcting the output in follow-ups (prompts 2 and 4). |
+| Iterations | Prompt 1 design question; prompt 2 corrected what walk pace means; prompt 3 added the dash field and sizing; prompt 4 split composables; prompt 5 km/mi switch and saving; prompt 6 log, commit and PR, followed by the merge with `main`. |
+| Debugging / refinement | The guest settings test broke once two switches existed and was fixed to find the switch by its label. After the merge, duplicate imports, two of main's tests and five wording mismatches were fixed. |
+| Failed / rejected approaches | Walk pace as a pace preset (rejected in prompt 2). Several composables in one file (rejected in prompt 4). |
+| Strategy changes | The preferences object grew from walk pace only to unit, language, walk and dash speeds. |
+| Verification | Agent-run: all platform builds and `:shared:jvmTest` (545 tests) passed after the merge. In-app check pending. |
+| Code impact | **65% AI / 35% human (student statement, given before the merge; backend excluded per the student).** Factual: commit `f8790df`, 51 files, +1289/-427, including the student's manual composable split. The merge conflict resolution (34 files) was done by the AI. |
+| Time | 11:25 to 11:58 prompting (about 33 min), then about 15 min of agent-only merge work. |
+| Outcome | Preferences screen finished; distances and speeds follow the km/mi choice; preferences saved to the account. PR to `main`. |
+| Productivity / learning reflection | [Student reflection needed] |
+

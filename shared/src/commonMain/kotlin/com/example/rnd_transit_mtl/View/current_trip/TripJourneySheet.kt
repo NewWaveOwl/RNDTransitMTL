@@ -27,6 +27,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.*
 import com.example.rnd_transit_mtl.ui.theme.*
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — Figma's 412-wide screens, excluding the existing header and footer.
 private val JourneySheetMaximumWidth = 620.dp
@@ -109,6 +111,13 @@ internal fun TripJourneySheet(
             .height(with(density) { (heightPx - top).coerceAtLeast(0f).toDp() })
             .background(TransitComplementary)
             .anchoredDraggable(sheet, Orientation.Vertical, enabled = enabled)) {
+            val textToggle = stringResource(Res.string.journey_toggle)
+            val textSummary = stringResource(Res.string.journey_summary)
+            val textExpand = stringResource(Res.string.journey_expand)
+            val textCollapse = stringResource(Res.string.journey_collapse)
+            val textSheetState = stringResource(
+                if (sheet.targetValue == JourneySheetPosition.Expanded) Res.string.nav_expanded else Res.string.nav_collapsed
+            )
             fun move(position: JourneySheetPosition) {
                 if (enabled) scope.launch { sheet.animateTo(position, tween(JOURNEY_SHEET_SNAP_MILLIS)) }
             }
@@ -121,14 +130,14 @@ internal fun TripJourneySheet(
                         else -> false
                     }
                 }
-                .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Expand or collapse trip summary") {
+                .clickable(enabled = enabled, role = Role.Button, onClickLabel = textToggle) {
                     move(if (showSummary) JourneySheetPosition.Expanded else JourneySheetPosition.Collapsed)
                 }.semantics {
-                    contentDescription = "Trip summary"
-                    stateDescription = sheet.targetValue.name
+                    contentDescription = textSummary
+                    stateDescription = textSheetState
                     customActions = listOf(
-                        CustomAccessibilityAction("Expand trip summary") { if (enabled) move(JourneySheetPosition.Expanded); enabled },
-                        CustomAccessibilityAction("Collapse trip summary") { if (enabled) move(JourneySheetPosition.Collapsed); enabled })
+                        CustomAccessibilityAction(textExpand) { if (enabled) move(JourneySheetPosition.Expanded); enabled },
+                        CustomAccessibilityAction(textCollapse) { if (enabled) move(JourneySheetPosition.Collapsed); enabled })
                 }, contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.padding(top = 8.dp).size(JourneyHandleWidth, 4.dp)
                     .background(TransitWhite, RoundedCornerShape(2.dp)))

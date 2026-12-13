@@ -18,6 +18,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp width limit, padding, and spacing for active-trip confirmation dialogs.
 private val ActiveMapDialogMaximumWidth = 620.dp
@@ -54,32 +56,27 @@ internal fun CancelTripConfirmationDialog(
             verticalArrangement = Arrangement.spacedBy(ActiveMapDialogSpacing),
         ) {
             Text(
-                "Cancel this adventure?",
+                stringResource(Res.string.cancel_title),
                 color = TransitComplementary,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
             )
 
             Text(
-                if (alwaysSaveCancellation) {
-                    "This ends $tripTitle and saves it to your History."
-                } else {
-                    "This ends $tripTitle. Do you want to save it " +
-                        "to your History? Your planner choices stay saved either way."
-                },
+                stringResource(if (alwaysSaveCancellation) Res.string.cancel_saves else Res.string.cancel_ask_save, tripTitle),
                 color = TransitComplementary,
                 fontSize = 16.sp,
             )
 
             TripActionButton(
-                label = "Cancel and save to History",
+                label = stringResource(Res.string.cancel_and_save),
                 enabled = actionsEnabled,
                 onClick = { onConfirmCancel(true) },
             )
 
             if (!alwaysSaveCancellation) {
                 TripActionButton(
-                    label = "Cancel without saving",
+                    label = stringResource(Res.string.cancel_without_saving),
                     enabled = actionsEnabled,
                     secondary = true,
                     onClick = { onConfirmCancel(false) },
@@ -87,7 +84,7 @@ internal fun CancelTripConfirmationDialog(
             }
 
             TripActionButton(
-                label = "Keep travelling",
+                label = stringResource(Res.string.keep_travelling),
                 secondary = true,
                 onClick = onDismiss,
             )
@@ -124,26 +121,26 @@ internal fun FinishTripConfirmationDialog(
             verticalArrangement = Arrangement.spacedBy(ActiveMapDialogSpacing),
         ) {
             Text(
-                if (isReturnTrip) "Back at your starting point?" else "Finish this adventure?",
+                if (isReturnTrip) stringResource(Res.string.finish_return_title) else stringResource(Res.string.finish_title),
                 color = TransitComplementary,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 if (isReturnTrip) {
-                    "Confirm that you have arrived. Your outbound and return trips remain saved."
+                    stringResource(Res.string.finish_return_body)
                 } else {
-                    "This marks the sample trip as completed."
+                    stringResource(Res.string.finish_body)
                 },
                 color = TransitComplementary,
             )
             TripActionButton(
-                label = if (isReturnTrip) "Yes, I'm back" else "Yes, finish trip",
+                label = if (isReturnTrip) stringResource(Res.string.finish_return_yes) else stringResource(Res.string.finish_yes),
                 onClick = onConfirmFinish,
                 enabled = actionsEnabled,
             )
             TripActionButton(
-                label = "Keep travelling",
+                label = stringResource(Res.string.keep_travelling),
                 onClick = onDismiss,
                 secondary = true,
             )

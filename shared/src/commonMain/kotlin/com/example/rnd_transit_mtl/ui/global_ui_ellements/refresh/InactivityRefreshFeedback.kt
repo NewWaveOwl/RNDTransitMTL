@@ -19,13 +19,16 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.AnimatedStartupOverlay
 import com.example.rnd_transit_mtl.state.refresh.InactivityRefreshCoordinator
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /** Replays the boot animation while the existing screen and its state remain composed underneath. */
 @Composable
 internal fun BoxScope.InactivityRefreshFeedback(refresh: InactivityRefreshCoordinator) {
     if (refresh.cycle > 0) key(refresh.cycle) {
+        val textRefreshing = stringResource(Res.string.refresh_label)
         Box(Modifier.fillMaxSize().semantics {
-            if (refresh.isRefreshing) contentDescription = "Refreshing app data"
+            if (refresh.isRefreshing) contentDescription = textRefreshing
         }) {
             AnimatedStartupOverlay(readyToReveal = { !refresh.isRefreshing }, revealTimeoutMillis = null)
             if (refresh.isRefreshing) Column(
@@ -33,13 +36,13 @@ internal fun BoxScope.InactivityRefreshFeedback(refresh: InactivityRefreshCoordi
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 CircularProgressIndicator(color = TransitWhite)
-                Text("Refreshing app data…", color = TransitWhite)
+                Text(stringResource(Res.string.refresh_progress), color = TransitWhite)
             }
         }
     }
     if (refresh.failed && !refresh.isRefreshing) {
         Snackbar(Modifier.align(Alignment.BottomCenter).padding(12.dp), action = {
-            TextButton(onClick = refresh::request) { Text("Retry") }
-        }) { Text("Could not refresh app data. Your current screen and trip are kept.") }
+            TextButton(onClick = refresh::request) { Text(stringResource(Res.string.action_retry)) }
+        }) { Text(stringResource(Res.string.refresh_failed)) }
     }
 }

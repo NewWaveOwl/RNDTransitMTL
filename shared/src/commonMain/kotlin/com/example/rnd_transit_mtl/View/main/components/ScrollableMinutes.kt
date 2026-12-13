@@ -32,6 +32,9 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_down
 import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.pluralStringResource
 
 // Layout settings — dp values scaled by layoutScale for the minutes wheel inside GOBox.
 private val MinutesSelectorWidth = 76.dp
@@ -87,17 +90,23 @@ internal fun ScrollableMinutes(
     val fontScale = (availableWidth / measuredWidth.coerceAtLeast(1)).coerceAtMost(1f)
 
     // Fixed centre and equal arrow slots fit inside both the 76 dp and 96 dp GO layouts.
+    val textIncrease = stringResource(Res.string.minutes_increase)
+    val textDecrease = stringResource(Res.string.minutes_decrease)
+    val textDescription = stringResource(
+        Res.string.minutes_description,
+        pluralStringResource(Res.plurals.minutes_count, boundedMinutes, boundedMinutes),
+    )
     Box(modifier = Modifier.width(numberWidth).fillMaxHeight()) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .width(numberWidth)
                 .height(MinutesArrowSlotHeight * layoutScale)
-                .semantics { contentDescription = "Increase planned time by one minute" }
+                .semantics { contentDescription = textIncrease }
                 .clickable(
                     enabled = enabled && boundedMinutes < Trip.MAX_PLANNED_MINUTES,
                     role = Role.Button,
-                    onClickLabel = "Increase planned time by one minute",
+                    onClickLabel = textIncrease,
                 ) {
                     latestOnMinutesChange(Trip.adjustPlannedMinutes(latestMinutes, direction = 1))
                 },
@@ -145,8 +154,7 @@ internal fun ScrollableMinutes(
                     }
                 }
                 .semantics {
-                    contentDescription =
-                        "Planned time: $boundedMinutes minutes. Drag up to increase or down to decrease."
+                    contentDescription = textDescription
                 },
         )
 
@@ -155,11 +163,11 @@ internal fun ScrollableMinutes(
                 .align(Alignment.BottomCenter)
                 .width(numberWidth)
                 .height(MinutesArrowSlotHeight * layoutScale)
-                .semantics { contentDescription = "Decrease planned time by one minute" }
+                .semantics { contentDescription = textDecrease }
                 .clickable(
                     enabled = enabled && boundedMinutes > Trip.MIN_PLANNED_MINUTES,
                     role = Role.Button,
-                    onClickLabel = "Decrease planned time by one minute",
+                    onClickLabel = textDecrease,
                 ) {
                     latestOnMinutesChange(Trip.adjustPlannedMinutes(latestMinutes, direction = -1))
                 },

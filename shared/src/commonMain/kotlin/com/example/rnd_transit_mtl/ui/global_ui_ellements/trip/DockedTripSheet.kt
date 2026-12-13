@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 private val TripSheetHandleHeight = 20.dp
 internal val TripSheetTopPadding = 4.dp
@@ -48,9 +50,10 @@ internal val TripSheetMinimumHeight = TripSheetTopPadding + TripSheetHandleHeigh
 
 @Composable
 internal fun TripSheetHandle(modifier: Modifier = Modifier, color: Color = TransitWhite) {
+    val textHandle = stringResource(Res.string.sheet_handle)
     Box(
         modifier.fillMaxWidth().height(TripSheetHandleHeight)
-            .semantics { contentDescription = "Trip panel handle" },
+            .semantics { contentDescription = textHandle },
         contentAlignment = Alignment.Center,
     ) {
         Box(Modifier.width(48.dp).height(4.dp).background(color, RoundedCornerShape(2.dp)))

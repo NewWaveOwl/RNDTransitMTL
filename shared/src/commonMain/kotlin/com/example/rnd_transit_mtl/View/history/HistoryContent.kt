@@ -44,6 +44,9 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.View.history.components.TripHistoryCard
 import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.model.trip.TripStatus
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.pluralStringResource
 import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
 import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
 import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
@@ -141,7 +144,7 @@ fun HistoryContent(
             if (onRetryLoad != null && loadFailed) {
                 item {
                     TextButton(onClick = onRetryLoad, enabled = actionsEnabled && !isLoading) {
-                        Text("Could not load cloud history. Retry")
+                        Text(stringResource(Res.string.history_cloud_retry))
                     }
                 }
             }
@@ -166,7 +169,7 @@ fun HistoryContent(
                                 selected = filter == option,
                                 onClick = { onFilterChange(option) },
                                 enabled = actionsEnabled,
-                                label = { Text(option.label) },
+                                label = { Text(stringResource(option.label)) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = TransitWhite,
                                     labelColor = TransitMain,
@@ -199,7 +202,7 @@ fun HistoryContent(
                 item {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Text(
-                            if (totalCount == 0) "Loading trips…" else "Refreshing trips…",
+                            if (totalCount == 0) stringResource(Res.string.history_loading) else stringResource(Res.string.history_refreshing),
                             color = TransitMain
                         )
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -217,15 +220,15 @@ fun HistoryContent(
                     ) {
                         Text(
                             text = when {
-                                onLoadMore != null -> "No matching trips loaded"
-                                totalCount == 0 -> "No trips yet"
+                                onLoadMore != null -> stringResource(Res.string.history_no_matching)
+                                totalCount == 0 -> stringResource(Res.string.history_no_trips_yet)
                                 filter == TripHistoryFilter.REVIEWED ->
-                                    "No reviewed trips"
+                                    stringResource(Res.string.history_no_reviewed)
                                 filter == TripHistoryFilter.NOT_REVIEWED ->
-                                    "Every completed trip is reviewed"
+                                    stringResource(Res.string.history_all_reviewed)
                                 filter == TripHistoryFilter.CANCELLED ->
-                                    "No saved cancelled trips"
-                                else -> "No trips to display"
+                                    stringResource(Res.string.history_no_cancelled)
+                                else -> stringResource(Res.string.history_none_to_display)
                             },
                             style = MaterialTheme.typography.titleLarge,
                             color = TransitMain
@@ -233,9 +236,9 @@ fun HistoryContent(
 
                         Text(
                             text = when {
-                                onLoadMore != null -> "Load more trips or choose another filter."
-                                totalCount == 0 -> "Finish a trip to add it to History."
-                                else -> "Choose another filter to see your trips."
+                                onLoadMore != null -> stringResource(Res.string.history_load_more_or_filter)
+                                totalCount == 0 -> stringResource(Res.string.history_finish_to_add)
+                                else -> stringResource(Res.string.history_choose_filter)
                             },
                             style = MaterialTheme.typography.bodyLarge,
                             color = TransitMain
@@ -248,7 +251,7 @@ fun HistoryContent(
                                 },
                                 enabled = actionsEnabled
                             ) {
-                                Text("Show all trips")
+                                Text(stringResource(Res.string.history_show_all))
                             }
                         }
                     }
@@ -296,22 +299,20 @@ fun HistoryContent(
     }
 }
 
-internal fun historyCountLabel(count: Int, hasMore: Boolean): String = when {
-    hasMore -> "$count trips loaded"
-    count == 1 -> "1 saved trip"
-    else -> "$count saved trips"
-}
+@Composable
+internal fun historyCountLabel(count: Int, hasMore: Boolean): String =
+    pluralStringResource(if (hasMore) Res.plurals.history_trips_loaded else Res.plurals.history_saved_trips, count, count)
 
 @Composable
 internal fun HistoryLoadMoreFooter(loading: Boolean, failed: Boolean, enabled: Boolean, onLoadMore: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(16.dp)) {
         if (loading) {
-            Text("Loading more trips…", color = TransitMain)
+            Text(stringResource(Res.string.history_loading_more), color = TransitMain)
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         } else {
-            if (failed) Text("Could not load more trips.", color = TransitMain)
+            if (failed) Text(stringResource(Res.string.history_load_more_failed), color = TransitMain)
             TextButton(onClick = onLoadMore, enabled = enabled) {
-                Text(if (failed) "Retry loading more trips" else "Load more trips")
+                Text(if (failed) stringResource(Res.string.history_retry_load_more) else stringResource(Res.string.history_load_more))
             }
         }
     }

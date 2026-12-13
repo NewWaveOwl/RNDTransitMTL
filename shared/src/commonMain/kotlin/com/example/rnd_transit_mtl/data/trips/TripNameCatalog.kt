@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.data.trips
 
+import androidx.compose.ui.text.intl.Locale
 import com.example.rnd_transit_mtl.state.trip.TripsStore
 
 // An adjective and an adventure word, each at most 12 characters.
@@ -18,17 +19,35 @@ internal val tripNameCatalog = listOf(
     "Unexpected Roam",
 )
 
+/** The same idea in French: an adventure word and an adjective. */
+internal val frenchTripNameCatalog = listOf(
+    "Voyage audacieux",
+    "Quête fantasque",
+    "Odyssée intrépide",
+    "Balade curieuse",
+    "Trek enjoué",
+    "Expédition urbaine",
+    "Aventure cachée",
+    "Virée vagabonde",
+    "Équipée hardie",
+    "Évasion secrète",
+    "Périple sauvage",
+    "Escapade imprévue",
+)
+
 internal suspend fun suggestTripName(store: TripsStore, cloud: CloudTrips?, previousTitle: String? = null): String {
     val cloudTitles = cloud?.titlesForNaming().orEmpty()
     val current = store.state.value
     val localTitles = (current.completedTrips + current.cancelledTrips).map { it.title }
-    return nextTripName(cloudTitles + localTitles + listOfNotNull(current.activeTrip?.trip?.title, previousTitle))
+    // The app language sets the platform locale (ui/language/AppLanguage.kt).
+    val catalog = if (Locale.current.language == "fr") frenchTripNameCatalog else tripNameCatalog
+    return nextTripName(cloudTitles + localTitles + listOfNotNull(current.activeTrip?.trip?.title, previousTitle), catalog)
 }
 
 /** Use fresh names first, then the next number above those already used for the pair. */
-internal fun nextTripName(usedTitles: List<String>): String {
+internal fun nextTripName(usedTitles: List<String>, catalog: List<String> = tripNameCatalog): String {
     val normalizedTitles = usedTitles.map { it.trim().lowercase() }
-    return tripNameCatalog.shuffled().map { title ->
+    return catalog.shuffled().map { title ->
         val base = title.lowercase()
         val highest = normalizedTitles.maxOfOrNull { used ->
             when {

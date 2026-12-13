@@ -33,6 +33,9 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.displayLabel
 
 /**
  * Displays transport choices and expands route selection inside the same panel.
@@ -77,7 +80,7 @@ internal fun TransportPanel(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp * layoutScale)
     ) {
-        Text("Types Of Transport", color = TransitWhite, fontSize = 26.sp * layoutScale)
+        Text(stringResource(Res.string.transport_panel_title), color = TransitWhite, fontSize = 26.sp * layoutScale)
         Spacer(Modifier.height(2.dp * layoutScale))
 
         /** Arrange transport choices in rows of up to three buttons. */
@@ -94,7 +97,7 @@ internal fun TransportPanel(
                         .map { it.label }
                     TransportChoice(
                         layoutScale = layoutScale,
-                        title = if (transport.id == TransportId("walk")) "Walk" else transport.label,
+                        title = transport.displayLabel(),
                         isRouteTransport = transport.usesRoutes,
                         selected = transport.id in selectedTransportIds,
                         selectedRoutes = selectedRouteLabels,
@@ -116,7 +119,7 @@ internal fun TransportPanel(
         /** Display route choices below the buttons only for the currently expanded transport. */
         transportTypes.firstOrNull { it.id == expandedTransportId }?.let { transport ->
             Spacer(Modifier.height(2.dp * layoutScale))
-            Text("${transport.label} routes", color = TransitWhite, fontSize = 20.sp * layoutScale)
+            Text(stringResource(Res.string.transport_routes, transport.displayLabel()), color = TransitWhite, fontSize = 20.sp * layoutScale)
             routesByTransport[transport.id].orEmpty().chunked(3).forEach { routeRow ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
