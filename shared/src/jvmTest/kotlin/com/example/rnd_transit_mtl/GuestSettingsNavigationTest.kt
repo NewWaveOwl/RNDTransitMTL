@@ -69,7 +69,10 @@ class GuestSettingsNavigationTest {
             }
 
             render()
-            assertContains(texts(), "Sign in to manage account settings.")
+            assertContains(
+                texts(),
+                "Sign in to manage account settings and leaderboard participation. Guests don’t appear in rankings.",
+            )
             assertContains(texts(), "Sign in")
             assertContains(texts(), "Shake to open Compass")
             assertEquals(ToggleableState.On, shakeSwitch().config.getOrNull(SemanticsProperties.ToggleableState))
