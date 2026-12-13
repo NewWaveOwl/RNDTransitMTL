@@ -1157,7 +1157,7 @@ Implement GitHub issue #99 using the issue details below. Read the repo instruct
 
 ### M4-A9
 
-Artiom supplied the web mockups that guided the responsive layouts. He estimates the web design effort at 50% human and 50% AI.
+Artiom supplied the web mockups that guided the responsive layouts. His revised estimate for web and app UI is 52% human and 48% AI. See M4B-A9 for the component breakdown.
 
 **Responsive web planning** · Artiom Sova · 28 Nov 2026 · [Codex 01a222f3](codex://threads/01a222f3-e832-7410-ad58-e76873356660)
 

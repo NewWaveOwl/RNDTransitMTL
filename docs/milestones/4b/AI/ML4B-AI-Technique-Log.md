@@ -183,7 +183,7 @@ Codex worked on phone navigation, panel gestures and the achievement overlay. Th
 
 ### M4B-A9
 
-Artiom revised his launcher estimate after accounting for his original design. He assigns 50% of launcher effort to himself and 50% to AI. The same split applies to the web design based on his mockups (M4-A9). The overall 52% human and 48% AI estimate covers both phases independently of the line counts.
+Artiom revised his launcher estimate after accounting for his original design. He assigns 50% of launcher effort to himself and 50% to AI. For web and app UI, he estimates 52% human and 48% AI based on his design work. He attributes backend and Supabase, main app tests, and other client logic and integration entirely to AI. The README includes backend and Supabase in its weighted subtotal and excludes the other two categories.
 
 **Final design and contribution accounting** · Artiom Sova · 13 Dec 2026 · [Codex 01a26755](codex://threads/01a26755-cee7-7bd2-b492-ad1727a56718)
 

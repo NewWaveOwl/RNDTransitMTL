@@ -175,15 +175,16 @@ A line can count again if a later commit rewrites it. The totals exclude binary 
 
 #### Code additions by component
 
-| Component | Lines added | Artiom effort | AI effort |
-| --- | ---: | ---: | ---: |
-| Shared and native UI, layout and navigation | 16,976 | — | — |
-| Web-specific UI and design | 1,700 | 50% | 50% |
-| Backend and Supabase | 4,024 | 0% | 100% |
-| Achievement Tracker launcher app | 816 | 50% | 50% |
-| Main app tests | 8,128 | — | — |
-| Other client logic, integration and build scripts | 3,316 | — | — |
-| **Total code additions** | **34,960** | | |
+| Component | Lines added | Artiom effort | AI effort | Included in subtotal |
+| --- | ---: | ---: | ---: | --- |
+| Shared and native UI, layout and navigation | 16,976 | 52% | 48% | Yes |
+| Web-specific UI and design | 1,700 | 52% | 48% | Yes |
+| Backend and Supabase | 4,024 | 0% | 100% | Yes |
+| Achievement Tracker launcher app | 816 | 50% | 50% | Yes |
+| **Line-weighted subtotal** | **23,516** | **43.0%** | **57.0%** | |
+| Main app tests | 8,128 | 0% | 100% | No |
+| Other client logic, integration and build scripts | 3,316 | 0% | 100% | No |
+| **Total code additions** | **34,960** | | | |
 
 The two tables group the same additions by PR and by component. The launcher
 count covers its own project, including tests. PR #149 also changed the main
@@ -191,14 +192,16 @@ app and database. Backend and Supabase include their own tests. Web-specific
 UI covers web and browser presentation files, HTML and CSS. Components reused
 across platforms appear under shared UI.
 
-Artiom designed the launcher and supplied the web mockups that guided the UI
-implementation. He estimates a 50/50 split with AI for each of those two
-areas. He attributes the backend and the cross-component cleanup in #113
-entirely to AI. A dash means he gave no separate estimate for that component.
+Artiom supplied the web mockups and the launcher design. The percentages
+are his estimates of design and implementation effort. He attributes the
+cleanup in #113 entirely to AI. Those changes already appear in the
+component totals.
 
-**Overall effort across Milestone 4a and 4b** — Artiom estimates **52% human
-and 48% AI** for design, problem-solving and implementation. This is an
-independent assessment of effort. Git measures line additions only.
+The subtotal weights each included estimate by its Git additions. Artiom
+excluded main app tests and other client logic from this calculation.
+If backend and Supabase also qualify for exclusion, the remaining 19,492
+additions give a weighted estimate of 51.9% human and 48.1% AI. These
+figures describe Artiom's accounting choices. Git records additions only.
 
 [Milestone 4a decisions](docs/milestones/4/AI/ML4-AI-Decision-Log.md#artiom-sova-and-recovered-codex-sessions) · [Milestone 4a techniques](docs/milestones/4/AI/ML4-AI-Technique-Log.md#artiom-sova-and-recovered-techniques) · [Milestone 4b decisions](docs/milestones/4b/AI/ML4B-AI-Decision-Log.md#artiom-sova-and-recovered-codex-sessions) · [Milestone 4b techniques](docs/milestones/4b/AI/ML4B-AI-Technique-Log.md#artiom-sova-and-recovered-techniques)
 

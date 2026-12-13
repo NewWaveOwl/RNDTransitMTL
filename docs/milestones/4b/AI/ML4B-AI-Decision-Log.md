@@ -681,7 +681,7 @@ The session links open in the local Codex app. Selected prompts appear in their 
 | [M4B-A8](#m4b-a8) | 11–13 Dec | [Codex 01a2671b](codex://threads/01a2671b-91d6-7c72-bc7d-a76e521e9d0b) | Phone navigation and achievement integration |
 | [M4B-A9](#m4b-a9) | 13 Dec | [Codex 01a26755](codex://threads/01a26755-cee7-7bd2-b492-ad1727a56718) | Final design and contribution accounting |
 
-Artiom estimates 52% human and 48% AI effort across Milestone 4a and 4b. This is an overall self-assessment. The earlier launcher records M4B-A5 through M4B-A7 refer to the same launcher contribution counted once in the [README](../../../README.md#milestone-4---code-contribution).
+Artiom subsequently specified separate component estimates for both phases in [M4B-A9](#m4b-a9). The earlier launcher records M4B-A5 through M4B-A7 refer to the same launcher contribution counted once in the [README](../../../README.md#milestone-4---code-contribution).
 
 ### M4B-A8
 
@@ -857,7 +857,7 @@ Bring back go button to the Compass-> so whnuopen insted of Genrate compas trip 
 
 ### M4B-A9
 
-Artiom revised his launcher estimate after accounting for his original design. He assigns 50% of launcher effort to himself and 50% to AI. The same split applies to the web design based on his mockups (M4-A9). The overall 52% human and 48% AI estimate covers both phases independently of the line counts.
+Artiom revised his launcher estimate after accounting for his original design. He assigns 50% of launcher effort to himself and 50% to AI. For web and app UI, he estimates 52% human and 48% AI based on his design work. He attributes backend and Supabase, main app tests, and other client logic and integration entirely to AI. The README includes backend and Supabase in its weighted subtotal and excludes the other two categories.
 
 **Final design and contribution accounting** · Artiom Sova · 13 Dec 2026 · [Codex 01a26755](codex://threads/01a26755-cee7-7bd2-b492-ad1727a56718)
 
@@ -926,3 +926,26 @@ make so we Have UI code | Backend lines of code | TLAuchcer App 50% as it was wr
 ~~~~~
 
 Codex grouped the same Git additions by component and updated the README to distinguish the standalone launcher from the full integration PR.
+
+**Follow-up on tests and backend attribution**
+
+~~~~~text
+Main app tests 100 % AI exluded from funa count | Other client logic and integration 100 % ai exluded | Shared and native UI web and app  52 % human |  rpovided upadted table
+~~~~~
+
+~~~~~text
+doe it refelct the AI logs?
+~~~~~
+
+~~~~~text
+tests could 100% can be  AI writeen
+~~~~~
+
+~~~~~text
+Backend and Supabase can be 100% too
+~~~~~
+
+Artiom assigned 100% AI to all 4,024 backend and Supabase additions. The
+23,516-line subtotal includes those additions. The separate 19,492-line
+scenario shows the effect of excluding them. Neither calculation establishes
+course eligibility for an exclusion.
