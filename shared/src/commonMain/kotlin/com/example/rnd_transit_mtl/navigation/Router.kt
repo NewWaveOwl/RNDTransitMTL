@@ -419,7 +419,7 @@ private fun DestinationDisplay(
                 AuthScreen(authViewModel, initiallyRegistering = key.register)
             }
 
-            entry<AboutScreenKey> {
+            entry<AboutScreenKey>(metadata = scrollingPhonePage) {
                 AboutScreen()
             }
 

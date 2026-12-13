@@ -939,13 +939,11 @@
     <string name="landing_demo_access">Demo access — no password or account required.</string>
     <string name="landing_pitch">Choose how much time you have and how you want to travel. We’ll find you a surprise destination.</string>
     <string name="landing_illustrative">Montréal · Illustrative route</string>
-    <string name="about_team">RND Tranzit MTL team</string>
 
     <!-- App -->
     <string name="app_transferring">Transferring your guest trips and reviews…</string>
     <string name="app_transfer_retry">Your guest saves are on this device. Transfer will retry automatically.</string>
     <string name="app_sync_failed">Trip saved on this device. Cloud sync failed.</string>
-    <string name="about_member_description">%1$s, RND Tranzit MTL team member</string>
 
     <!-- Android -->
     <string name="notify_channel">Group trip location</string>
@@ -987,4 +985,6 @@
     <string name="leaderboard_failed">Couldn’t confirm your leaderboard setting.</string>
     <string name="leaderboard_got_it">Got it</string>
     <string name="leaderboard_details">Participation is on by default. Other registered riders can see your full display name, travel distances, travel time, trip count and badge count.\n\nTurn it off to hide your scores from future rankings. You can still view the leaderboard.</string>
+    <string name="about_people">the team</string>
+    <string name="about_intro">Choose how long you have and how you want to travel. Tap GO to discover a surprise destination in Montréal, solo or with friends.</string>
 </resources>

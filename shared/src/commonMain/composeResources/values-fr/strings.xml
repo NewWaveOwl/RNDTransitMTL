@@ -939,13 +939,11 @@
     <string name="landing_demo_access">Accès démo — aucun mot de passe ni compte requis.</string>
     <string name="landing_pitch">Choisissez combien de temps vous avez et comment vous voulez voyager. Nous vous trouverons une destination surprise.</string>
     <string name="landing_illustrative">Montréal · Itinéraire illustratif</string>
-    <string name="about_team">Équipe RND Tranzit MTL</string>
 
     <!-- App -->
     <string name="app_transferring">Transfert de vos trajets et évaluations d’invité…</string>
     <string name="app_transfer_retry">Vos sauvegardes d’invité sont sur cet appareil. Le transfert sera réessayé automatiquement.</string>
     <string name="app_sync_failed">Trajet enregistré sur cet appareil. La synchronisation en ligne a échoué.</string>
-    <string name="about_member_description">%1$s, membre de l’équipe RND Tranzit MTL</string>
 
     <!-- Android -->
     <string name="notify_channel">Position du trajet de groupe</string>
@@ -987,4 +985,6 @@
     <string name="leaderboard_failed">Impossible de confirmer votre participation au classement.</string>
     <string name="leaderboard_got_it">Compris</string>
     <string name="leaderboard_details">La participation est activée par défaut. Les autres membres peuvent voir votre nom complet affiché, les distances parcourues, le temps de trajet et le nombre de trajets et de badges.\n\nDésactivez cette option pour masquer vos résultats dans les prochains classements. Vous pourrez toujours consulter le classement.</string>
+    <string name="about_people">l’équipe</string>
+    <string name="about_intro">Choisissez votre temps disponible et vos modes de transport. Appuyez sur GO pour découvrir une destination surprise à Montréal, en solo ou entre amis.</string>
 </resources>
