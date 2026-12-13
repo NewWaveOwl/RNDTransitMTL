@@ -20,6 +20,8 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_star_filled
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_star_outline
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Read-only rating display.
@@ -58,7 +60,7 @@ fun RatingStarsDisplay(
 
         if (rating == null) {
             Text(
-                text = "Not rated",
+                text = stringResource(Res.string.rating_not_rated),
                 style = MaterialTheme.typography.bodyMedium,
                 color = textColor
             )

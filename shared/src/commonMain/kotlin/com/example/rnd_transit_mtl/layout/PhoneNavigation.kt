@@ -51,7 +51,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-import rnd_transit_mtl.shared.generated.resources.Res
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 import rnd_transit_mtl.shared.generated.resources.rnd_island_brand
 import rnd_transit_mtl.shared.generated.resources.rnd_island_history
 import rnd_transit_mtl.shared.generated.resources.rnd_island_profile
@@ -162,13 +163,13 @@ internal fun PhoneNavigation(
             ) {
                 if (actionsAlpha > 0f) {
                     NavigationAction(
-                        label = "Return to Main", icon = Res.drawable.rnd_island_brand, iconSize = 35.dp,
+                        label = stringResource(Res.string.nav_return_to_main), icon = Res.drawable.rnd_island_brand, iconSize = 35.dp,
                         onClick = logoAction, enabled = wideActionsEnabled, modifier = Modifier.size(48.dp),
                     )
                 } else Spacer(Modifier.size(48.dp))
                 val originAction = if (wideActionsEnabled && origin?.enabled == true && planner) {
                     Modifier.clickable(
-                        role = Role.Button, onClickLabel = "Choose starting point", onClick = origin.open,
+                        role = Role.Button, onClickLabel = stringResource(Res.string.planner_choose_start), onClick = origin.open,
                     )
                 } else Modifier.clearAndSetSemantics {}
                 Box(Modifier.weight(1f).fillMaxHeight().clipToBounds().then(originAction)) {
@@ -192,7 +193,7 @@ internal fun PhoneNavigation(
                             verticalArrangement = Arrangement.Center,
                         ) {
                             Text(
-                                "Starting point", color = TransitWhite, fontSize = 12.sp,
+                                stringResource(Res.string.label_starting_point), color = TransitWhite, fontSize = 12.sp,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                             Text(
@@ -205,7 +206,7 @@ internal fun PhoneNavigation(
             }
             if (actionsAlpha > 0f) {
                 NavigationAction(
-                    label = "History", icon = Res.drawable.rnd_island_history, iconSize = 20.dp,
+                    label = stringResource(Res.string.nav_history), icon = Res.drawable.rnd_island_history, iconSize = 20.dp,
                     onClick = onHistory, enabled = wideActionsEnabled,
                     modifier = Modifier.align(Alignment.TopEnd).padding(end = 116.dp).offset(y = 12.dp)
                         .size(48.dp).alpha(actionsAlpha),
@@ -215,7 +216,7 @@ internal fun PhoneNavigation(
             Box(
                 Modifier.align(Alignment.TopEnd)
                     .padding(end = lerp(68.dp, 7.dp, compactness)).offset(y = lerp(12.dp, 55.dp, compactness))
-                    .size(48.dp).navigationTarget("Settings", wideActionsEnabled || compact, onSettings),
+                    .size(48.dp).navigationTarget(stringResource(Res.string.settings_title), wideActionsEnabled || compact, onSettings),
                 contentAlignment = Alignment.Center,
             ) {
                 if (compactness > 0f) {
@@ -245,9 +246,13 @@ internal fun PhoneNavigation(
                 }
             } else Modifier
             val toggleNavigation = if (planner) null else ({ onExpandedChange(!wide) })
+            val textProfile = stringResource(Res.string.title_profile)
+            val textResetProfile = stringResource(Res.string.nav_reset_profile_position)
+            val textExpand = stringResource(Res.string.nav_expand)
+            val textCollapse = stringResource(Res.string.nav_collapse)
             val profileClickLabel = when {
-                !profilePage -> "Open profile"
-                !wide -> "Expand navigation"
+                !profilePage -> stringResource(Res.string.nav_open_profile)
+                !wide -> textExpand
                 else -> null
             }
             Box(
@@ -256,9 +261,9 @@ internal fun PhoneNavigation(
                     .size(lerp(48.dp, 60.dp, compactness)).then(dragProfile)
                     .clip(CircleShape)
                     .semantics {
-                        contentDescription = "Profile"
+                        contentDescription = textProfile
                         if (!planner) {
-                            customActions = listOf(CustomAccessibilityAction("Reset profile position") {
+                            customActions = listOf(CustomAccessibilityAction(textResetProfile) {
                                 resetProfilePosition()
                                 true
                             })
@@ -270,7 +275,7 @@ internal fun PhoneNavigation(
                         onClick = {
                             if (profilePage) onExpandedChange(true) else onProfile()
                         },
-                        onLongClickLabel = if (wide) "Collapse navigation" else "Expand navigation",
+                        onLongClickLabel = if (wide) textCollapse else textExpand,
                         onLongClick = toggleNavigation,
                         onDoubleClick = resetProfilePosition.takeUnless { planner },
                     ),

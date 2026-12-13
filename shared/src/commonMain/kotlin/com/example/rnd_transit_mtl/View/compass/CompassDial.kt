@@ -30,6 +30,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.exp
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp ring geometry and cardinal label inset for the compass dial.
 private val CompassDialOuterInset = 4.dp
@@ -90,13 +92,11 @@ fun CompassDial(
             }
         }
     }
+    val dialDescription = if (angle == null) stringResource(Res.string.compass_dial) else {
+        stringResource(if (northUp) Res.string.compass_dial_north else Res.string.compass_dial_top, angle.toInt())
+    }
     Box(
-        modifier.semantics {
-            val reference = if (northUp) "north" else "the top of the screen"
-            contentDescription = if (angle == null) "Compass dial" else {
-                "Compass direction ${angle.toInt()} degrees clockwise from $reference"
-            }
-        },
+        modifier.semantics { contentDescription = dialDescription },
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val needleAngle = if (hasDirection) renderedAngle.floatValue else 52f.takeIf { showIdleNeedle }

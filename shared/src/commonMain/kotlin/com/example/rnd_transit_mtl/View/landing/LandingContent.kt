@@ -35,6 +35,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — the form fills narrow screens and stops growing at LandingFormMaxWidth.
 private val LandingFormMaxWidth = 480.dp
@@ -97,14 +99,14 @@ fun LandingContent(
                         .background(TransitWhite, RoundedCornerShape(LandingCardCornerRadius)).padding(LandingCardPadding),
                     verticalArrangement = Arrangement.spacedBy(LandingFormFieldSpacing)
                 ) {
-                    Text("Welcome", color = TransitMain,
+                    Text(stringResource(Res.string.landing_welcome), color = TransitMain,
                         style = MaterialTheme.typography.headlineMedium)
-                    Text("Choose a nickname to get started. It will appear in your Profile.",
+                    Text(stringResource(Res.string.landing_choose_nickname),
                         color = TransitMain, style = MaterialTheme.typography.bodyLarge)
                     OutlinedTextField(
                         value = nickname,
                         onValueChange = onNicknameChange,
-                        label = { Text("Nickname") },
+                        label = { Text(stringResource(Res.string.landing_nickname)) },
                         singleLine = true,
                         isError = showError,
                         colors = OutlinedTextFieldDefaults.colors(
@@ -123,7 +125,7 @@ fun LandingContent(
                             errorContainerColor = TransitWhite
                         ),
                         supportingText = {
-                            Text(if (showError) "Enter a nickname." else "Any nickname is welcome.")
+                            Text(stringResource(if (showError) Res.string.landing_enter_nickname else Res.string.landing_any_nickname))
                         },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { continueAction() }),
@@ -135,8 +137,8 @@ fun LandingContent(
                             containerColor = TransitSelected, contentColor = TransitMain
                         ),
                         modifier = Modifier.fillMaxWidth().heightIn(min = LandingContinueButtonMinHeight)
-                    ) { Text("Continue to GO") }
-                    Text("Demo access — no password or account required.",
+                    ) { Text(stringResource(Res.string.landing_continue_go)) }
+                    Text(stringResource(Res.string.landing_demo_access),
                         color = TransitMain, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -149,7 +151,7 @@ fun LandingContent(
             modifier = Modifier.padding(bottom = LandingGuestButtonBottomPadding).heightIn(min = LandingGuestButtonMinHeight)
         ) {
             Text(
-                "Continue as guest",
+                stringResource(Res.string.auth_continue_guest),
                 color = TransitWhite,
                 style = MaterialTheme.typography.bodySmall
             )

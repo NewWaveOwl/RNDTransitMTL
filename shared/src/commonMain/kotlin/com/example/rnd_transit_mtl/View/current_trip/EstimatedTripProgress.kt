@@ -28,6 +28,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp dimensions for the estimated progress bar and percentage label.
 private val EstimatedProgressBarHeight = 64.dp
@@ -51,7 +52,7 @@ internal fun EstimatedTripProgress(
 ) {
     val remaining = 1f - fraction
     val minutes = ceil(trip.plannedMinutes * remaining).toInt()
-    val distance = (trip.distanceKm * remaining * 10).roundToInt() / 10.0
+    val distance = LocalDistanceFormat.current.distance(trip.distanceKm * remaining)
     val percentage = (fraction * 100).roundToInt()
 
     Column(modifier = modifier) {
@@ -63,7 +64,7 @@ internal fun EstimatedTripProgress(
         )
 
         Text(
-            "$distance km · " + trip.selectedTransports.joinToString(" + ") { it.label },
+            "$distance · " + trip.selectedTransports.joinToString(" + ") { it.label },
             color = TransitWhite,
             fontSize = 14.sp,
         )

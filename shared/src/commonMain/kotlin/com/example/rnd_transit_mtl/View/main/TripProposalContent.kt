@@ -66,6 +66,9 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_recenter
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp limits for the trip proposal sheet; shared max width is in TripLabelValueField.kt.
 private val ProposalPanelMaximumHeight = 340.dp
@@ -167,7 +170,7 @@ internal fun TripProposalContent(
                 }
                 Surface(shape = RoundedCornerShape(16.dp), color = TransitWhite) {
                     Text(
-                        text = "${if (trip.routedDurationSeconds != null) "Generated trip" else "Sample trip"} · ${trip.title}",
+                        text = "${stringResource(if (trip.routedDurationSeconds != null) Res.string.proposal_generated_trip else Res.string.proposal_sample_trip)} · ${trip.title}",
                         color = TransitMain,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -178,7 +181,7 @@ internal fun TripProposalContent(
 
             Image(
                 painterResource(Res.drawable.rnd_recenter),
-                contentDescription = "Recenter on route preview",
+                contentDescription = stringResource(Res.string.proposal_recenter),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = ProposalHeaderPadding, bottom = 12.dp)
@@ -232,7 +235,7 @@ private fun ProposalSummarySheet(
     val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
     Box(modifier.fillMaxWidth().background(TransitComplementary), contentAlignment = Alignment.TopCenter) {
         DockedTripSheet(
-            description = "Trip preview panel",
+            description = stringResource(Res.string.proposal_panel),
             modifier = Modifier.widthIn(max = ProposalPanelMaxWidth).heightIn(max = ProposalPanelMaximumHeight),
             contentPadding = PaddingValues(
                 start = ProposalSheetPadding,
@@ -240,9 +243,9 @@ private fun ProposalSummarySheet(
                 bottom = ProposalSheetPadding,
             ),
         ) { scroll ->
-            val distanceTenths = (trip.distanceKm * 10).roundToInt()
-            val distance = "${distanceTenths / 10},${distanceTenths % 10}"
+            val distance = LocalDistanceFormat.current.distance(trip.distanceKm)
             val minutes = resolveProposalDurationMinutes(trip, scheduled)
+            val textTripName = stringResource(Res.string.proposal_trip_name)
             val titleStyle = TextStyle(
                 color = TransitWhite,
                 fontSize = 26.sp,
@@ -262,7 +265,7 @@ private fun ProposalSummarySheet(
                     cursorBrush = SolidColor(TransitWhite),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .semantics { contentDescription = "Trip name" }
+                        .semantics { contentDescription = textTripName }
                         .onFocusChanged { if (!it.isFocused) onNameFocusLost() },
                 )
             } else {
@@ -274,7 +277,7 @@ private fun ProposalSummarySheet(
                 )
             }
             Text(
-                text = "$minutes min ($distance km)",
+                text = stringResource(Res.string.proposal_minutes_distance, minutes, distance),
                 color = TransitWhite,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
@@ -287,10 +290,10 @@ private fun ProposalSummarySheet(
                 Modifier.padding(top = ProposalSheetSpacing),
                 horizontalArrangement = Arrangement.spacedBy(ProposalActionRowSpacing),
             ) {
-                ProposalButton("Generate another", false, onGenerateAnother, Modifier.weight(1f))
-                ProposalButton("Edit settings", false, onEditSettings, Modifier.weight(1f))
+                ProposalButton(stringResource(Res.string.proposal_generate_another), false, onGenerateAnother, Modifier.weight(1f))
+                ProposalButton(stringResource(Res.string.proposal_edit_settings), false, onEditSettings, Modifier.weight(1f))
             }
-            ProposalButton("Start Trip", true, onStart, Modifier.padding(top = ProposalSheetSpacing))
+            ProposalButton(stringResource(Res.string.proposal_start_trip), true, onStart, Modifier.padding(top = ProposalSheetSpacing))
         }
     }
 }

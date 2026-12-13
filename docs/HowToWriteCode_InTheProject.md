@@ -322,8 +322,7 @@ rnd_transit_mtl/
 │
 ├── model/
 │   ├── Accounts/
-│   │   ├── Account.kt
-│   │   └── Preferences.kt
+│   │   └── Account.kt
 │   │
 │   ├── geo/
 │   │   ├── GeoBounds.kt

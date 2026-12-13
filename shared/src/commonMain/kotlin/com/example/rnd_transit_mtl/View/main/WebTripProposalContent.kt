@@ -21,6 +21,9 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.DockedTripSheet
 import com.example.rnd_transit_mtl.ui.theme.*
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 @Composable
 internal fun WebTripProposalContent(
@@ -46,15 +49,16 @@ internal fun WebTripProposalContent(
                 onManualCameraMove = {}, cameraInsetsReady = true,
             )
             FigmaRecenterButton(true, { recenter++ }, Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                description = "Recenter on route preview")
+                description = stringResource(Res.string.proposal_recenter))
         }
         key(trip.id.value) {
             DockedTripSheet(
-                description = "Trip preview panel",
+                description = stringResource(Res.string.proposal_panel),
                 modifier = Modifier.heightIn(max = 330.dp),
                 contentPadding = PaddingValues(horizontal = 24.dp),
                 handleColor = TransitComplementary,
             ) { scroll ->
+                val textTripName = stringResource(Res.string.proposal_trip_name)
                 OutlinedTextField(
                     value = name,
                     onValueChange = { value ->
@@ -65,14 +69,14 @@ internal fun WebTripProposalContent(
                     maxLines = 3,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth()
-                        .semantics { contentDescription = "Trip name" }
+                        .semantics { contentDescription = textTripName }
                         .onFocusChanged { if (!it.isFocused && name.isBlank()) name = trip.title },
                     textStyle = LocalTextStyle.current.copy(
                         fontSize = 26.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
                     ),
                 )
                 Text(
-                    "${resolveProposalDurationMinutes(trip, scheduled)} min · ${(trip.distanceKm * 10).roundToInt() / 10.0} km",
+                    stringResource(Res.string.proposal_minutes_dot_distance, resolveProposalDurationMinutes(trip, scheduled), LocalDistanceFormat.current.distance(trip.distanceKm)),
                     Modifier.padding(top = 8.dp),
                 )
                 Column(
@@ -80,18 +84,18 @@ internal fun WebTripProposalContent(
                         .verticalScroll(scroll).padding(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(if (trip.routedDurationSeconds == null) "Sample route · straight-line preview" else "Generated route")
+                    Text(stringResource(if (trip.routedDurationSeconds == null) Res.string.proposal_sample_route else Res.string.proposal_generated_route))
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Text(trip.origin.label, fontWeight = FontWeight.Bold)
                     TripPreviewRouteLegs(trip, TransitComplementary, nowMillis)
                     Text(trip.destination.label, fontWeight = FontWeight.Bold)
                 }
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onAnother) { Text("Generate another") }
-                    OutlinedButton(onClick = onEdit) { Text("Edit settings") }
+                    OutlinedButton(onClick = onAnother) { Text(stringResource(Res.string.proposal_generate_another)) }
+                    OutlinedButton(onClick = onEdit) { Text(stringResource(Res.string.proposal_edit_settings)) }
                 }
 
-                Button(onClick = onStart, modifier = Modifier.padding(vertical = 6.dp)) { Text("Start Trip") }
+                Button(onClick = onStart, modifier = Modifier.padding(vertical = 6.dp)) { Text(stringResource(Res.string.proposal_start_trip)) }
             }
         }
     }

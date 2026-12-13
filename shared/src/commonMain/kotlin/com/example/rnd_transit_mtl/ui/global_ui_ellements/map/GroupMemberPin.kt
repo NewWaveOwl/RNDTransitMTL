@@ -26,6 +26,8 @@ import com.example.rnd_transit_mtl.model.group.GroupMapMarker
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp sizes of a group member's map pin; a stale pin is drawn at StalePinAlpha.
 private val GroupPinDotSize = 26.dp
@@ -46,11 +48,13 @@ private const val StalePinAlpha = 0.45f
 @Composable
 fun GroupMemberPin(marker: GroupMapMarker, modifier: Modifier = Modifier) {
     val label = listOfNotNull(marker.label, marker.lastSeen).joinToString(" · ")
+    val textMember = if (marker.stale) stringResource(Res.string.pin_member, label)
+    else stringResource(Res.string.pin_member_live, marker.label)
     Column(
         modifier
             .alpha(if (marker.stale) StalePinAlpha else 1f)
             .semantics(mergeDescendants = true) {
-                contentDescription = if (marker.stale) "Group member $label" else "Group member ${marker.label}, live"
+                contentDescription = textMember
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(GroupPinSpacing),

@@ -23,6 +23,8 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_star_filled
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_star_outline
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Stateless five-star input.
@@ -45,6 +47,12 @@ fun StarRatingRow(
     require(rating == null || rating in 1..5) {
         "Rating must be null or between 1 and 5."
     }
+    val textRowLabel = stringResource(Res.string.rating_label, label)
+    val textRowState = if (rating == null) {
+        stringResource(Res.string.rating_not_selected)
+    } else {
+        stringResource(Res.string.rating_out_of_5, rating)
+    }
 
     Row(
         modifier = modifier
@@ -52,17 +60,14 @@ fun StarRatingRow(
             .horizontalScroll(rememberScrollState())
             .selectableGroup()
             .semantics {
-                contentDescription = "$label rating"
-                stateDescription = if (rating == null) {
-                    "Not selected"
-                } else {
-                    "$rating out of 5"
-                }
+                contentDescription = textRowLabel
+                stateDescription = textRowState
             },
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         repeat(5) { index ->
             val stars = index + 1
+            val textRate = stringResource(Res.string.rating_rate, label, stars)
             val filled = stars <= (rating ?: 0)
 
             IconButton(
@@ -73,8 +78,7 @@ fun StarRatingRow(
                     .semantics {
                         role = Role.RadioButton
                         selected = rating == stars
-                        contentDescription =
-                            "Rate $label $stars out of 5"
+                        contentDescription = textRate
                     }
             ) {
                 Icon(

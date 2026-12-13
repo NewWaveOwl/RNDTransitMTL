@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /** Displays the saved URL. Network access happens only in the user's browser. */
 @Composable
@@ -48,9 +50,9 @@ fun ReviewImageLink(
             colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
             enabled = enabled,
             modifier = Modifier.heightIn(min = 48.dp)
-        ) { Text("Open review image") }
+        ) { Text(stringResource(Res.string.review_open_image)) }
         if (openFailed) {
-            Text("This link could not be opened. You can copy the URL above.",
+            Text(stringResource(Res.string.review_link_failed),
                 color = contentColor, style = MaterialTheme.typography.bodySmall)
         }
     }

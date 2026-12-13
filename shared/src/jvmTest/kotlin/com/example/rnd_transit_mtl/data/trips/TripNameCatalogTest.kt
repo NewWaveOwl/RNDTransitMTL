@@ -24,4 +24,18 @@ class TripNameCatalogTest {
         }
         assertTrue(nextTripName(emptyList()) in catalog)
     }
+
+    @Test
+    fun frenchNamesFollowTheSameRules() {
+        val catalog = frenchTripNameCatalog.toSet()
+        assertEquals(catalog.size, frenchTripNameCatalog.size)
+        assertEquals(tripNameCatalog.size, frenchTripNameCatalog.size)
+        assertTrue(catalog.all { it.substringBefore(' ').length <= 12 && it.substringAfter(' ').length <= 12 })
+        // Once every name is taken, the next round numbers them.
+        val used = catalog.map { it.lowercase() }.toMutableList()
+        val generated = buildSet {
+            repeat(catalog.size) { add(nextTripName(used, frenchTripNameCatalog).also { used += it.lowercase() }) }
+        }
+        assertEquals(catalog.map { "$it 1" }.toSet(), generated)
+    }
 }

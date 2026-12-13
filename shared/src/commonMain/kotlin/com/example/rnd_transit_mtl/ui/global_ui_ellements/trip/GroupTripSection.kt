@@ -26,6 +26,8 @@ import com.example.rnd_transit_mtl.model.group.GroupUnavailableReason
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_nav_groups
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp sizes for the group section; text sizes in sp.
 private val GroupSectionSpacing = 6.dp
@@ -66,11 +68,11 @@ fun GroupTripSection(
         }
         when (state) {
             GroupSectionState.Solo -> Unit
-            GroupSectionState.Loading -> Text("Loading the group…", color = contentColor.copy(alpha = 0.7f), fontSize = 14.sp)
+            GroupSectionState.Loading -> Text(stringResource(Res.string.group_loading), color = contentColor.copy(alpha = 0.7f), fontSize = 14.sp)
             is GroupSectionState.Unavailable -> {
                 Text(unavailableText(state.reason), color = contentColor, fontSize = 14.sp)
                 if (onRetry != null && state.reason == GroupUnavailableReason.Offline) {
-                    TextButton(onClick = onRetry) { Text("Retry", color = contentColor) }
+                    TextButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry), color = contentColor) }
                 }
             }
             is GroupSectionState.Ready -> {
@@ -87,7 +89,7 @@ fun GroupTripSection(
                 }
                 Text(gameText(details.gameState), color = contentColor, fontSize = 14.sp)
                 if (state.reconnecting) {
-                    Text("Reconnecting… the list may be out of date.", color = contentColor.copy(alpha = 0.7f), fontSize = 12.sp)
+                    Text(stringResource(Res.string.group_reconnecting), color = contentColor.copy(alpha = 0.7f), fontSize = 12.sp)
                 }
             }
         }
@@ -116,7 +118,7 @@ fun GroupTripBadge(
     ) {
         GroupIcon(contentColor, GroupSectionCompactIconSize)
         Text(
-            if (state is GroupSectionState.Ready) partySizeText(state.details.partySize) else "Group trip",
+            if (state is GroupSectionState.Ready) partySizeText(state.details.partySize) else stringResource(Res.string.group_trip),
             color = contentColor,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
@@ -136,23 +138,29 @@ private fun GroupIcon(color: Color, size: androidx.compose.ui.unit.Dp) {
 }
 
 /** "Party of N". */
-internal fun partySizeText(size: Int): String = "Party of $size"
+@Composable
+internal fun partySizeText(size: Int): String = stringResource(Res.string.group_party_of, size)
 
 /** A person's line: "You" for the current user, and "(host)" for the host. */
+@Composable
 internal fun participantText(person: GroupParticipant): String {
-    val name = if (person.isCurrentUser) "You" else person.displayName
-    return if (person.isHost) "$name (host)" else name
+    val name = if (person.isCurrentUser) stringResource(Res.string.group_you) else person.displayName
+    return if (person.isHost) stringResource(Res.string.group_host_suffix, name) else name
 }
 
 /** The game line. */
+@Composable
 internal fun gameText(game: GameState): String = when (game) {
-    GameState.None -> "No active game"
-    is GameState.Active -> "Game: ${game.name}"
+    GameState.None -> stringResource(Res.string.group_no_game)
+    is GameState.Active -> stringResource(Res.string.group_game, game.name)
 }
 
 /** Why the details are missing. */
-internal fun unavailableText(reason: GroupUnavailableReason): String = when (reason) {
-    GroupUnavailableReason.Offline -> "Group details unavailable. Check your connection."
-    GroupUnavailableReason.Ended -> "Group ended. Your trip continues."
-    GroupUnavailableReason.SignedOut -> "Sign in to see who travelled with you."
-}
+@Composable
+internal fun unavailableText(reason: GroupUnavailableReason): String = stringResource(
+    when (reason) {
+        GroupUnavailableReason.Offline -> Res.string.group_unavailable_offline
+        GroupUnavailableReason.Ended -> Res.string.group_unavailable_ended
+        GroupUnavailableReason.SignedOut -> Res.string.group_unavailable_signed_out
+    }
+)

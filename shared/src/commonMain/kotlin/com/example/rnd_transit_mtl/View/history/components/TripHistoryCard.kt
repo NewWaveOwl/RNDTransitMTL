@@ -69,6 +69,10 @@ import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_down
 import rnd_transit_mtl.shared.generated.resources.ic_arrow_drop_up
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_delete
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_edit
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
+import com.example.rnd_transit_mtl.ui.units.DistanceFormat
 import rnd_transit_mtl.shared.generated.resources.trip_cover_default
 import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
 import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
@@ -161,9 +165,9 @@ fun TripHistoryCard(
                 }
                 .combinedClickable(
                     enabled = actionsEnabled,
-                    onClickLabel = if (actionsVisible) "Hide trip actions" else "Show trip actions",
+                    onClickLabel = stringResource(if (actionsVisible) Res.string.history_hide_trip_actions else Res.string.history_show_trip_actions),
                     onDoubleClick = onOpenDetails,
-                    onLongClickLabel = "Show edit and remove actions",
+                    onLongClickLabel = stringResource(Res.string.history_show_edit_remove),
                     onLongClick = { latestShowActions() },
                     onClick = { if (actionsVisible) latestHideActions() else latestShowActions() },
                 ),
@@ -286,14 +290,14 @@ private fun HistoryCardCoverRow(
             )
             GroupTripBadge(state = groupSection, contentColor = TransitMain)
             Text(
-                text = "${trip.origin.label} to ${trip.destination.label}",
+                text = stringResource(Res.string.history_origin_to_destination, trip.origin.label, trip.destination.label),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TransitComplementary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = historyCardSummaryLine(trip),
+                text = historyCardSummaryLine(trip, LocalDistanceFormat.current),
                 style = MaterialTheme.typography.labelLarge,
                 color = TransitComplementary,
                 // Two lines so the date and rating stay visible beside the photo on phones.
@@ -309,9 +313,9 @@ private fun HistoryCardCoverRow(
 private fun HistoryCardStatusPill(cancelled: Boolean, hasReview: Boolean) {
     Text(
         text = when {
-            cancelled -> "Cancelled"
-            !hasReview -> "Not reviewed"
-            else -> "Reviewed"
+            cancelled -> stringResource(Res.string.history_cancelled)
+            !hasReview -> stringResource(Res.string.history_not_reviewed)
+            else -> stringResource(Res.string.history_reviewed)
         },
         style = MaterialTheme.typography.labelMedium,
         modifier = Modifier
@@ -339,31 +343,31 @@ private fun HistoryCardExpandedDetails(
     val review = trip.review
     Column(modifier, verticalArrangement = Arrangement.spacedBy(sectionSpacing)) {
         Text(
-            text = "From ${formatGeoPoint(trip.origin.point)} to ${formatGeoPoint(trip.destination.point)}",
+            text = stringResource(Res.string.history_from_to, formatGeoPoint(trip.origin.point), formatGeoPoint(trip.destination.point)),
             style = MaterialTheme.typography.bodySmall,
         )
-        Text(text = "Transport: ${tripTransportSummary(trip)}", style = MaterialTheme.typography.bodyMedium)
-        Text(text = "Routes: ${tripRouteSummary(trip)}", style = MaterialTheme.typography.bodyMedium)
+        Text(text = stringResource(Res.string.history_transport_value, tripTransportSummary(trip)), style = MaterialTheme.typography.bodyMedium)
+        Text(text = stringResource(Res.string.history_routes_value, tripRouteSummary(trip)), style = MaterialTheme.typography.bodyMedium)
         if (cancelled) {
             Text(
-                text = "Cancelled: " + formatTripTimestampUtc(trip.cancelledAt ?: trip.createdAt),
+                text = stringResource(Res.string.history_cancelled_at, formatTripTimestampUtc(trip.cancelledAt ?: trip.createdAt)),
                 style = MaterialTheme.typography.bodySmall,
             )
             Text(
-                text = "Cancelled before the end, so it cannot be reviewed.",
+                text = stringResource(Res.string.history_cancelled_no_review),
                 style = MaterialTheme.typography.bodyMedium,
             )
         } else {
-            val completionText = trip.completedAt?.let(::formatTripTimestampUtc) ?: "Completion information unavailable"
-            Text(text = "Completed: $completionText", style = MaterialTheme.typography.bodySmall)
+            val completionText = trip.completedAt?.let(::formatTripTimestampUtc) ?: stringResource(Res.string.history_completion_unavailable)
+            Text(text = stringResource(Res.string.history_completed_at, completionText), style = MaterialTheme.typography.bodySmall)
             if (review == null) {
                 Text(
-                    text = "No review saved. You can review this trip later.",
+                    text = stringResource(Res.string.history_no_review),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             } else {
                 RatingStarsDisplay(
-                    label = "Overall experience",
+                    label = stringResource(Res.string.review_overall),
                     rating = review.overall,
                     prominent = true,
                     modifier = Modifier
@@ -403,7 +407,7 @@ private fun HistoryCardFooterRow(
             colors = colors,
             modifier = Modifier.weight(1f).heightIn(min = HistoryCardButtonMinHeight),
         ) {
-            Text(if (expanded) "Less" else "More")
+            Text(stringResource(if (expanded) Res.string.history_less else Res.string.history_more))
             Icon(
                 painter = painterResource(
                     if (expanded) Res.drawable.ic_arrow_drop_up else Res.drawable.ic_arrow_drop_down,
@@ -418,7 +422,7 @@ private fun HistoryCardFooterRow(
             colors = colors,
             modifier = Modifier.weight(1f).heightIn(min = HistoryCardButtonMinHeight),
         ) {
-            Text("Details")
+            Text(stringResource(Res.string.history_details))
         }
     }
 }
@@ -454,7 +458,7 @@ private fun HistoryCardActionTray(
                     modifier = Modifier.size(HistoryCardExpandIconSize),
                 )
                 Text(
-                    text = if (!hasReview) "Review" else "Edit review",
+                    text = stringResource(if (!hasReview) Res.string.history_review else Res.string.history_edit_review),
                     modifier = Modifier.padding(start = 6.dp),
                 )
             }
@@ -475,7 +479,7 @@ private fun HistoryCardActionTray(
                 contentDescription = null,
                 modifier = Modifier.size(HistoryCardExpandIconSize),
             )
-            Text(text = "Remove", modifier = Modifier.padding(start = 6.dp))
+            Text(text = stringResource(Res.string.action_remove), modifier = Modifier.padding(start = 6.dp))
         }
     }
 }
@@ -485,11 +489,12 @@ private fun HistoryCardActionTray(
  * for a reviewed trip, its overall rating.
  *
  * @param trip Completed or kept cancelled trip.
+ * @param units Unit and symbols to show the distance in.
  * @return Formatted summary string.
  */
-internal fun historyCardSummaryLine(trip: Trip): String {
+internal fun historyCardSummaryLine(trip: Trip, units: DistanceFormat = DistanceFormat.Metric): String {
     val endedAt = trip.completedAt ?: trip.cancelledAt ?: trip.createdAt
     val date = formatTripTimestampUtc(endedAt).substringBefore(' ')
     val rating = trip.review?.let { " · ★ ${it.overall}/5" }.orEmpty()
-    return "${trip.plannedMinutes} min · ${formatDemoDistanceKm(trip.distanceKm)} km · $date$rating"
+    return "${trip.plannedMinutes} min · ${units.distance(trip.distanceKm, decimals = 2)} · $date$rating"
 }

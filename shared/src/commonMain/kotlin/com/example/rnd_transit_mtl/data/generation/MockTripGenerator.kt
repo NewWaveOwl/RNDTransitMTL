@@ -49,6 +49,8 @@ data class TripGenerationInput(
     val ownerId: UserId? = null,
     val originPlace: Place? = null,
     val walkingPreference: String = "Amble",
+    /** The user's speed for [walkingPreference] in km/h, or null to use the server's speed for that pace. */
+    val walkSpeedKmh: Double? = null,
     val bikeSpeedKmh: Int = 18,
     /** Fixed geographic target for a return request; null keeps random adventure generation. */
     val destinationPlace: Place? = null,

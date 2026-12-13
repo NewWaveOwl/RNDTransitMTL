@@ -16,6 +16,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TransitOutline
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp values and readable action labels shared by both choices.
 private val DebugDialogCornerRadius = 24.dp
@@ -38,24 +40,26 @@ internal fun DebugModeDialog(state: DebugModeState) {
         titleContentColor = TransitMain,
         textContentColor = TransitComplementary,
         shape = RoundedCornerShape(DebugDialogCornerRadius),
-        title = { Text("Debug mode", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(Res.string.debug_title), fontWeight = FontWeight.Bold) },
         text = {
             Text(
-                "Choose how to use the app. Trip simulation plays routes automatically. " +
-                    "Current mode: " + if (state.simulationEnabled) "Trip simulation" else "Normal app use",
+                stringResource(
+                    Res.string.debug_body,
+                    stringResource(if (state.simulationEnabled) Res.string.debug_simulation else Res.string.debug_normal),
+                ),
                 style = MaterialTheme.typography.bodyLarge,
             )
         },
         confirmButton = {
             Column(verticalArrangement = Arrangement.spacedBy(DebugDialogActionSpacing)) {
                 TransitFilledButton(
-                    "Trip simulation",
+                    stringResource(Res.string.debug_simulation),
                     onClick = { state.selectSimulation(true) },
                     height = DebugDialogActionHeight,
                     fontSize = DebugDialogActionFontSize,
                 )
                 TransitOutlineButton(
-                    "Normal app use",
+                    stringResource(Res.string.debug_normal),
                     onClick = { state.selectSimulation(false) },
                     height = DebugDialogActionHeight,
                     fontSize = DebugDialogActionFontSize,

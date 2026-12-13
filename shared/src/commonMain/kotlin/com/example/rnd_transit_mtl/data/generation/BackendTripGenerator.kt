@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.data.generation
 
+import com.example.rnd_transit_mtl.data.preferences.SPEED_RANGE_KMH
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.example.rnd_transit_mtl.data.routing.OtpMode
 import com.example.rnd_transit_mtl.data.routing.OtpItineraryDecoder
@@ -40,6 +41,8 @@ internal data class BackendGenerationRequest(
     val roundTrip: Boolean = false,
     @kotlinx.serialization.EncodeDefault val interestZoneCount: Int = 1,
     val routeShape: Int? = null,
+    /** Speed for [walkingPreference] in km/h; left out to use the server's speed for the pace. */
+    val walkingSpeedKmh: Double? = null,
 )
 
 @Serializable
@@ -108,6 +111,9 @@ internal class BackendTripGenerator(
             require(input.routeShape == null || input.routeShape in 0..100) { "Choose a route shape from 0 to 100." }
             require(input.bikeSpeedKmh in 8..32) { "Choose a bike speed from 8 to 32 km/h." }
             require(input.walkingPreference in listOf("Amble", "Walk", "Dash")) { "Choose Amble, Walk or Dash." }
+            require(input.walkSpeedKmh == null || input.walkSpeedKmh in SPEED_RANGE_KMH) {
+                "Choose a walking speed from 1 to 30 km/h."
+            }
             require(input.selectedTransportIds.all { id -> OtpMode.entries.any { it.id == id } }) {
                 "Choose walking, cycling, STM bus/métro or exo train. REM routing is not available yet."
             }
@@ -131,6 +137,7 @@ internal class BackendTripGenerator(
                 input.selectedRouteIds.map { it.value }, excludedDestinations.takeLast(10), input.walkingPreference, input.bikeSpeedKmh,
                 input.destinationPlace, input.compareModes, input.roundTrip, if (input.roundTrip) input.interestZoneCount else 1,
                 routeShape = input.routeShape.takeIf { input.destinationPlace == null },
+                walkingSpeedKmh = input.walkSpeedKmh,
             )
             val payload = json.encodeToString(request)
             stage = "http"

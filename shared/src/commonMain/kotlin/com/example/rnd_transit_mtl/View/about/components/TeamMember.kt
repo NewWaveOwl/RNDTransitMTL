@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Displays an existing team photograph and the supplied member name.
@@ -38,7 +40,7 @@ internal fun TeamMember(
     ) {
         Image(
             painter = painterResource(photo),
-            contentDescription = "$name, RND Transit team member",
+            contentDescription = stringResource(Res.string.about_member_description, name),
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(116.dp * layoutScale)
@@ -56,7 +58,7 @@ internal fun TeamMember(
             )
 
             Text(
-                text = "RND Transit team",
+                text = stringResource(Res.string.about_team),
                 color = TransitMain,
                 style = MaterialTheme.typography.bodyLarge
             )

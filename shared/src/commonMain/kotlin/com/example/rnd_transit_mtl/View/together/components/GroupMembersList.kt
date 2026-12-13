@@ -25,6 +25,8 @@ import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp sizes for one member row on the teal group panel.
 private val MemberRowSpacing = 10.dp
@@ -51,12 +53,13 @@ internal fun GroupMembersList(
         members.forEach { member ->
             val isHost = member.userId == hostId
             val isYou = member.userId == currentUserId
-            val name = if (isYou) "${member.displayName} (you)" else member.displayName
+            val name = if (isYou) stringResource(Res.string.member_you, member.displayName) else member.displayName
+            val textDescription = if (isHost) stringResource(Res.string.member_host_description, name) else name
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(MemberRowSpacing),
                 modifier = Modifier.semantics {
-                    contentDescription = if (isHost) "$name, host" else name
+                    contentDescription = textDescription
                 },
             ) {
                 Box(
@@ -79,7 +82,7 @@ internal fun GroupMembersList(
                 )
                 if (isHost) {
                     Text(
-                        "Host",
+                        stringResource(Res.string.member_host),
                         color = TransitComplementary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,

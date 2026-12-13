@@ -12,6 +12,9 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Keeps the app running as a location foreground service while the user shares their position
@@ -72,6 +75,15 @@ class GroupTripLocationService : Service() {
         }
 
         private fun notification(context: Context): Notification {
+            // Compose resources are read with a suspend call; these are small local reads.
+            val (channelName, channelDescription, title, text) = runBlocking {
+                listOf(
+                    getString(Res.string.notify_channel),
+                    getString(Res.string.notify_channel_description),
+                    getString(Res.string.notify_title),
+                    getString(Res.string.notify_text),
+                )
+            }
             val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
                 PendingIntent.getActivity(
                     context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -80,8 +92,8 @@ class GroupTripLocationService : Service() {
             val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val manager = context.getSystemService(NotificationManager::class.java)
                 manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "Group trip location", NotificationManager.IMPORTANCE_LOW).apply {
-                        description = "Shown while your location is shared with your group."
+                    NotificationChannel(CHANNEL_ID, channelName, NotificationManager.IMPORTANCE_LOW).apply {
+                        description = channelDescription
                     },
                 )
                 Notification.Builder(context, CHANNEL_ID)
@@ -91,8 +103,8 @@ class GroupTripLocationService : Service() {
             }
             return builder
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                .setContentTitle("Sharing your location with your group")
-                .setContentText("Open the app to stop sharing.")
+                .setContentTitle(title)
+                .setContentText(text)
                 .setOngoing(true)
                 .setContentIntent(open)
                 .build()
