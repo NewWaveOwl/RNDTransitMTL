@@ -13,6 +13,9 @@ import kotlin.time.Clock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -32,12 +35,19 @@ internal fun AutomaticCompassExchange(trips: TripsStore, onReturnHeading: (Doubl
         val active = withTimeoutOrNull(60_000) {
             snapshotFlow { trips.activeTrip }.filterNotNull().first()
         }
-        val heading = if (active == null) null else withTimeoutOrNull(15_000) {
-            headings.mapNotNull { sample ->
-                sample.freshDegrees(Clock.System.now().toEpochMilliseconds(), allowLowAccuracy = true)
-                    ?.let(::normalizeBearing)
-            }.firstOrNull()
+        if (active == null) {
+            returnHeading(null)
+            return@LaunchedEffect
         }
-        returnHeading(heading)
+        val heading = withTimeoutOrNull(15_000) {
+            combine(snapshotFlow { trips.activeTrip?.id }, headings.onStart { emit(null) }) { id, sample ->
+                id to sample
+            }.takeWhile { (id, _) -> id == active.id }
+                .mapNotNull { (_, sample) ->
+                    sample.freshDegrees(Clock.System.now().toEpochMilliseconds(), allowLowAccuracy = true)
+                        ?.let(::normalizeBearing)
+                }.firstOrNull()
+        }
+        if (trips.activeTrip?.id == active.id) returnHeading(heading)
     }
 }

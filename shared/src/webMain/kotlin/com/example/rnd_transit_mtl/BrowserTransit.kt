@@ -50,6 +50,9 @@ private object BrowserActiveTripStorage : ActiveTripSessionStorage {
             else window.sessionStorage.setItem(key, snapshot)
         }
     }
+
+    override fun persistHandoff(identity: String, snapshot: String): Boolean =
+        runCatching { window.sessionStorage.setItem("rndtransit.activeTrip.$identity", snapshot) }.isSuccess
 }
 
 private class PhoneBrowserBackInput : NavigationEventInput() {
@@ -63,13 +66,18 @@ private class PhoneBrowserBackInput : NavigationEventInput() {
 internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -> Unit)?
 
 @Composable
-fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean = false, reduceMotion: Boolean = false) {
+fun BrowserApp(
+    generationEndpoint: String,
+    achievementPreviewsEnabled: Boolean = false,
+    reduceMotion: Boolean = false,
+    compassRemoteOrigin: String? = null,
+) {
     val location = remember { BrowserLocation() }
     val headings = remember { browserCompassHeadings() }
     val compassPermission = remember { browserCompassPermissionRequest() }
     val compassLaunch = remember { window.location.hash.substringBefore('?') }
-    val remoteUrl = "${window.location.protocol}//${window.location.hostname}:8081/"
-    if (compassLaunch == "#/compass" || compassLaunch == "#/compass/confirm") {
+    val remoteUrl = compassRemoteOrigin?.let { "${it.trimEnd('/')}/" }
+    if (remoteUrl != null && (compassLaunch == "#/compass" || compassLaunch == "#/compass/confirm")) {
         CompositionLocalProvider(
             LocalBrowserPlatform provides true,
             LocalCompassHeadings provides headings,
@@ -139,7 +147,7 @@ fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean =
             generationEndpoint = generationEndpoint,
             achievementPreviewsEnabled = achievementPreviewsEnabled,
             reduceMotion = reduceMotion,
-            onCompassTripHeading = if (compassLaunch == "#/compass/trip") {
+            onCompassTripHeading = if (remoteUrl != null && compassLaunch == "#/compass/trip") {
                 { heading -> window.location.replace("${remoteUrl}#/callback?result=${heading ?: "unavailable"}") }
             } else null,
         )

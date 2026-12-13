@@ -41,33 +41,35 @@ internal fun androidCompassHeadings(
     val remappedMatrix = FloatArray(9)
     val orientation = FloatArray(3)
     val listener = object : SensorEventListener {
-        private var lastHeadingNanos = 0L
+        private val lastSampleNanos = mutableMapOf<Int, Long>()
+        private var lastAcceptedAtNanos = 0L
         private var lastPriority = 0
         private var declinationPoint: GeoPoint? = null
         private var declination = 0f
 
         override fun onSensorChanged(event: SensorEvent) {
-            val primary = event.sensor.type == Sensor.TYPE_ROTATION_VECTOR
+            val sensorType = event.sensor.type
+            val primary = sensorType == Sensor.TYPE_ROTATION_VECTOR
             // Android reports -1 when no heading error estimate is available.
             val headingError = event.values.getOrNull(4)
-            val lowAccuracy = headingError != null &&
-                (!headingError.isFinite() || headingError > LowAccuracyThresholdRadians)
-            // Prefer accurate readings first and the gyro-backed sensor at equal accuracy.
+            val accurate = headingError != null && headingError in 0f..LowAccuracyThresholdRadians
+            // An unknown fallback estimate cannot hide a live primary sensor's accuracy warning.
             val priority = when {
-                primary && !lowAccuracy -> 3
-                !lowAccuracy -> 2
+                primary && accurate -> 3
+                accurate -> 2
                 primary -> 1
                 else -> 0
             }
-            val elapsedSinceLastHeading = event.timestamp - lastHeadingNanos
-            if (elapsedSinceLastHeading < 0) return
-            if (priority < lastPriority && elapsedSinceLastHeading < PreferredHeadingGraceNanos) return
+            val nowNanos = SystemClock.elapsedRealtimeNanos()
+            val ageNanos = nowNanos - event.timestamp
+            if (ageNanos !in 0..2_000_000_000L) return
+            if (event.timestamp <= (lastSampleNanos[sensorType] ?: Long.MIN_VALUE)) return
+            lastSampleNanos[sensorType] = event.timestamp
+            if (priority < lastPriority && nowNanos - lastAcceptedAtNanos < PreferredHeadingGraceNanos) return
             val point = currentFix()?.point ?: return
             val displayRotation = view.display?.rotation ?: return
 
             // Sensor timestamps use elapsed realtime. Preserve the sample's age in UTC.
-            val ageNanos = SystemClock.elapsedRealtimeNanos() - event.timestamp
-            if (ageNanos < 0) return
             val measuredAtMillis = System.currentTimeMillis() - ageNanos / 1_000_000L
             SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
             if (!remapForDisplay(rotationMatrix, displayRotation, remappedMatrix)) return
@@ -85,9 +87,9 @@ internal fun androidCompassHeadings(
             }
             val trueHeading = normalizeBearing(Math.toDegrees(azimuthRadians.toDouble()) + declination)
             if (!trueHeading.isFinite()) return
-            lastHeadingNanos = event.timestamp
+            lastAcceptedAtNanos = nowNanos
             lastPriority = priority
-            trySend(CompassHeading(trueHeading, measuredAtMillis, reliable = true, lowAccuracy = lowAccuracy))
+            trySend(CompassHeading(trueHeading, measuredAtMillis, reliable = true, lowAccuracy = !accurate))
         }
 
         override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit

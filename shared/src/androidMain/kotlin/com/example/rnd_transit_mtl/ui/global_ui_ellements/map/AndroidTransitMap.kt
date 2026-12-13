@@ -161,6 +161,9 @@ fun ProvideAndroidTransitMap(
                 override fun write(identity: String, snapshot: String?) {
                     preferences.edit().putString(identity, snapshot).apply()
                 }
+
+                override fun persistHandoff(identity: String, snapshot: String): Boolean =
+                    preferences.edit().putString(identity, snapshot).commit()
             }
         }
         val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}

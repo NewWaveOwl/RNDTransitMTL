@@ -41,6 +41,10 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="rndtransit" android:host="launch" android:path="/compass" />
                 <data android:scheme="rndtransit" android:host="launch" android:path="/compass/confirm" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="rndtransit" android:host="launch" android:path="/compass/trip" />
             </intent-filter>
         </activity>

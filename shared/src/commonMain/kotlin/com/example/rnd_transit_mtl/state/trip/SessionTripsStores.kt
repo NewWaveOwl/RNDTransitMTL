@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 internal interface ActiveTripSessionStorage {
     fun read(identity: String): String?
     fun write(identity: String, snapshot: String?)
+    fun persistHandoff(identity: String, snapshot: String): Boolean
 }
 
 internal val LocalActiveTripSessionStorage = staticCompositionLocalOf<ActiveTripSessionStorage?> { null }
@@ -39,6 +40,9 @@ class SessionTripsStores private constructor(
     internal fun writeActiveTrip(identity: String, active: ActiveTripState?, storage: ActiveTripSessionStorage) {
         storage.write(identity, active?.let { Json.encodeToString(TripsState(activeTrip = it)) })
     }
+
+    internal fun persistHandoffTrip(identity: String, active: ActiveTripState, storage: ActiveTripSessionStorage): Boolean =
+        storage.persistHandoff(identity, Json.encodeToString(TripsState(activeTrip = active)))
 
     internal fun recoverActiveTrip(identity: String, store: TripsStore, storage: ActiveTripSessionStorage) {
         if (store.activeTrip != null) return

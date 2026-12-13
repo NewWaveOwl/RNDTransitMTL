@@ -69,6 +69,10 @@ class TripFlowIntegrationTest {
             override fun write(identity: String, snapshot: String?) {
                 if (snapshot == null) snapshots.remove(identity) else snapshots[identity] = snapshot
             }
+            override fun persistHandoff(identity: String, snapshot: String): Boolean {
+                write(identity, snapshot)
+                return true
+            }
         }
         val identity = "account:traveller"
         val session = SessionTripsStores()
@@ -76,6 +80,8 @@ class TripFlowIntegrationTest {
         val trip = generatedTrip()
         assertEquals(TripActionResult.Applied, store.start(trip))
         assertEquals(TripActionResult.Applied, store.updateElapsed(trip.id, 2_000))
+        assertTrue(session.persistHandoffTrip(identity, assertNotNull(store.state.value.activeTrip), storage))
+        assertEquals(trip.id, SessionTripsStores().forIdentity(identity, storage).activeTrip?.id)
         val writer = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             session.saveActiveTrip(identity, store, storage)
         }

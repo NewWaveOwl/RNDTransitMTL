@@ -207,7 +207,7 @@ internal fun App(
         sessionStores.forIdentity("guest", activeTripStorage).also { guestTransfers?.restoreGuest(it) }
     }
     var continueAsGuest by rememberSaveable {
-        mutableStateOf(guestStore.activeTrip != null || onCompassTripHeading != null)
+        mutableStateOf(guestStore.activeTrip != null)
     }
     LaunchedEffect(guestStore, activeTripStorage) {
         if (activeTripStorage != null) sessionStores.saveActiveTrip("guest", guestStore, activeTripStorage)
@@ -479,7 +479,7 @@ internal fun App(
                 Box(Modifier.fillMaxSize()) {
                 val showAccountScreen =
                     accountSession.value !is AccountSession.SignedIn &&
-                        !continueAsGuest && tripsStore.activeTrip == null && onCompassTripHeading == null
+                        !continueAsGuest && tripsStore.activeTrip == null
 
                 if (
                     accountSession.value == AccountSession.Restoring ||
@@ -496,12 +496,32 @@ internal fun App(
                         },
                     )
                 } else {
-                    if (onCompassTripHeading != null) {
+                    var exchangeConfirmed by rememberSaveable { mutableStateOf(false) }
+                    if (onCompassTripHeading != null && !exchangeConfirmed) {
+                        androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { onCompassTripHeading(null) },
+                            title = { Text("Continue with CompassRemote?") },
+                            text = {
+                                Text(if (tripsStore.activeTrip == null) {
+                                    "Start a randomized trip and share the first compass heading with CompassRemote."
+                                } else {
+                                    "Keep your current trip and share the first compass heading with CompassRemote."
+                                })
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { exchangeConfirmed = true }) { Text("Continue") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { onCompassTripHeading(null) }) { Text("Cancel") }
+                            },
+                        )
+                    }
+                    if (onCompassTripHeading != null && exchangeConfirmed) {
                         AutomaticCompassExchange(tripsStore) { heading ->
-                            if (activeTripStorage != null && tripsStore.activeTrip != null) {
-                                sessionStores.writeActiveTrip(identity, tripsStore.state.value.activeTrip, activeTripStorage)
-                            }
-                            onCompassTripHeading(heading)
+                            val active = tripsStore.state.value.activeTrip
+                            val saved = active != null && activeTripStorage != null &&
+                                sessionStores.persistHandoffTrip(identity, active, activeTripStorage)
+                            onCompassTripHeading(heading.takeIf { saved })
                         }
                     }
                     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -546,7 +566,7 @@ internal fun App(
                                 loadingError = loadingError,
                                 shakeToOpenCompass = compassShake.enabled,
                                 onShakeToOpenCompassChange = compassShake::updateEnabled,
-                                requestRandomCompassTrip = onCompassTripHeading != null,
+                                requestRandomCompassTrip = onCompassTripHeading != null && exchangeConfirmed,
                             )
 
                             // Save status must not reserve a strip below the shared header.
@@ -572,7 +592,7 @@ internal fun App(
                             }
                         }
                     }
-                    if (onCompassTripHeading != null) {
+                    if (onCompassTripHeading != null && exchangeConfirmed) {
                         Box(Modifier.align(Alignment.TopCenter)) {
                             BrowserCompassPermissionButton(visible = true)
                         }

@@ -100,7 +100,15 @@ class CompassGenerationFlowTest {
     fun deepLinkStartsOneRandomizedTripAndReturnsItsFirstFreshHeading() =
         exerciseCompassGeneration(shakeToStart = false, externalLaunch = true)
 
-    private fun exerciseCompassGeneration(shakeToStart: Boolean, externalLaunch: Boolean = false) = runBlocking(Dispatchers.Main) {
+    @Test
+    fun deepLinkIgnoresHeadingAfterSelectedTripIsCancelled() =
+        exerciseCompassGeneration(shakeToStart = false, externalLaunch = true, cancelBeforeHeading = true)
+
+    private fun exerciseCompassGeneration(
+        shakeToStart: Boolean,
+        externalLaunch: Boolean = false,
+        cancelBeforeHeading: Boolean = false,
+    ) = runBlocking(Dispatchers.Main) {
         val requests = Channel<BackendGenerationRequest>(Channel.UNLIMITED)
         val routeReady = CompletableDeferred<Unit>()
         val origin = Place("Selected pin", GeoPoint(45.5, -73.6))
@@ -237,9 +245,19 @@ class CompassGenerationFlowTest {
                 assertTrue(requests.tryReceive().isFailure)
                 if (externalLaunch) {
                     assertTrue(returnedHeadings.isEmpty())
+                    if (cancelBeforeHeading) {
+                        val id = assertNotNull(store.activeTrip).id
+                        assertEquals(com.example.rnd_transit_mtl.state.trip.TripActionResult.Applied, store.cancel(id))
+                        render()
+                    }
                     headings.value = CompassHeading(
                         123.0, Clock.System.now().toEpochMilliseconds(), reliable = true, lowAccuracy = true,
                     )
+                    if (cancelBeforeHeading) {
+                        repeat(5) { render() }
+                        assertTrue(returnedHeadings.isEmpty())
+                        return@runBlocking
+                    }
                     await("heading returned") { returnedHeadings.isNotEmpty() }
                     headings.value = CompassHeading(222.0, Clock.System.now().toEpochMilliseconds(), reliable = true)
                     render()
