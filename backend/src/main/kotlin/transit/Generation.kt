@@ -1,11 +1,10 @@
 package transit
 
-import kotlinx.coroutines.*
-import kotlinx.serialization.json.*
-import java.time.Duration
 import java.time.Instant
 import kotlin.math.*
 import kotlin.time.TimeSource
+import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
 
 internal class FareZones(collection: JsonElement) {
     private val features: List<Pair<String,PreparedGeometry>>
@@ -38,119 +37,6 @@ internal fun allowedLines(input: Request, routes: List<JsonElement>, check: ()->
     }
     allowed+=routes.filter { r -> check(); input.modes.any { it !in limited && modeNames[it]==r.field("mode").text() } }.mapNotNull { it.field("gtfsId").text() }
     return allowed
-}
-internal val planQuery=object {}.javaClass.getResource("/plan.graphql")!!.readText()
-internal fun otpRequest(input: Request, end: Point, departure: Instant, allowed: Set<String>?): JsonObject {
-    val transit=input.modes.filter { it !in listOf("walk","bike") }
-    // Bike deliberately uses the pedestrian graph at the chosen cycling speed.
-    // Combined requests keep transit access at walking pace; a direct fallback is bounded separately.
-    val direct=if(input.bikeOnly || "walk" in input.modes) listOf("WALK") else emptyList()
-    val modes=mutableMapOf<String,Any?>("direct" to direct,"directOnly" to transit.isEmpty(),"transitOnly" to direct.isEmpty())
-    if(transit.isNotEmpty()) modes["transit"]=mapOf("access" to listOf("WALK"),"egress" to listOf("WALK"),"transfer" to listOf("WALK"),"transit" to transit.map { mapOf("mode" to modeNames.getValue(it)) })
-    return obj("query" to planQuery,"variables" to obj("originLat" to input.start.latitude,"originLon" to input.start.longitude,
-        "destinationLat" to end.latitude,"destinationLon" to end.longitude,"departure" to departure.toString(),"walkSpeed" to input.directSpeed,
-        "modes" to modes,"filters" to allowed?.let { listOf(mapOf("include" to listOf(mapOf("routes" to it.toList())))) },"excludeRealtime" to transit.isEmpty()),
-        "extensions" to obj("realtimeFeedsFromItinerary" to true,
-            "realtimeFeeds" to buildList { if(transit.any { it in listOf("bus","metro") }) add("STM"); if("train" in transit) add("EXO_TRAINS") }))
-}
-/** Preserve OTP geometry/timing but identify the accelerated pedestrian route as Bike. */
-internal fun bikeResponse(body: JsonObject, input: Request): JsonObject {
-    if(!input.bikeOnly) return body
-    val data=body.field("data") as? JsonObject ?: return body
-    val plan=data["planConnection"] as? JsonObject ?: return body
-    val edges=plan["edges"] as? JsonArray ?: return body
-    val converted=edges.mapNotNull { edge ->
-        val node=edge.field("node") as? JsonObject ?: return@mapNotNull null
-        val legs=node["legs"].items()
-        if(legs.isEmpty() || legs.any { it.field("mode").text()!="WALK" }) return@mapNotNull null
-        val bikeLegs=legs.map { JsonObject(it.jsonObject + ("mode" to JsonPrimitive("BICYCLE"))) }
-        JsonObject(edge.jsonObject + ("node" to JsonObject(node + ("legs" to JsonArray(bikeLegs)))))
-    }
-    return JsonObject(body + ("data" to JsonObject(data + ("planConnection" to JsonObject(plan + ("edges" to JsonArray(converted)))))))
-}
-internal fun accepts(itinerary: JsonElement,input: Request,end: Point,zones: FareZones,allowed: Set<String>?,
-    originLink: OriginLink? = null, outwardPath: OutwardRoute? = null, check: ()->Unit = {}): Boolean = try {
-    var previous=input.start; var meters=0.0
-    val legs=itinerary.field("legs").items()
-    val geometry = outwardPath?.let { mutableListOf<List<Point>>() }
-    require(legs.isNotEmpty())
-    require("walk" in input.modes || legs.any { it.field("mode").text() != "WALK" })
-    if(input.walkBike) {
-        fun amount(mode: String,key: String)=legs.filter { it.field("mode").text()==mode }.sumOf { it.field(key).number() ?: 0.0 }
-        val walking=amount("WALK","distance"); val cycling=amount("BICYCLE","distance")
-        val walkingTime=amount("WALK","duration"); val cyclingTime=amount("BICYCLE","duration")
-        require(walking>0 && cycling>walking && walkingTime>0 && cyclingTime>walkingTime)
-    }
-    legs.forEachIndexed { index, leg ->
-        check()
-        val mode=modeNames.entries.firstOrNull { it.value==leg.field("mode").text() }?.key ?: error("Unknown mode")
-        val access=mode=="walk" && input.modes.any { it !in listOf("walk","bike") }
-        require(mode in input.modes || access)
-        val distance=leg.field("distance").number() ?: error("Missing distance")
-        val duration=leg.field("duration").number() ?: error("Missing duration")
-        require(distance.isFinite() && distance>=0 && duration.isFinite() && duration>=0); meters+=distance
-        val points=decodePolyline(leg.field("legGeometry").field("points").text() ?: error("Missing geometry"),check)
-        require(points.size>=2 && points.size.toDouble()==leg.field("legGeometry").field("length").number())
-        val connects = distance(previous, points.first()) <= 35
-        if (index == 0) originLink?.observe(connects)
-        require(connects)
-        require(points.all(::inServiceArea))
-        geometry?.add(points)
-        if(mode !in listOf("walk","bike")) {
-            val route=leg.field("route").field("gtfsId").text() ?: error("Missing route")
-            require(allowed==null || route in allowed)
-            val selected=input.zones.getValue(mode)
-            points.forEachIndexed { i,p ->
-                require(zones.allows(p,selected,check))
-                if(i>0) {
-                    val a=points[i-1]; val steps=ceil(distance(a,p)/100).toInt()
-                    for(step in 1 until steps) { check(); require(zones.allows(Point(a.latitude+(p.latitude-a.latitude)*step/steps,a.longitude+(p.longitude-a.longitude)*step/steps),selected,check)) }
-                }
-            }
-        }
-        previous=points.last()
-    }
-    meters>0 && distance(previous,end)<=35 && (geometry == null || outwardPath.allows(geometry, check))
-} catch (cancelled: CancellationException) { throw cancelled } catch (_: IllegalArgumentException) { false } catch (_: IllegalStateException) { false } catch (_: NoSuchElementException) { false }
-internal fun elapsed(itinerary: JsonElement,start: Instant): Long? {
-    val duration=itinerary.field("duration").number() ?: return null
-    if(!duration.isFinite() || duration<=0) return null
-    val legs=itinerary.field("legs").items()
-    val last=legs.lastOrNull() ?: return null
-    if (!transitWaitsFit(legs, start)) return null
-    val arrival=legTime(last,"end") ?: return null
-    val seconds=(arrival.toEpochMilli()-start.toEpochMilli())/1000.0
-    return if(seconds>0) ceil(max(seconds,duration)).toLong() else null
-}
-
-private fun legTime(leg: JsonElement, endpoint: String): Instant? {
-    val time = leg.field(endpoint)
-    val estimated = time.field("estimated").field("time").text().takeIf { leg.field("realTime") == JsonPrimitive(true) }
-    val timestamp = estimated ?: time.field("scheduledTime").text() ?: return null
-    return runCatching { Instant.parse(timestamp) }.getOrNull()
-}
-
-private val maxBoardingWait = Duration.ofMinutes(30)
-private val scheduledTransitModes = setOf("BUS", "SUBWAY", "RAIL")
-
-/** Count idle time before each boarding, including slack OTP puts before access or transfer walking. */
-private fun transitWaitsFit(legs: List<JsonElement>, departure: Instant): Boolean {
-    val lastBoarding = legs.indexOfLast { it.field("mode").text() in scheduledTransitModes }
-    var readyAt = departure
-    var waiting = Duration.ZERO
-    for (index in 0..lastBoarding) {
-        val leg = legs[index]
-        val boarding = leg.field("mode").text() in scheduledTransitModes
-        val start = legTime(leg, "start") ?: return false
-        val end = legTime(leg, "end") ?: return false
-        if (end < start || end < readyAt) return false
-        if (boarding && start < readyAt) return false
-        if (start > readyAt) waiting += Duration.between(readyAt, start)
-        if (waiting > maxBoardingWait) return false
-        if (boarding) waiting = Duration.ZERO
-        readyAt = end
-    }
-    return true
 }
 /** Stops are linked network anchors; direct-mode alternatives retain geographic sampling. */
 internal suspend fun destinationCandidates(input: Request, routes: List<JsonElement>, zones: FareZones, allowed: Set<String>?,
@@ -292,29 +178,96 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
             log("candidates=ready count=${pending.size}")
             val visited = mutableListOf<Point>()
             var queuedNearby = false
+
+            // A single candidate can spend several attempts on walk/bike sections.
+            suspend fun requestPlan(end: Point, departure: Instant): JsonObject {
+                val routeTimer = TimeSource.Monotonic.markNow()
+                log("attempt=$attempts otp=start")
+                val initial = route(otpRequest(input, end, departure, allowed))
+                val planned = if (input.walkBike) {
+                    originLink?.observeWalkingSeed(initial, input.start) { searchContext.ensureActive() }
+                    walkBikeResponse(initial, input, end, departure, zones) { query ->
+                        if (attempts >= maxAttempts) emptyPlanningResponse() else {
+                            attempts++
+                            log("attempt=$attempts otp=walk-bike-section")
+                            route(query)
+                        }
+                    }
+                } else bikeResponse(initial, input)
+                return planned.also { log("attempt=$attempts otp=response latencyMs=${routeTimer.elapsedNow().inWholeMilliseconds}") }
+            }
+
+            // Alternate sides so a second detour does not repeat the first search.
+            suspend fun tryDetour(detourBase: JsonObject) {
+                if (attempts > maxAttempts - 2) return
+                val side = if (detourTrials++ % 2 == 0) firstDetourSide else -firstDetourSide
+                val detourBudget = (budget / 6).coerceIn(1, 2_200)
+                val detour = puzzledDetour(input, detourBase, availableSeconds.toLong(), side, zones, outwardPath,
+                    detourBudget, roadPreference) { section, time ->
+                    routeToDestination(section, routes, zones, { query ->
+                        if (attempts >= maxAttempts) emptyPlanningResponse()
+                        else {
+                            attempts++
+                            route(query)
+                        }
+                    }, time, detourBudget)
+                }
+                if (detour != null) {
+                    val total = detour["elapsedSeconds"].number()!!
+                    val score = score(total, routeItinerary(detour))
+                    if (score > bestScore) {
+                        bestScore = score
+                        best = detour
+                        log("attempt=$attempts accepted=puzzled totalSeconds=$total")
+                    }
+                }
+            }
+
+            // Stop early only for an unshaped route that nearly fills the time budget.
+            suspend fun considerItineraries(end: Point, departure: Instant, body: JsonObject, plan: JsonObject): Boolean {
+                var detourBase: JsonObject? = null
+                for (edge in plan.field("edges").items()) {
+                    val itinerary = edge.field("node") ?: continue
+                    val travel = elapsed(itinerary, departure) ?: continue
+                    val meters = itinerary.field("legs").items().sumOf { it.field("distance").number() ?: Double.NaN }
+                    if (!meters.isFinite() || meters <= 0) continue
+                    val buffer = orientationSeconds(meters)
+                    val total = travel + buffer
+                    if (total > input.minutes * 60) {
+                        originLink?.observeGeometry(itinerary, input.start) { searchContext.ensureActive() }
+                        maybeQueueShortenedCandidate(itinerary, input, total, pending) { searchContext.ensureActive() }
+                        continue
+                    }
+                    if (!accepts(itinerary, input, end, zones, allowed, originLink, outwardPath) { searchContext.ensureActive() }) {
+                        log("attempt=$attempts rejected=geometry-mode-line-zone-or-retrace")
+                        continue
+                    }
+                    if (shapeBias != 0.0) shapedCandidates++
+                    val score = score(total.toDouble(), itinerary)
+                    val useAsDetourBase = canDetour && detourBase == null && detourTrials < PUZZLED_DETOUR_LIMIT
+                    if (!useAsDetourBase && score <= bestScore) continue
+                    val proposal = buildSuccessPayload(input, end, departure, total, travel, buffer, attempts, body, plan, edge)
+                    if (useAsDetourBase) detourBase = proposal
+                    if (score <= bestScore) continue
+                    bestScore = score
+                    log("attempt=$attempts accepted totalSeconds=$total")
+                    best = proposal
+                    if (shapeBias == 0.0 && total >= availableSeconds * 0.95) return true
+                }
+                if (detourBase != null) tryDetour(detourBase)
+                return shapedCandidates >= ROUTE_SHAPE_CANDIDATE_LIMIT
+            }
+
             while (pending.isNotEmpty() && attempts < maxAttempts) {
                 val end = pending.removeFirst()
                 if (visited.any { distance(it, end) < 50 }) continue
                 visited += end
                 currentCoroutineContext().ensureActive()
                 attempts++
-                val routeTimer = TimeSource.Monotonic.markNow()
                 // Later candidates must use the current timetable, not a departure from search start.
                 val departure = now()
-                log("attempt=$attempts otp=start")
                 val body = try {
-                    val initial = route(otpRequest(input, end, departure, allowed))
-                    val planned = if (input.walkBike) {
-                        originLink?.observeWalkingSeed(initial, input.start) { searchContext.ensureActive() }
-                        walkBikeResponse(initial, input, end, departure, zones) { query ->
-                            if (attempts >= maxAttempts) emptyPlanningResponse() else {
-                                attempts++
-                                log("attempt=$attempts otp=walk-bike-section")
-                                route(query)
-                            }
-                        }
-                    } else bikeResponse(initial, input)
-                    planned.also { log("attempt=$attempts otp=response latencyMs=${routeTimer.elapsedNow().inWholeMilliseconds}") }
+                    requestPlan(end, departure)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -345,59 +298,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
                     queuedNearby = true
                     log("attempt=$attempts fallback=nearby count=${nearby.size}")
                 }
-                var detourBase: JsonObject? = null
-                for (edge in plan.field("edges").items()) {
-                    val itinerary = edge.field("node") ?: continue
-                    val travel = elapsed(itinerary, departure) ?: continue
-                    val meters = itinerary.field("legs").items().sumOf { it.field("distance").number() ?: Double.NaN }
-                    if (!meters.isFinite() || meters <= 0) continue
-                    val buffer = orientationSeconds(meters)
-                    val total = travel + buffer
-                    if (total > input.minutes * 60) {
-                        originLink?.observeGeometry(itinerary, input.start) { searchContext.ensureActive() }
-                        maybeQueueShortenedCandidate(itinerary, input, total, pending) { searchContext.ensureActive() }
-                        continue
-                    }
-                    if (!accepts(itinerary, input, end, zones, allowed, originLink, outwardPath) { searchContext.ensureActive() }) {
-                        log("attempt=$attempts rejected=geometry-mode-line-zone-or-retrace")
-                        continue
-                    }
-                    if (shapeBias != 0.0) shapedCandidates++
-                    val score = score(total.toDouble(), itinerary)
-                    val useAsDetourBase = canDetour && detourBase == null && detourTrials < PUZZLED_DETOUR_LIMIT
-                    if (!useAsDetourBase && score <= bestScore) continue
-                    val proposal = buildSuccessPayload(input, end, departure, total, travel, buffer, attempts, body, plan, edge)
-                    if (useAsDetourBase) detourBase = proposal
-                    if (score <= bestScore) continue
-                    bestScore = score
-                    log("attempt=$attempts accepted totalSeconds=$total")
-                    best = proposal
-                    if (shapeBias == 0.0 && total >= availableSeconds * 0.95) return@withTimeoutOrNull best
-                }
-                if (detourBase != null && attempts <= maxAttempts - 2) {
-                    val side = if (detourTrials++ % 2 == 0) firstDetourSide else -firstDetourSide
-                    val detourBudget = (budget / 6).coerceIn(1, 2_200)
-                    val detour = puzzledDetour(input, detourBase, availableSeconds.toLong(), side, zones, outwardPath,
-                        detourBudget, roadPreference) { section, time ->
-                        routeToDestination(section, routes, zones, { query ->
-                            if (attempts >= maxAttempts) emptyPlanningResponse()
-                            else {
-                                attempts++
-                                route(query)
-                            }
-                        }, time, detourBudget)
-                    }
-                    if (detour != null) {
-                        val total = detour["elapsedSeconds"].number()!!
-                        val score = score(total, routeItinerary(detour))
-                        if (score > bestScore) {
-                            bestScore = score
-                            best = detour
-                            log("attempt=$attempts accepted=puzzled totalSeconds=$total")
-                        }
-                    }
-                }
-                if (shapedCandidates >= ROUTE_SHAPE_CANDIDATE_LIMIT) return@withTimeoutOrNull best
+                if (considerItineraries(end, departure, body, plan)) return@withTimeoutOrNull best
             }
             if (best != null) return@withTimeoutOrNull best
             if (failures > 0 && originLink?.confirmedUnavailable != true) throw ProviderError("Routing service unavailable.")

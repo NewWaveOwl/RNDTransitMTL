@@ -38,7 +38,7 @@ if (Test-Path -LiteralPath $exoConfigPath) {
         throw 'Build the combined graph with exo-trains-gtfs.zip before enabling exo realtime.'
     }
 }
-& "$bin\javac.exe" -cp $jar ExoRealtimeFeed.java StmRealtimeAdapter.java StmRealtimeAdapterTest.java ExoBusRealtimeTest.java
+& "$bin\javac.exe" -cp $jar ExoRealtimeFeed.java JourneyRealtime.java StmRealtimeAdapter.java StmRealtimeAdapterTest.java ExoBusRealtimeTest.java
 if ($LASTEXITCODE -ne 0) { throw 'Adapter compilation failed.' }
 $busUpdaterLines = @(& "$bin\java.exe" -cp "$jar;." StmRealtimeAdapter --bus-updaters $PSScriptRoot)
 if ($LASTEXITCODE -ne 0) { throw 'Bus graph/config validation failed. Rebuild and import matching bus schedules first.' }

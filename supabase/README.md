@@ -55,12 +55,13 @@ they belong to or group trips they started. Every write goes through
 messages. The migration adds `groups` and `group_members` to the
 `supabase_realtime` publication when it exists.
 
-Run `tests/groups.sql` the same way as the other tests. It covers create/join,
+Run `tests/groups.sql` and `tests/group_locations.sql` independently after the migrations.
+The first covers create/join,
 idempotent rejoin, wrong and expired codes, direct writes being denied, the
 host-only share, participants saving History, outsiders seeing nothing, and the
 host leaving. Without the Supabase CLI, a plain Postgres container works: run
 `tests/support/plain_postgres_auth_shim.sql` first, then every migration in
-order, then the test.
+order, then both tests.
 
 ## Live group locations (#90)
 
@@ -71,7 +72,7 @@ only works for a member who started the open group's current trip and hasn't
 finished it (`GROUP_NOT_MEMBER`, `GROUP_NOT_SHARING`); `stop_sharing_location`
 deletes it. A position is also deleted when its member finishes the trip or leaves,
 and every position of a group is deleted when the group ends. The table is added
-to the `supabase_realtime` publication. `tests/groups.sql` §11–12 cover it.
+to the `supabase_realtime` publication. `tests/group_locations.sql` §11–12 cover it.
 ## Profile achievements
 
 The database records the first completed event for each owner and trip ID, including
@@ -104,5 +105,5 @@ checks that with two overlapping sessions (set `PSQL` to the psql command for a 
 `20261130020000_lock_and_expire_locations.sql`: `share_location` takes the group row lock
 (`FOR SHARE`) before validating, so a send overlapping `finish_group_trip` or `leave_group` waits
 for it and is then refused instead of bringing the position back. Positions not updated for 15
-minutes are hidden from members and deleted on the next share. `tests/groups.sql` §11b covers the
+minutes are hidden from members and deleted on the next share. `tests/group_locations.sql` §11b covers the
 expiry; `tests/groups_concurrency.sh` also overlaps a send with a finish.
