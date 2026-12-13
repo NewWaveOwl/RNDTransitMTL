@@ -1054,3 +1054,226 @@ For M4-A4:
   `Closes #97` did not link the issue until unescaped.
 - Personal usefulness, learning, time saved or wasted, assignment-code
   percentage, and what the student would change: [Student reflection needed].
+
+## Artiom Sova and recovered Codex sessions
+
+The session links open in the local Codex app. Selected prompts appear in their original order. The linked pull requests show the resulting changes. A session can cover several files and contributors, so its presence alone cannot establish line ownership.
+
+| Entry | Dates in 2026 | Codex session | Work |
+| --- | --- | --- | --- |
+| [M4-A7](#m4-a7) | 22–25 Nov | [Codex 01a204ab](codex://threads/01a204ab-7b3a-7030-acac-ca68ce7fda6a) | GPS continuity and jump filtering |
+| [M4-A8](#m4-a8) | 27 Nov | [Codex 01a21efe](codex://threads/01a21efe-ae76-7c52-b060-63c2d66259d2) | Guest limits and generation requests |
+| [M4-A9](#m4-a9) | 28 Nov | [Codex 01a222f3](codex://threads/01a222f3-e832-7410-ad58-e76873356660) | Responsive web planning |
+| [M4-A10](#m4-a10) | 28 Nov | [Codex 01a2256f](codex://threads/01a2256f-bdec-7333-965e-37099abb8dc3) | Achievement receipts during signup |
+| [M4-A11](#m4-a11) | 29–30 Nov | [Codex 01a22865](codex://threads/01a22865-8192-7cd2-bb54-9c26d6d02c4e) | Release fixes and web behavior |
+
+### M4-A7
+
+**GPS continuity and jump filtering** · Artiom Sova · 22–25 Nov 2026 · [Codex 01a204ab](codex://threads/01a204ab-7b3a-7030-acac-ca68ce7fda6a)
+
+Artiom asked to reuse the location between screens and reported jumps and lost fixes.
+
+**AI output summary**
+
+Codex worked on location recovery, jump filtering, guidance and tests.
+
+**Implementation evidence**
+
+[#111](https://github.com/NewWaveOwl/RNDTransitMTL/pull/111) · LocationJumpFilter.kt and CurrentTripLocationViewModelTest.kt. [Technique record](ML4-AI-Technique-Log.md#m4-a7)
+
+<details>
+<summary>Selected user prompts in order</summary>
+
+~~~~~text
+1) make animtio of recentering smotth as on  the main screen. 2) the tealbox with trip progrss  when draged should not move the map camerea) make the top part of theeal trip nfo box smaller/  thienet as takes alot of space
+~~~~~
+
+~~~~~text
+the app frequtky shows an erro of loosing user's location (Loaction not updating errro) it fine tolose cloction if hppens for more then 30 seconds we show Location is not udpating errore; whne location is lost for 30 seconds we can preserve vector moiving adjusted on actul route tha user walikng on
+~~~~~
+
+~~~~~text
+why we findg location for actual tri ps cren canwe jsut pass t between scrrens?
+~~~~~
+
+~~~~~text
+whn accuracy is love aproxiamte posttion to clsoer the user way on the line/leg) is good thing to do?
+~~~~~
+
+~~~~~text
+ok lets do ma mathcing and never derender user laotor keep him atleats we redner user maker and bigger radius
+~~~~~
+
+~~~~~text
+bring back old yellowish radius taht was used befor n theapp  | aslo bug found it tps user at rand posts when you use the, how this could be fixed propsoe in tha caht first
+~~~~~
+
+~~~~~text
+let fix jumps
+~~~~~
+
+~~~~~text
+should we add the psotion calliparation to setting to imcreaser perssion of the app? (and popr user to calibrate when perssionis downgradess?)
+~~~~~
+
+~~~~~text
+lets do this
+~~~~~
+
+~~~~~text
+commit
+~~~~~
+
+~~~~~text
+ai log the chat
+~~~~~
+
+</details>
+
+### M4-A8
+
+**Guest limits and generation requests** · Artiom Sova · 27 Nov 2026 · [Codex 01a21efe](codex://threads/01a21efe-ae76-7c52-b060-63c2d66259d2)
+
+Artiom supplied issue #99 and asked for implementation and tests before committing.
+
+**AI output summary**
+
+Codex edited the generation ledger, client and guest session tests.
+
+**Implementation evidence**
+
+[#114](https://github.com/NewWaveOwl/RNDTransitMTL/pull/114) · GenerationLedger.kt and GuestGenerationSessionTest.kt. [Technique record](ML4-AI-Technique-Log.md#m4-a8)
+
+<details>
+<summary>Selected user prompts in order</summary>
+
+~~~~~text
+Implement GitHub issue #99 using the issue details below. Read the repo instructions and preserve existing local changes. Run the relevant tests and report what changed and what passed. Leave the changes uncommitted.
+
+{"body":"## User Story\n- **As a** traveller or guest\n- **I want to** receive accurate trip data and use an appropriate generation allowance\n- **So that** I can trust trip planning before starting.\n\n## Context / Background\nOwner: @NewWaveOwl. Source: Feedback list.md. Due 30 November.\n\n**Schedule:** 21 November 2026 ??? 30 November 2026. Sprint ends 30 November 2026.\n\n## Acceptance Criteria (Given / When / Then)\n- **Scenario 1:** Given a signed-in user or eligible guest, when I generate a trip, then the correct per-user track and refreshed estimates are returned.\n- **Scenario 2:** Given a guest reaches five trips in a day or fetching fails, when another request is made, then the limit/error is clear and the last valid trip remains available.\n\n## Technical Notes / Subtasks\n- Split fetch/estimate corrections, per-user backend tracks and five-per-day guest allowance.\n- Define daily reset/timezone and guest identity policy explicitly; enforce limits on the server.\n- Preserve existing timeout, cooldown and routing constraints.\n\n## Definition of Done\n- [ ] Code reviewed and merged\n- [ ] Relevant unit and integration tests pass\n- [ ] Verified in staging / test build; evidence attached\n","comments":[],"title":"ML4-11 Fix trip fetches and estimates, generate per-user routes and limit guests to 5 trips per day"}
+~~~~~
+
+</details>
+
+### M4-A9
+
+**Responsive web planning** · Artiom Sova · 28 Nov 2026 · [Codex 01a222f3](codex://threads/01a222f3-e832-7410-ad58-e76873356660)
+
+Artiom requested web login screens, SVG controls and a working map in the preview.
+
+**AI output summary**
+
+Codex worked on the landing page, planner, proposal view and shared controls.
+
+**Implementation evidence**
+
+[#117](https://github.com/NewWaveOwl/RNDTransitMTL/pull/117) · WebLandingPage.kt and WebPlannerContent.kt. [Technique record](ML4-AI-Technique-Log.md#m4-a9)
+
+<details>
+<summary>Selected user prompts in order</summary>
+
+~~~~~text
+we need UI for web  landing page + login  crete them
+~~~~~
+
+~~~~~text
+for web we can export svgs from figma it fillk fix it?
+~~~~~
+
+~~~~~text
+ok implemt SVG update for web design. make trsunport buttons functional in webwehn clik you acctule drp down mune where you can selct zomne simailr to androud. Current trip shpoudl be show nin  the left barrwhen dont have the trip aggoing the button is uleess in the scenarion. Fo r compass let open compass and the n leaf a button go to genrate a trip orr open prefeces to set-up (web)
+~~~~~
+
+~~~~~text
+Review Actuall android design and insur that web app accts in the same way , for expa l I noced taht wwn go to genrate trip instead of actqaaul map you place holder
+~~~~~
+
+</details>
+
+### M4-A10
+
+**Achievement receipts during signup** · Artiom Sova · 28 Nov 2026 · [Codex 01a2256f](codex://threads/01a2256f-bdec-7333-965e-37099abb8dc3)
+
+Artiom supplied review feedback about a guest with both deleted trips and transferable history.
+
+**AI output summary**
+
+Codex edited guest transfers, achievement progress and the repository tests.
+
+**Implementation evidence**
+
+[#117](https://github.com/NewWaveOwl/RNDTransitMTL/pull/117) · GuestTripTransfers.kt and GuestAchievementProgress.kt. [Technique record](ML4-AI-Technique-Log.md#m4-a10)
+
+<details>
+<summary>Selected user prompts in order</summary>
+
+~~~~~text
+[P2] Keep deleted-trip achievement receipts when signup also transfers history
+
+The empty-transfer branch preserves receipts for trips already removed from History. If the same guest has any transferable history, this branch instead rebuilds progress from remaining, which contains no deleted trips. For example, finish a night trip, delete it, finish a daytime trip, and sign up. The daytime trip transfers, the deleted night trip never reaches the account, and its receipt disappears from the guest profile. Preserve progress for unclaimed receipts when removing the claimed trips, and cover a signup with both kinds of history.
+
+Write a reply
+‎supabase/tests/profile_achievements.sql‎
+Line 18
+Diff line number	Diff line change
+insert into public.trips (id, status, title, description, origin, destination, legs, planned_minutes,
+JimRashed commented 2 minutes ago
+@JimRashed
+JimRashed
+2m ago
+Collaborator
+[P2] Set permanent-account JWT claims in the achievement SQL fixtures
+
+This fixture sets the subject but omits is_anonymous. Once #114's restrictive trip policy is applied, the insert as authenticated is denied because the missing claim does not satisfy IS FALSE. Set request.jwt.claims with is_anonymous: false in the signed-in fixture sections and true in the guest section so this regression script runs against the combined migration set.
+
+ https://github.com/NewWaveOwl/RNDTransitMTL/pull/117fix this iisues
+~~~~~
+
+~~~~~text
+lets push and update the pe
+~~~~~
+
+~~~~~text
+do we need to run migration/
+~~~~~
+
+</details>
+
+### M4-A11
+
+**Release fixes and web behavior** · Artiom Sova · 29–30 Nov 2026 · [Codex 01a22865](codex://threads/01a22865-8192-7cd2-bb54-9c26d6d02c4e)
+
+Artiom asked for a fallback when a walking origin is far from roads and reported guest and phone layout problems.
+
+**AI output summary**
+
+Codex worked on routing, Wild Mode, trip sheets and the browser proposal.
+
+**Implementation evidence**
+
+[#120](https://github.com/NewWaveOwl/RNDTransitMTL/pull/120), [#121](https://github.com/NewWaveOwl/RNDTransitMTL/pull/121) · WildModeAchievement.kt and WebTripProposalContent.kt. [Technique record](ML4-AI-Technique-Log.md#m4-a11)
+
+<details>
+<summary>Selected user prompts in order</summary>
+
+~~~~~text
+So if the point is to far from roads add a fall back option to generate a random point in a potential walking distance from the start and lets add one more thing lets not make user wait for a tranport like bus, train for morre then 30 mins. So apshould insurethat hte raou is not including such waits | update PR and serve ifneed
+~~~~~
+
+~~~~~text
+why do we nned ? Generate a walking trip
+~~~~~
+
+~~~~~text
+it wirks but not for guests
+~~~~~
+
+~~~~~text
+and trip name box is not fitting to the screenuou only half of "P" | the yeelow radios in web verion is to biig andlows exist so just aprxime and writelo acurracy ano nned FOR WEB verion conssiitan yllow cercle |then create a PR web release update | but brore PR inshure tha web compas works the same way ( generates trip in compas with simalir to and roud animation) also inshue tha if browser detetedt the phone is used for mobile weeb the app should run the Android UI e.t.c
+~~~~~
+
+~~~~~text
+and the WEB app for iphone user only shows therror that loction persmiison needed, but does not open settings toolow permmison~
+~~~~~
+
+</details>
