@@ -4,7 +4,7 @@ This standalone Gradle project builds a companion app. Install both debug APKs
 on the same Android device. From the RNDTransitMTL repository root run
 
     .\gradlew.bat :androidApp:assembleDebug
-    .\launchers\artiom_achivments\gradlew.bat -p launchers/artiom_achivments :androidApp:assembleDebug
+    .\launchers\artiom_achievements\gradlew.bat -p launchers/artiom_achievements :androidApp:assembleDebug
 
 Each project writes androidApp/build/outputs/apk/debug/androidApp-debug.apk.
 Tap the RND Transit logo on either tab to open the main app directly.

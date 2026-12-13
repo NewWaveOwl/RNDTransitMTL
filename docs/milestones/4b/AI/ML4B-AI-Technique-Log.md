@@ -71,7 +71,7 @@ student.
 | Verification | The first build reused conflicting Windows drive paths. Codex rebuilt with incremental compilation disabled. An emulator guest round trip returned zero trips and seven locked badges. Both apps installed on the connected phone, where Codex checked the dialog colors. |
 | Code impact | [Student estimate needed] |
 | Active time | [Student estimate needed] |
-| Outcome | [Launcher setup](../../../../launchers/artiom_achivments/README.txt) and the main Android activity in ba13e59c. The dialog contrast changed in bb3982b2. |
+| Outcome | [Launcher setup](../../../../launchers/artiom_achievements/README.txt) and the main Android activity in ba13e59c. The dialog contrast changed in bb3982b2. |
 | Productivity and learning | [Student reflection needed] |
 
 ## M4B-A4 - Leaderboard data and nicknames
@@ -119,5 +119,5 @@ student.
 | Verification | Codex inspected Figma renders and connections. Timing tests sampled 30, 60, 90 and 120 Hz. On the phone an initial check was inconclusive. A repeat from a stable screen confirmed all five positions, including the star. |
 | Code impact | [Student estimate needed] |
 | Active time | [Student estimate needed] |
-| Outcome | [Figma concepts](https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=605-5543), [logo board](https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=610-1576) and [wheel implementation](../../../../launchers/artiom_achivments/shared/src/commonMain/kotlin/com/example/achievementtracker/WheelMotion.kt). See bb3982b2, e00045fe, d6d8f2ab, ff041d47, 87bc51ed and 753b1a55. |
+| Outcome | [Figma concepts](https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=605-5543), [logo board](https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=610-1576) and [wheel implementation](../../../../launchers/artiom_achievements/shared/src/commonMain/kotlin/com/example/achievementtracker/WheelMotion.kt). See bb3982b2, e00045fe, d6d8f2ab, ff041d47, 87bc51ed and 753b1a55. |
 | Productivity and learning | [Student reflection needed] |
