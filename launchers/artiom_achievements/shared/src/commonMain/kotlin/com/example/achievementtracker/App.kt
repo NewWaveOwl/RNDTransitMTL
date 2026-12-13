@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.achievementtracker.resources.*
@@ -330,7 +329,7 @@ private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Text("#${rider.place}", fontSize = if (index == 0) 36.sp else 24.sp, fontWeight = bold, color = teal)
                             Text(rider.label, color = teal, fontWeight = bold, fontSize = 14.sp,
-                                lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                lineHeight = 18.sp, textAlign = TextAlign.Center)
                             val unit = if (ranking == Ranking.Time) "" else " ${ranking.unit}"
                             Text(ranking.format(rider.score) + unit, color = teal, fontSize = 13.sp, textAlign = TextAlign.Center)
                         }
@@ -347,8 +346,7 @@ private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
                         Row(Modifier.fillMaxWidth().background(if (rider.mine) lime else Color(0xFF375962),
                             RoundedCornerShape(16.dp)).padding(16.dp, 13.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(rider.place.toString(), Modifier.widthIn(min = 48.dp), fontWeight = bold, color = ink)
-                            Text(rider.label, Modifier.weight(1f).padding(end = 8.dp), color = ink,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(rider.label, Modifier.weight(1f).padding(end = 8.dp), color = ink)
                             Text(ranking.format(rider.score), fontWeight = bold, color = ink)
                         }
                     }

@@ -164,6 +164,12 @@ class CompactPhoneLayoutTest {
         }
         try {
             scene.render(16_000_000L).close()
+            // Scroll the language row into view before measuring its clipped touch targets.
+            val initial = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
+            val firstChoice = initial.first { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
+            val scroll = initial.firstNotNullOf { it.config.getOrNull(SemanticsActions.ScrollBy)?.action }
+            assertTrue(scroll(0f, (firstChoice.positionInRoot.y - 100f).coerceAtLeast(0f)))
+            for (frame in 2L..60L) scene.render(frame * 16_000_000L).close()
             val all = scene.semanticsOwners.flatMap { descendants(it.rootSemanticsNode) }
             val options = all.filter { it.config.getOrNull(SemanticsProperties.Role) == Role.RadioButton }
             assertEquals(3, options.size)

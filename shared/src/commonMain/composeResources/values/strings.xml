@@ -9,7 +9,7 @@
     <string name="settings_save_changes">Save changes</string>
     <string name="settings_changes_saved">Changes saved.</string>
     <string name="settings_save_failed">Couldn’t save to your account. Your speeds are kept on this device. Check your connection and try again.</string>
-    <string name="settings_guest_sign_in_hint">Sign in to manage account settings.</string>
+    <string name="settings_guest_sign_in_hint">Sign in to manage account settings and leaderboard participation. Guests don’t appear in rankings.</string>
     <string name="settings_sign_in">Sign in</string>
     <string name="settings_shake_to_open_compass">Shake to open Compass</string>
     <string name="settings_compass_sounds">Compass sounds</string>

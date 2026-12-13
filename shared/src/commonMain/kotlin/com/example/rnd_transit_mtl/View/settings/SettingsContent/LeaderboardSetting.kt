@@ -1,42 +1,94 @@
 package com.example.rnd_transit_mtl.View.settings.SettingsContent
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ViewModels.Settings.SaveStatus
 import com.example.rnd_transit_mtl.ViewModels.Settings.SettingsUIState
-import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TransitOutlineButton
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
+import com.example.rnd_transit_mtl.ui.theme.TransitMain
+import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 
 @Composable
 internal fun LeaderboardSetting(state: SettingsUIState, onChange: (Boolean?) -> Unit) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val enabled = state.participates
-        val title = "Participate in leaderboards"
-        if (enabled == null) {
-            Text(title, color = TransitComplementary, style = MaterialTheme.typography.bodyLarge)
-            if (state.leaderboardStatus == SaveStatus.Failed) {
-                Text("Couldn’t confirm your leaderboard setting.", color = TransitComplementary)
-                TransitOutlineButton("Retry", onClick = { onChange(null) })
+    val title = "Participate in leaderboards"
+    var showDetails by remember { mutableStateOf(false) }
+    val enabled = state.participates
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.weight(1f).heightIn(min = 48.dp)
+                    .clickable(role = Role.Button, onClickLabel = "Show leaderboard details") { showDetails = true },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(title, Modifier.weight(1f, fill = false), color = TransitComplementary,
+                    style = MaterialTheme.typography.bodyLarge)
+                Box(Modifier.size(20.dp).border(1.5.dp, TransitMain, CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Text("i", color = TransitMain, fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            if (enabled != null) {
+                Switch(checked = enabled, onCheckedChange = onChange,
+                    modifier = Modifier.semantics { contentDescription = title },
+                    enabled = state.leaderboardStatus != SaveStatus.Saving)
+            } else if (state.leaderboardStatus == SaveStatus.Failed) {
+                TextButton(onClick = { onChange(null) }) { Text("Retry", color = TransitMain) }
             } else {
                 Text("Loading…", color = TransitComplementary)
             }
-        } else {
-            SettingsSwitchRow(title, enabled, onChange, interactive = state.leaderboardStatus != SaveStatus.Saving)
         }
-        Text(
-            when {
-                state.leaderboardStatus == SaveStatus.Saving && enabled != null -> "Saving…"
-                enabled == false -> "You’re hidden from new rankings. You can still view them."
-                else -> "When on, other registered riders can see your full display name, trip totals and badge count. Changes save immediately."
+        if (state.leaderboardStatus == SaveStatus.Failed) {
+            Text("Couldn’t confirm your leaderboard setting.", color = TransitComplementary)
+        }
+    }
+    if (showDetails) {
+        AlertDialog(
+            onDismissRequest = { showDetails = false },
+            containerColor = TransitMain,
+            shape = RoundedCornerShape(24.dp),
+            title = { Text(title, color = TransitWhite, fontWeight = FontWeight.Bold) },
+            text = { Text(
+                "Participation is on by default. Other registered riders can see your full display name, " +
+                    "travel distances, travel time, trip count and badge count.\n\n" +
+                    "Turn it off to hide your scores from future rankings. You can still view the leaderboard.",
+                color = TransitWhite,
+            ) },
+            confirmButton = {
+                TextButton(onClick = { showDetails = false }) {
+                    Text("Got it", color = TransitWhite, fontWeight = FontWeight.Bold)
+                }
             },
-            color = TransitComplementary, fontSize = 14.sp,
         )
     }
 }
