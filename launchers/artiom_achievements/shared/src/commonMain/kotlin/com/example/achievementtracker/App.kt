@@ -126,6 +126,9 @@ fun App() {
                                 if (showLeaderboard) {
                                     val ranking = Ranking.entries[pager.settledPage % Ranking.entries.size]
                                     IconWheel(pager, ranking)
+                                    Text("Trip rankings use self-reported history.",
+                                        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                        color = white, fontSize = 14.sp, textAlign = TextAlign.Center)
                                     key(ranking) { Leaderboard(stats, ranking) }
                                 } else {
                                     Column(Modifier.verticalScroll(personalScroll).padding(vertical = 12.dp),

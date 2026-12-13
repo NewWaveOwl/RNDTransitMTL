@@ -20,6 +20,10 @@ count and achievements. Distance is in kilometres. Route time uses saved route
 duration, falling back to the sum of leg durations on older records. Activity
 rankings count completed trips still in History. Earned badges survive deletion.
 
+Trip rankings are self-reported. Riders can edit the saved trips used to
+calculate distances, durations and trip counts. The achievements ranking
+counts earned badges separately.
+
 Each category shows the top 20 non-anonymous accounts with a positive score,
 plus the current rider if ranked outside the top 20. Guests can view nicknames
 but cannot rank. Missing names and names containing an email address, control
@@ -32,8 +36,10 @@ on a disposable freshly migrated database. Older servers can return profile
 totals and badges but lack rankings and the account walking breakdown.
 
 Android uses StartActivityForResult with the package com.example.rnd_transit_mtl
-and rndtransit://achievements/history?sendResult=true. The receiving app checks
-the caller and asks before returning resultData as JSON. The launcher also
+and rndtransit://achievements/history?sendResult=true. Sign both APKs with
+the same key. RND Transit checks the caller package and matching Android
+signatures before asking for consent and again before returning resultData
+as JSON. A mismatched caller receives no statistics. The launcher also
 accepts the earlier trips|walkedMetres|totalMetres format. The original JS
 target remains available for compatible web hosts. The main app's new result
 handler is Android only.
