@@ -83,7 +83,7 @@ class ProfileAchievementsTest {
             render()
         }
         suspend fun tap(s: String) = tapAt(assertNotNull(label(s)).boundsInRoot.center)
-        val detail = "97% of RND Transit users have earned this achievement"
+        val detail = "97% of RND Tranzit MTL users have earned this achievement"
         try {
             render()
             assertNull(label("0 of 7 earned"))
@@ -254,9 +254,9 @@ class ProfileAchievementsTest {
     fun zeroPopulationAndFractionalPercentagesKeepTheirMeaning() {
         val row = ProfileAchievement("night", false, 0, 0, null)
         assertEquals(ProfileAchievement.Unavailable, row.detail())
-        assertEquals("0% of RND Transit users have earned this achievement",
+        assertEquals("0% of RND Tranzit MTL users have earned this achievement",
             row.copy(totalUsers = 3, percentage = 0.0).detail())
-        assertEquals("33.3% of RND Transit users have earned this achievement",
+        assertEquals("33.3% of RND Tranzit MTL users have earned this achievement",
             row.copy(totalUsers = 3, earnedUsers = 1, percentage = 33.3).detail())
     }
 

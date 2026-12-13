@@ -80,13 +80,13 @@ class FrenchTextTest {
                 "3 trajets enregistrés",
                 "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
                 "Some message nobody translated",
-                "33.3 % des utilisateurs de RND Transit ont obtenu ce succès",
+                "33.3 % des utilisateurs de RND Tranzit MTL ont obtenu ce succès",
             ),
             french,
         )
         val english = renderIn(AppLanguage.English) {
             listOf(stringResource(Res.string.back_title), stringResource(Res.string.badge_earned_share, "33.3"))
         }
-        assertEquals(listOf("You're back at the start!", "33.3% of RND Transit users have earned this achievement"), english)
+        assertEquals(listOf("You're back at the start!", "33.3% of RND Tranzit MTL users have earned this achievement"), english)
     }
 }

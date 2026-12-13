@@ -29,6 +29,7 @@ import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.APP_DISPLAY_NAME
 import com.example.rnd_transit_mtl.ui.language.stringResource
 
 @Composable
@@ -38,10 +39,10 @@ internal fun WebEntryHeader(action: String, onAction: () -> Unit, enabled: Boole
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Image(painterResource(Res.drawable.web_vector_brand), stringResource(Res.string.nav_rnd_transit_logo),
                 Modifier.size(48.dp).clickable(onClick = rememberDebugLogoClick()))
-            Text("rnd transit", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+            Text(APP_DISPLAY_NAME, color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 21.sp, maxLines = 2)
         }
         Button(onClick = onAction, enabled = enabled, colors = ButtonDefaults.buttonColors(
             containerColor = TransitWhite, contentColor = TransitComplementary,

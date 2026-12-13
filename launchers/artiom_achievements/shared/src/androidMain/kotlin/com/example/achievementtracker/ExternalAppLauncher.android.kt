@@ -33,7 +33,7 @@ internal actual fun rememberExternalAppLauncher(onResult: (String) -> Unit): (Tr
                 )
             }
         } catch (_: ActivityNotFoundException) {
-            onResult("Install the updated RND Transit app on this device first.")
+            onResult("Install the updated RND Tranzit MTL app on this device first.")
         }
     }
 }

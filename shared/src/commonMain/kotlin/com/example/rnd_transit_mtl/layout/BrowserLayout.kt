@@ -28,6 +28,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLog
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.APP_DISPLAY_NAME
 import com.example.rnd_transit_mtl.ui.language.stringResource
 
 // Browser capabilities remain available when a phone uses the shared mobile layout.
@@ -182,7 +183,7 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                                 Modifier.size(60.dp).clickable(role = Role.Button, onClick = onLogoClick),
                             )
                         }
-                        if (!overlayDrawer) Text("rnd transit", color = TransitWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        if (!overlayDrawer) Text(APP_DISPLAY_NAME, color = TransitWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                     Row(
                         Modifier.align(Alignment.Center),

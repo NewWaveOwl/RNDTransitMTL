@@ -6,9 +6,12 @@ import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import org.jetbrains.compose.resources.stringResource as composeString
 import rnd_transit_mtl.shared.generated.resources.*
 
+internal const val APP_DISPLAY_NAME = "RND Tranzit MTL"
+
 private val goWord = Regex("""\bgo\b""")
 
 private fun String.webCopy(): String = lowercase().replace(goWord, "GO")
+    .replace(APP_DISPLAY_NAME.lowercase(), APP_DISPLAY_NAME)
 
 /** Lowercase only translated interface copy on web. Insert names, codes and other data afterwards. */
 @Composable

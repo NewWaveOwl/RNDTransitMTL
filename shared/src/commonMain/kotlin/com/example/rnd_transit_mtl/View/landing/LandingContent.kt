@@ -35,6 +35,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import com.example.rnd_transit_mtl.ui.language.APP_DISPLAY_NAME
 import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
@@ -89,7 +90,7 @@ fun LandingContent(
                 verticalArrangement = Arrangement.spacedBy(LandingSectionSpacing)
             ) {
                 Text(
-                    "RND Transit",
+                    APP_DISPLAY_NAME,
                     color = TransitHighlight,
                     style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.semantics { heading() }
