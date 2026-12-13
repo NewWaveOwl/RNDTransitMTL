@@ -1,5 +1,7 @@
 package com.example.rnd_transit_mtl.View.settings
 
+import com.example.rnd_transit_mtl.View.compass.LocalCompassSoundPreference
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -112,7 +114,8 @@ internal fun SettingsContent(
 
             DefaultTransportSection(state.mode, onModeSelected)
 
-            CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
+            CompassToggle("Shake to open Compass", shakeToOpenCompass, onShakeToOpenCompassChange)
+            CompassSoundSetting()
 
             TransitOutlineButton(
                 "Open trip preferences",
@@ -192,7 +195,8 @@ internal fun GuestSettingsContent(
             if (desktop) {
                 PageTitle(SettingsScreenKey.screenTitle, layoutScale = 1f, highlighted = false)
             }
-            CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
+            CompassToggle("Shake to open Compass", shakeToOpenCompass, onShakeToOpenCompassChange)
+            CompassSoundSetting()
             Text(
                 "Sign in to manage account settings.",
                 color = TransitComplementary,
@@ -210,7 +214,13 @@ internal fun GuestSettingsContent(
 }
 
 @Composable
-private fun CompassShakeSetting(enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
+internal fun CompassSoundSetting() {
+    val preference = LocalCompassSoundPreference.current ?: return
+    CompassToggle("Compass sounds", preference.enabled, preference::updateEnabled)
+}
+
+@Composable
+private fun CompassToggle(label: String, enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange)
@@ -219,7 +229,7 @@ private fun CompassShakeSetting(enabled: Boolean, onEnabledChange: (Boolean) -> 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            "Shake to open Compass",
+            label,
             modifier = Modifier.weight(1f),
             color = TransitComplementary,
             style = MaterialTheme.typography.bodyLarge,

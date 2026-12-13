@@ -19,12 +19,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -50,6 +54,8 @@ import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
@@ -69,6 +75,7 @@ private val CompassDialMaximumWidth = 420.dp
 private val NoDeviceHeading = flowOf<CompassHeading?>(null)
 
 internal val LocalCompassHeadings = staticCompositionLocalOf { NoDeviceHeading }
+internal val LocalBrowserCompassPermission = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 internal val LocalCompassControlsVisible = staticCompositionLocalOf { false }
 internal val LocalSetCompassControlsVisible = staticCompositionLocalOf<((Boolean) -> Unit)?> { null }
@@ -110,7 +117,7 @@ internal fun CompassScreen(
     wildExploration: WildExploration? = null,
     onEndWildMode: (() -> Unit)? = null,
 ) {
-    val browser = com.example.rnd_transit_mtl.layout.LocalBrowserPlatform.current
+    val browser = LocalBrowserPlatform.current
     val setControlsVisible = LocalSetCompassControlsVisible.current
     val plannerCompass = plannedMinutes != null
     val showControlsToggle = setControlsVisible != null && !searching
@@ -144,6 +151,7 @@ internal fun CompassScreen(
             state
         }
     }
+    if (activeTrip != null) ReportCompassFeedbackState(state)
     val liveDirection = state as? CompassState.Direction
     val wildFromStart = wildExploration != null && liveDirection == null && state !is CompassState.Arrived
     val wildReference = if (wildFromStart) wildExploration.origin.point else simulatedPosition ?: location?.fix?.point
@@ -240,6 +248,11 @@ internal fun CompassScreen(
                     color = TransitWhite, fontSize = 14.sp,
                 )
             }
+            if (browser && activeTrip != null) {
+                BrowserCompassPermissionButton(
+                    visible = state !is CompassState.Arrived && liveDirection?.northUp != false,
+                )
+            }
             if (wildDestination != null) {
                 if (wildFromStart) Text("Bearing from starting point", color = TransitWhite, fontSize = 12.sp)
                 Text("Direction only. Follow marked trails.", color = TransitWhite, fontSize = 14.sp)
@@ -326,6 +339,24 @@ internal fun CompassScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun BrowserCompassPermissionButton(visible: Boolean) {
+    val requestPermission = LocalBrowserCompassPermission.current ?: return
+    var requested by rememberSaveable { mutableStateOf(false) }
+    if (!visible || requested) return
+
+    val label = "Enable device heading"
+    val onClick = {
+        requestPermission()
+        requested = true
+    }
+    if (LocalBrowserLayout.current) {
+        OutlinedButton(onClick = onClick) { Text(label) }
+    } else {
+        CompassAction(label, onClick, Modifier)
     }
 }
 

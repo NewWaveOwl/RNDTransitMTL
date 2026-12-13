@@ -80,6 +80,12 @@ import com.example.rnd_transit_mtl.model.ids.UserId
 import com.example.rnd_transit_mtl.model.transport.TransportRoute
 import com.example.rnd_transit_mtl.model.transport.TransportType
 import com.example.rnd_transit_mtl.View.compass.CompassShakePreference
+import com.example.rnd_transit_mtl.View.compass.CompassSoundPreference
+import com.example.rnd_transit_mtl.View.compass.CompassTripFeedback
+import com.example.rnd_transit_mtl.View.compass.LocalCompassSound
+import com.example.rnd_transit_mtl.View.compass.LocalCompassSoundPreference
+import com.example.rnd_transit_mtl.View.compass.LocalCompassTripFeedback
+import com.example.rnd_transit_mtl.View.compass.rememberCompassSound
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.LocalTripNavigation
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
@@ -149,6 +155,8 @@ internal fun App(
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
     val compassShake = remember { CompassShakePreference() }
+    val compassSound = remember { CompassSoundPreference() }
+    val playCompassSound = if (compassSound.enabled) rememberCompassSound() else ({})
 
     var transportData by remember {
         mutableStateOf<TransportData?>(null)
@@ -424,7 +432,12 @@ internal fun App(
                 }
             }
 
+            val feedbackTripId = tripsStore.activeTrip?.id ?: tripsStore.state.value.pendingReviewTripId
+            val compassFeedback = remember(tripsStore, feedbackTripId) { feedbackTripId?.let(::CompassTripFeedback) }
             CompositionLocalProvider(
+                LocalCompassSoundPreference provides compassSound,
+                LocalCompassSound provides playCompassSound,
+                LocalCompassTripFeedback provides compassFeedback,
                 LocalDebugModeState provides debugMode,
                 LocalBackendTripGenerator provides backendGenerator,
                 LocalNavigator provides navigator,

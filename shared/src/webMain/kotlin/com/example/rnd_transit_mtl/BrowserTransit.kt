@@ -8,6 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
+import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
+import com.example.rnd_transit_mtl.View.compass.LocalBrowserCompassPermission
+import com.example.rnd_transit_mtl.View.compass.browserCompassHeadings
+import com.example.rnd_transit_mtl.View.compass.browserCompassPermissionRequest
 import androidx.navigationevent.NavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.example.rnd_transit_mtl.data.location.ForegroundPlannerLocation
@@ -44,6 +48,8 @@ internal expect val browserTransitMap: (@Composable (TransitMapData, Modifier) -
 @Composable
 fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean = false, reduceMotion: Boolean = false) {
     val location = remember { BrowserLocation() }
+    val headings = remember { browserCompassHeadings() }
+    val compassPermission = remember { browserCompassPermissionRequest() }
     val phoneBrowser = remember { rndIsPhoneBrowser() }
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     DisposableEffect(phoneBrowser, dispatcher) {
@@ -89,6 +95,8 @@ fun BrowserApp(generationEndpoint: String, achievementPreviewsEnabled: Boolean =
         LocalBrowserPlatform provides true,
         LocalBrowserLayout provides !phoneBrowser,
         LocalPlannerLocation provides location.session,
+        LocalCompassHeadings provides headings,
+        LocalBrowserCompassPermission provides compassPermission,
         LocalBrowserLocationPermissionHint provides permissionHint,
         LocalTransitMap provides renderer,
     ) {

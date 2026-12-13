@@ -43,6 +43,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.example.rnd_transit_mtl.View.about.AboutScreen
 import com.example.rnd_transit_mtl.View.authentication.AuthScreen
 import com.example.rnd_transit_mtl.View.compass.ActiveCompassScreen
+import com.example.rnd_transit_mtl.View.compass.CompassFeedbackHost
 import com.example.rnd_transit_mtl.View.compass.CompassScreen
 import com.example.rnd_transit_mtl.View.compass.ShakeDetector
 import com.example.rnd_transit_mtl.View.compass.TripShakeEffect
@@ -323,49 +324,55 @@ private fun DestinationDisplay(
                 val completedId = trips.pendingReviewTripId
                 val desktopLayout = LocalBrowserLayout.current
                 val previousReview = navigator.findLast { it is TripReviewScreenKey } as? TripReviewScreenKey
-                if (desktopLayout && (active != null || completedId != null || previousReview != null)) {
-                    val returnToReview: (() -> Unit)? = when {
-                        completedId != null -> { { navigation.recoverPendingReview() } }
-                        previousReview != null -> { { navigator.open(previousReview) } }
-                        else -> null
-                    }
-                    com.example.rnd_transit_mtl.View.compass.WebCompassScreen(
-                        trip = trips.activeTrip?.trip,
-                        onReview = returnToReview,
-                        onOpenMap = { navigation.returnToPlanner(preserveReviewDraft = true) },
-                    )
-                } else if (active != null) {
-                    ActiveCompassScreen(
-                        active = active,
-                        isDestinationActive = navigator.current == CompassScreenKey,
+                CompassFeedbackHost(
+                    activeTripId = active?.trip?.id,
+                    completedTripId = completedId,
+                    visible = navigator.current == CompassScreenKey,
+                ) {
+                    if (desktopLayout && (active != null || completedId != null || previousReview != null)) {
+                        val returnToReview: (() -> Unit)? = when {
+                            completedId != null -> { { navigation.recoverPendingReview() } }
+                            previousReview != null -> { { navigator.open(previousReview) } }
+                            else -> null
+                        }
+                        com.example.rnd_transit_mtl.View.compass.WebCompassScreen(
+                            trip = trips.activeTrip?.trip,
+                            onReview = returnToReview,
+                            onOpenMap = { navigation.returnToPlanner(preserveReviewDraft = true) },
+                        )
+                    } else if (active != null) {
+                        ActiveCompassScreen(
+                            active = active,
+                            isDestinationActive = navigator.current == CompassScreenKey,
+                            onOpenMap = {
+                                if (navigator.current == CompassScreenKey) navigation.openCurrentTrip(active.trip)
+                            },
+                        )
+                    } else if (completedId == null && transportTypes != null && transportRoutes != null) {
+                        TransitOpeningScreen(
+                            transportTypes = transportTypes,
+                            transportRoutes = transportRoutes,
+                            plannerSession = plannerSession,
+                            isDestinationActive = navigator.current == CompassScreenKey,
+                            consumeRandomTripRequest = if (randomTripRequested && shakeToOpenCompass && canStartRandomTrip) {
+                                { randomTripRequested = false }
+                            } else null,
+                            onReturnToMap = {
+                                if (navigator.current == CompassScreenKey) {
+                                    navigation.returnToPlanner(preserveReviewDraft = desktopLayout)
+                                }
+                            },
+                        )
+                    } else CompassScreen(
+                        completedTripAvailable = completedId != null,
                         onOpenMap = {
-                            if (navigator.current == CompassScreenKey) navigation.openCurrentTrip(active.trip)
-                        },
-                    )
-                } else if (completedId == null && transportTypes != null && transportRoutes != null) {
-                    TransitOpeningScreen(
-                        transportTypes = transportTypes,
-                        transportRoutes = transportRoutes,
-                        plannerSession = plannerSession,
-                        isDestinationActive = navigator.current == CompassScreenKey,
-                        consumeRandomTripRequest = if (randomTripRequested && shakeToOpenCompass && canStartRandomTrip) {
-                            { randomTripRequested = false }
-                        } else null,
-                        onReturnToMap = {
                             if (navigator.current == CompassScreenKey) {
-                                navigation.returnToPlanner(preserveReviewDraft = desktopLayout)
+                                if (completedId == null) navigation.returnToPlanner()
+                                else navigation.openCompletedTrip(completedId)
                             }
                         },
                     )
-                } else CompassScreen(
-                    completedTripAvailable = completedId != null,
-                    onOpenMap = {
-                        if (navigator.current == CompassScreenKey) {
-                            if (completedId == null) navigation.returnToPlanner()
-                            else navigation.openCompletedTrip(completedId)
-                        }
-                    },
-                )
+                }
             }
 
             entry<TogetherScreenKey>(metadata = scrollingPhonePage) {

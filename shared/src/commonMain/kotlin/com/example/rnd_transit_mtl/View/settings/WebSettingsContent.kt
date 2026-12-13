@@ -35,6 +35,7 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,onMode: 
                     HorizontalDivider()
                     Text("Default transport",fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TransportModes.entries.forEach { mode -> FilterChip(mode == state.mode,{ onMode(mode) },label = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },colors = FilterChipDefaults.filterChipColors(selectedContainerColor = TransitSelected)) } }
+                    CompassSoundSetting()
                     OutlinedButton(onClick = onPlanner) { Text("Open trip preferences") }
                     Button(onClick = onSave,enabled = state.username.isNotBlank() && state.saveStatus != SaveStatus.Saving) { Text(if(state.saveStatus == SaveStatus.Saving) "Saving…" else "Save changes") }
                     if(state.saveStatus == SaveStatus.Saved) Text("Changes saved")
