@@ -293,7 +293,15 @@ internal fun App(
             val navigator = remember(backStack) {
                 Navigator(backStack)
             }
-            // Speeds and unsynced preferences belong to this account (or the guest).
+            // Speeds, unit, language and unsynced preferences belong to this account (or the guest).
+            // While the session is still being restored, the last values used on this device stay.
+            val sessionKnown = accountSession.value != AccountSession.Restoring
+            LaunchedEffect(identity, sessionKnown) {
+                if (sessionKnown) {
+                    distanceUnit.useOwner(identity)
+                    language.useOwner(identity)
+                }
+            }
             val paceSpeeds = remember(identity) { PaceSpeedPreference(identity) }
             val pendingPreferences = remember(identity) { PendingPreferences(identity) }
             val tripsStore = remember(sessionStores, identity) {

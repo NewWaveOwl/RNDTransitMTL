@@ -183,6 +183,52 @@ class PaceSpeedPreferenceTest {
     }
 
     @Test
+    fun unitAndLanguageBelongToEachAccountAndTheGuest() = runBlocking(Dispatchers.Main) {
+        val settings = PropertiesSettings(Properties())
+        val unit = DistanceUnitPreference(settings)
+        val language = LanguagePreference(settings)
+        try {
+            unit.useOwner("account:a"); language.useOwner("account:a")
+            unit.update(DistanceUnit.Miles); language.update(AppLanguage.French)
+            val accountA = Accounts(UserPreferences(DistanceUnit.Kilometres, AppLanguage.English), accept = false)
+            val a = SettingsViewModel(accountA, NoAuth, PaceSpeedPreference("account:a", settings), PendingPreferences("account:a", settings))
+            a.awaitUsername()
+            a.save("", unit.unit, language.language)
+            assertEquals(SaveStatus.Failed, a.awaitSave())
+
+            // B signs in with no display preferences saved: B gets the defaults, not A's choices.
+            unit.useOwner("account:b"); language.useOwner("account:b")
+            val accountB = Accounts(UserPreferences(walkSpeedKmh = 7.0), accept = true)
+            val speedsB = PaceSpeedPreference("account:b", settings)
+            val pendingB = PendingPreferences("account:b", settings)
+            applyAccountPreferences(accountB.loadedAccount.value?.preferences, pendingB, unit, language, speedsB)
+            assertEquals(DistanceUnit.Kilometres, unit.unit)
+            assertEquals(AppLanguage.System, language.language)
+            val b = SettingsViewModel(accountB, NoAuth, speedsB, pendingB)
+            b.awaitUsername()
+            b.onWalkSpeedChange(7.5)
+            b.save("", unit.unit, language.language)
+            assertEquals(SaveStatus.Saved, b.awaitSave())
+            assertEquals(DistanceUnit.Kilometres, accountB.updates.single().preferences?.distanceUnit)
+            assertEquals(AppLanguage.System, accountB.updates.single().preferences?.language)
+
+            // The guest has its own choices too.
+            unit.useOwner("guest"); language.useOwner("guest")
+            assertEquals(DistanceUnit.Kilometres, unit.unit)
+            assertEquals(AppLanguage.System, language.language)
+
+            // Back on A: A's own choices, still waiting to be saved, come back.
+            unit.useOwner("account:a"); language.useOwner("account:a")
+            applyAccountPreferences(accountA.loadedAccount.value?.preferences, PendingPreferences("account:a", settings),
+                unit, language, PaceSpeedPreference("account:a", settings))
+            assertEquals(DistanceUnit.Miles, unit.unit)
+            assertEquals(AppLanguage.French, language.language)
+        } finally {
+            language.update(AppLanguage.System)
+        }
+    }
+
+    @Test
     fun theRangeHintShowsBoundsThatAreAcceptedWhenTyped() {
         for (unit in DistanceUnit.entries) {
             val lower = speedBoundText(SPEED_RANGE_KMH.start, unit, lower = true)
