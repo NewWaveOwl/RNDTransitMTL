@@ -44,7 +44,7 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
     Column(Modifier.fillMaxWidth().background(TransitComplementary)
         .padding(horizontal = BikePanelHorizontalPadding * scale, vertical = BikePanelVerticalPadding * scale),
         verticalArrangement = Arrangement.spacedBy(BikePanelContentSpacing * scale)) {
-        Text("Biking speed", color = TransitWhite, fontSize = 20.sp * scale,
+        Text("Biking speed - km/h" , color = TransitWhite, fontSize = 20.sp * scale,
             lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold)
         Box(Modifier.fillMaxWidth().height(BikeSliderWithPaceHeight * scale)) {
             // Draw the badge first: the slider covers its upper portion, as in PROPER_BIKE_BOXSLIDER.
@@ -54,7 +54,7 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
                 .background(Brush.horizontalGradient(listOf(TransitMain, TransitSelected))),
                 contentAlignment = Alignment.BottomCenter) {
                 val pace = MainPlannerViewModel.bikePaceLabel(speedKmh)
-                Text(if (pace == "Fast") "speedy" else pace.lowercase(), color = TransitWhite,
+                Text("${speedKmh}  - ${if (pace == "Fast") "speedy" else pace.lowercase()}", color = TransitWhite,
                     fontSize = 20.sp * scale, lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(bottom = BikePaceBadgeTextBottomPadding * scale))
@@ -62,7 +62,7 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
             IntensitySlider(scale, speedKmh.toFloat(), { if (it.isFinite()) onSpeedChange(it.roundToInt()) },
                 modifier = Modifier.fillMaxWidth().height(BikeSpeedSliderHeight * scale),
                 valueRange = MainPlannerViewModel.MIN_BIKE_SPEED_KMH.toFloat()..MainPlannerViewModel.MAX_BIKE_SPEED_KMH.toFloat(),
-                label = "Biking speed in kilometres per hour", valueText = speedKmh.toString(), enabled = enabled,
+                label = "Biking speed in kilometres per hour", valueText = "", enabled = enabled,
                 valueFontSizeSp = 26f, roundFilledEnd = true, trackColor = TransitWhite)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
