@@ -20,9 +20,9 @@ lines of code the AI typed.
 | Achievement unlock prototype | [PR #142](https://github.com/NewWaveOwl/RNDTransitMTL/pull/142) | [Student estimate needed] | [Not documented] | [M4B-A2](#m4b-a2---achievement-unlock-animation) |
 | Finish the Preferences screen: walk and dash speeds, km/mi units app-wide, preferences saved to the account | #127 (ML4B-02) | 65% AI / 35% human (student statement, made before the merge with `main`; see the note in M4B-A3) | Yes | [M4B-A3](#m4b-a3---finish-the-preferences-screen-speeds-kmmi-units-and-saved-preferences-127) |
 | Bike speed shown in the pace badge, unit in the heading | #129 (ML4B-04) | 0% AI / 100% human (student statement) | Yes | [M4B-A4](#m4b-a4---bike-speed-shown-in-the-pace-badge-with-the-unit-in-the-heading-129) |
-| Android launcher integration | Assignment 4 launcher | 100% AI for the launcher overall (Artiom estimate) | Once under #149 | [M4B-A5](#m4b-a5---android-launcher-integration) |
-| Leaderboard data and nicknames | Assignment 4 launcher | 100% AI for the launcher overall (Artiom estimate) | Once under #149 | [M4B-A6](#m4b-a6---leaderboard-data-and-nicknames) |
-| Icon wheel and visual design | Assignment 4 launcher | 100% AI for the launcher overall (Artiom estimate) | Once under #149 | [M4B-A7](#m4b-a7---icon-wheel-and-visual-design) |
+| Android launcher integration | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A5](#m4b-a5---android-launcher-integration) |
+| Leaderboard data and nicknames | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A6](#m4b-a6---leaderboard-data-and-nicknames) |
+| Icon wheel and visual design | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A7](#m4b-a7---icon-wheel-and-visual-design) |
 
 ## Contributor and milestone coverage
 
@@ -857,9 +857,11 @@ Bring back go button to the Compass-> so whnuopen insted of Genrate compas trip 
 
 ### M4B-A9
 
+Artiom revised his launcher estimate after accounting for his original design. He assigns 50% of launcher effort to himself and 50% to AI. The same split applies to the web design based on his mockups (M4-A9). The overall 52% human and 48% AI estimate covers both phases independently of the line counts.
+
 **Final design and contribution accounting** · Artiom Sova · 13 Dec 2026 · [Codex 01a26755](codex://threads/01a26755-cee7-7bd2-b492-ad1727a56718)
 
-Artiom requested a final design document and supplied the 52% human and 48% AI effort estimate. He assigned launcher and cleanup work entirely to AI.
+Artiom requested a final design document and supplied the 52% human and 48% AI effort estimate. His initial estimate assigned both launcher and cleanup work entirely to AI. He later revised the launcher estimate to include design work.
 
 **AI output summary**
 
@@ -916,3 +918,11 @@ https://github.com/NewWaveOwl/RNDTransitMTL/pull/151 ok push this to PR with AI 
 ~~~~~
 
 </details>
+
+**Follow-up on component estimates**
+
+~~~~~text
+make so we Have UI code | Backend lines of code | TLAuchcer App 50% as it was wrritn  by based on my design it 50% AI | WEb Desing Based on my mocups so 50/50%% ai |
+~~~~~
+
+Codex grouped the same Git additions by component and updated the README to distinguish the standalone launcher from the full integration PR.
