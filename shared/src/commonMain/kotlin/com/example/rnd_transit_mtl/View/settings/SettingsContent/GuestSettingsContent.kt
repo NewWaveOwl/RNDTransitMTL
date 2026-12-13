@@ -24,6 +24,7 @@ import rnd_transit_mtl.shared.generated.resources.settings_guest_sign_in_hint
 import rnd_transit_mtl.shared.generated.resources.settings_sign_in
 import rnd_transit_mtl.shared.generated.resources.settings_title
 import androidx.compose.ui.graphics.Color
+import com.example.rnd_transit_mtl.layout.PhonePageHeading
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.scrollablePhoneTopPadding
 import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
@@ -57,6 +58,8 @@ internal fun GuestSettingsContent(
         ) {
             if (desktop) {
                 PageTitle(title = stringResource(SettingsScreenKey.screenTitle), layoutScale = 1f, highlighted = false)
+            } else {
+                PhonePageHeading(stringResource(SettingsScreenKey.screenTitle))
             }
             CompassShakeSetting(shakeToOpenCompass, onShakeToOpenCompassChange)
 

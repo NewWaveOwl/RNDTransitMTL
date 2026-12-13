@@ -121,8 +121,7 @@ internal fun LazyListScope.PlannerPreferenceBands(
         // Animate the dropdown itself so following bands move with its visible height.
         Column(Modifier.fillMaxWidth().background(TransitMain)) {
             PreferenceBand(TransitMain, scale) {
-                Text(stringResource(Res.string.planner_types_of_transport), color = TransitWhite, fontSize = 20.sp * scale,
-                    lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold)
+                BandTitle(stringResource(Res.string.planner_types_of_transport), TransitWhite, scale)
                 val order = listOf("walk", "bike", "bus", "metro", "train", "rem")
                 val ordered = transportTypes.sortedBy { order.indexOf(it.id.value).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
                 ordered.chunked(TransportGridColumnCount).forEach { row ->
@@ -189,8 +188,7 @@ internal fun LazyListScope.PlannerPreferenceBands(
     }
     item(key = "attractions") {
         PreferenceBand(TransitMain, scale) {
-            Text(stringResource(Res.string.planner_kind_of_random), color = TransitWhite, fontSize = 22.sp * scale,
-                lineHeight = 31.sp * scale, fontWeight = FontWeight.Bold)
+            BandTitle(stringResource(Res.string.planner_kind_of_random), TransitWhite, scale)
             ChoiceGrid(MainPlannerViewModel.attractionIds, selectedAttractionIds, enabled, onToggleAttraction, scale) { attractionLabel(it) }
             Text(stringResource(Res.string.planner_interests_note),
                 color = TransitWhite, style = MaterialTheme.typography.bodySmall)
@@ -320,7 +318,7 @@ private fun PreferenceBand(color: Color, scale: Float, modifier: Modifier = Modi
  * @param scale Responsive size multiplier.
  */
 @Composable
-private fun BandTitle(title: String, color: Color, scale: Float) {
+internal fun BandTitle(title: String, color: Color, scale: Float) {
     Text(title, color = color, fontSize = 24.sp * scale, lineHeight = 34.sp * scale,
         fontWeight = FontWeight.Bold)
 }

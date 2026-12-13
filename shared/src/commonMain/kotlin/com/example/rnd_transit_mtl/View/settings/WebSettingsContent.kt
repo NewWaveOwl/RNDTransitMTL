@@ -31,7 +31,7 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,
     val nav = LocalNavigator.current
     val session = LocalAccountSession.current as? AccountSession.SignedIn
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        PageTitle(stringResource(Res.string.settings_title),1f,false)
+        PageTitle(stringResource(SettingsScreenKey.screenTitle),1f,false)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(24.dp),verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Text(stringResource(Res.string.settings_account),fontSize = 26.sp,fontWeight = FontWeight.Bold)

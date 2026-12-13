@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.example.rnd_transit_mtl.layout.PhonePageHeading
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.LocalPhoneScrollTopPadding
 import com.example.rnd_transit_mtl.model.trip.Trip
@@ -141,6 +142,7 @@ fun HistoryContent(
             ),
             verticalArrangement = Arrangement.spacedBy(spacing)
         ) {
+            item(key = "history-title") { PhonePageHeading(stringResource(Res.string.title_history)) }
             if (onRetryLoad != null && loadFailed) {
                 item {
                     TextButton(onClick = onRetryLoad, enabled = actionsEnabled && !isLoading) {

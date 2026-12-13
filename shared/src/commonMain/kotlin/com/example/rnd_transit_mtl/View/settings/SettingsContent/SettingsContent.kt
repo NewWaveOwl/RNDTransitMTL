@@ -45,6 +45,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import com.example.rnd_transit_mtl.View.settings.WebSettingsContent
+import com.example.rnd_transit_mtl.layout.PhonePageHeading
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.ui.language.AppLanguage
 import com.example.rnd_transit_mtl.ui.language.LocalAppLanguage
@@ -118,13 +119,7 @@ internal fun SettingsContent(
                 .padding(horizontal = PhonePageInset, vertical = PhoneSectionSpacing),
             verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing),
         ) {
-                        Text(
-                            stringResource(Res.string.settings_title),
-                            color = TransitComplementary,
-                            fontSize = 28.sp,
-                            lineHeight = 36.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
+            PhonePageHeading(stringResource(SettingsScreenKey.screenTitle))
 
             LeaderboardSetting(state, onLeaderboardChange)
 

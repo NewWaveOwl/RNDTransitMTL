@@ -22,6 +22,14 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 
+@Composable
+internal fun PhonePageHeading(title: String) {
+    Text(
+        title, color = com.example.rnd_transit_mtl.ui.theme.TransitComplementary,
+        fontSize = 28.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold,
+    )
+}
+
 /**
  * Shared title and optional Back action.
  *
@@ -38,7 +46,7 @@ internal fun PageTitle(
     browserTitle: String = title,
 ) {
     if (LocalBrowserLayout.current) {
-        Text(browserTitle.replaceFirstChar { it.uppercase() },
+        Text(browserTitle,
             color = com.example.rnd_transit_mtl.ui.theme.TransitComplementary, fontSize = 39.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
             modifier = Modifier.fillMaxWidth().background(TransitWhite).padding(24.dp))

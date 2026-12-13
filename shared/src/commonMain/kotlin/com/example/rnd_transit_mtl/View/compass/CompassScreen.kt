@@ -213,7 +213,8 @@ internal fun CompassScreen(
             ) {
                 if (wild) WildModeLabel(28.sp)
                 else Text(
-                    activeTrip?.title ?: stringResource(if (onReturnHeading != null) Res.string.title_compass else Res.string.compass_follow_curiosity),
+                    activeTrip?.title ?: if (onReturnHeading != null) stringResource(Res.string.title_compass)
+                    else stringResource(Res.string.compass_follow_curiosity).lowercase(),
                     color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(PhoneSectionSpacing))

@@ -62,8 +62,7 @@ internal fun BikeSpeedPanel(speedKmh: Int, onSpeedChange: (Int) -> Unit, scale: 
     Column(Modifier.fillMaxWidth().background(TransitComplementary)
         .padding(horizontal = BikePanelHorizontalPadding * scale, vertical = BikePanelVerticalPadding * scale),
         verticalArrangement = Arrangement.spacedBy(BikePanelContentSpacing * scale)) {
-        Text(stringResource(Res.string.bike_speed_with_unit, units.speedSymbol.keptTogether()), color = TransitWhite, fontSize = 20.sp * scale,
-            lineHeight = 28.sp * scale, fontWeight = FontWeight.Bold)
+        BandTitle(stringResource(Res.string.bike_speed_with_unit, units.speedSymbol.keptTogether()), TransitWhite, scale)
         Box(Modifier.fillMaxWidth().height(BikeSliderWithPaceHeight * scale)) {
             // Draw the badge first: the slider covers its upper portion, as in PROPER_BIKE_BOXSLIDER.
             Box(Modifier.align(Alignment.TopCenter).offset(y = BikePaceBadgeTopOffset * scale)
