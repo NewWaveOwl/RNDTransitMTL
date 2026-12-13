@@ -6,6 +6,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.input.pointer.PointerEventType
 import com.example.rnd_transit_mtl.View.main.*
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import kotlinx.coroutines.*
 import kotlin.test.*
@@ -15,7 +16,7 @@ class WebPlannerUiTest {
         var minutes by mutableStateOf(30)
         var submittedMinutes: Int? = null
         val scene = ImageComposeScene(1208,708) {
-            CompositionLocalProvider(LocalBrowserLayout provides true) {
+            CompositionLocalProvider(LocalBrowserPlatform provides true, LocalBrowserLayout provides true) {
                 RNDTransitTheme {
                     WebPlannerContent(minutes,{minutes=it},emptyList(),emptyList(),{},true,true,null,{}, {},"",true,{}, {},
                         { submittedMinutes = minutes })
@@ -41,23 +42,23 @@ class WebPlannerUiTest {
         try {
             render()
             val fields = nodes().filter { it.config.getOrNull(SemanticsActions.SetText) != null }
-            assertEquals(listOf("Time available"), fields.flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() })
-            edit("Time available","37")
+            assertEquals(listOf("time available"), fields.flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() })
+            edit("time available","37")
             assertEquals(37,minutes)
-            edit("Time available","9999")
-            assertEquals("37",value("Time available"))
+            edit("time available","9999")
+            assertEquals("37",value("time available"))
             val preset = nodes().first { it.config.getOrNull(SemanticsProperties.Text)?.any { it.text == "60 min" } == true }
             scene.sendPointerEvent(PointerEventType.Press,preset.boundsInRoot.center)
             scene.sendPointerEvent(PointerEventType.Release,preset.boundsInRoot.center)
             render()
-            assertEquals(60,minutes); assertEquals("60",value("Time available"))
-            val duration = input("Time available")
+            assertEquals(60,minutes); assertEquals("60",value("time available"))
+            val duration = input("time available")
             scene.sendPointerEvent(PointerEventType.Press,duration.boundsInRoot.center)
             scene.sendPointerEvent(PointerEventType.Release,duration.boundsInRoot.center)
             render()
-            input("Time available").config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("37"))
+            input("time available").config[SemanticsActions.SetText].action!!.invoke(AnnotatedString("37"))
             render()
-            val go = nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("Generate trip") == true }
+            val go = nodes().first { it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains("generate trip") == true }
             scene.sendPointerEvent(PointerEventType.Press,go.boundsInRoot.center)
             scene.sendPointerEvent(PointerEventType.Release,go.boundsInRoot.center)
             render()

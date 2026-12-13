@@ -55,7 +55,7 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_logo_on_blue
 import rnd_transit_mtl.shared.generated.resources.rnd_nav_groups
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.translatedMessage
 

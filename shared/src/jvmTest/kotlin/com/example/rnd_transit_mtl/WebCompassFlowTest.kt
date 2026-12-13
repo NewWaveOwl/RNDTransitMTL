@@ -155,7 +155,7 @@ class WebCompassFlowTest {
                         TransportType(TransportId("metro"), "Metro", true),
                     )
                     if (phoneBrowser) {
-                        MainLayout(showTopBar = false, contentHandlesBarPadding = true) {
+                        MainLayout(contentHandlesBarPadding = true) {
                             Router(backStack, transports, emptyList(), false, false, {})
                         }
                     } else BrowserLayout {
@@ -252,13 +252,13 @@ class WebCompassFlowTest {
         Host(Trip33Sample.Normal).use { host ->
             host.render()
             host.click("personal statistics")
-            host.await("Completed trips")
+            host.await("completed trips")
             assertEquals(PersonalStatisticsKey, host.navigator.current)
             assertTrue(host.has("achievements"))
             host.click("leaderboard")
-            host.await("Sign in to view the leaderboard.")
+            host.await("sign in to view the leaderboard.")
             assertEquals(LeaderboardKey, host.navigator.current)
-            assertFalse(host.has("Walking"))
+            assertFalse(host.has("walking"))
         }
     }
 
@@ -283,18 +283,18 @@ class WebCompassFlowTest {
             host.render()
             host.planner.setOrigin(origin)
             host.render()
-            host.click("Generate trip")
-            host.await("Looking around...")
+            host.click("generate trip")
+            host.await("looking around...")
             assertEquals(origin.point, host.mapData.pin)
             assertFalse(host.mapData.interactive)
             assertEquals(30, request.await().plannedMinutes)
             release.complete(Unit)
-            host.await("Start Trip")
+            host.await("start trip")
             val displayed = assertNotNull(host.mapData.trip)
             assertTrue(host.mapData.cameraInsetsReady, "The preview must fit the entire route in the web map.")
             assertNull(host.store.activeTrip)
-            host.click("Compass")
-            host.await("Mystery destination")
+            host.click("compass")
+            host.await("mystery destination")
             assertTrue(host.has(displayed.title))
             assertEquals(displayed.id, host.store.activeTrip?.id)
             assertEquals(displayed.destination, host.store.activeTrip?.destination)
@@ -313,10 +313,26 @@ class WebCompassFlowTest {
             assertEquals(TripActionResult.Applied, host.store.start(trip))
             host.browserActions.revealedTripIds += trip.id.value
             host.navigator.open(CompassScreenKey)
-            host.await("Showing the direction from your last known location")
+            host.await("showing the direction from your last known location")
             assertTrue(host.has(trip.destination.label))
-            assertTrue(host.has("Destination revealed"))
-            assertFalse(host.has("You’re within 250 m"))
+            assertTrue(host.has("destination revealed"))
+            assertFalse(host.has("you’re within 250 m"))
+        }
+    }
+
+    @Test fun phoneBrowserUsesAndroidPlannerAndBottomNavigation() = runBlocking(Dispatchers.Main) {
+        Host(Trip33Sample.Normal, width = 393, phoneBrowser = true).use { host ->
+            host.render()
+            host.await("i have")
+            assertTrue(host.has("go"))
+            assertTrue(host.has("map"))
+            assertTrue(host.has("compass"))
+            assertTrue(host.has("together"))
+            assertFalse(host.has("shared"))
+            host.click("together")
+            host.await("join with a code")
+            host.click("map")
+            host.await("i have")
         }
     }
 
@@ -342,14 +358,14 @@ class WebCompassFlowTest {
         ).use { host ->
             host.render()
             assertEquals(TripActionResult.Applied, host.store.start(trip))
-            host.click("Compass")
+            host.click("compass")
             assertEquals(CompassScreenKey, host.navigator.current)
-            if (phoneBrowser) host.await("Device heading unavailable")
+            if (phoneBrowser) host.await("device heading unavailable")
             else host.await("N")
             host.render(40)
-            val permissionLabel = "Enable device heading"
+            val permissionLabel = "enable device heading"
             assertTrue(host.has(permissionLabel))
-            if (phoneBrowser) assertTrue(host.has("Show controls"))
+            if (phoneBrowser) assertTrue(host.has("show controls"))
             assertEquals(0, host.headingPermissionRequests)
             host.click(permissionLabel)
             assertEquals(1, host.headingPermissionRequests)
@@ -363,15 +379,15 @@ class WebCompassFlowTest {
             }
             face((bearing + 90.0) % 360.0)
             if (phoneBrowser) {
-                host.await("Device-relative compass guidance") { !host.has("Device heading unavailable") }
+                host.await("Device-relative compass guidance") { !host.has("device heading unavailable") }
             } else {
-                host.await("Compass direction 270 degrees clockwise from the top of the screen")
+                host.await("compass direction 270 degrees clockwise from the top of the screen")
                 assertFalse(host.has("N"))
             }
             assertEquals(0, host.compassSounds)
             face(bearing)
             host.await("Alignment sound") { host.compassSounds == 1 }
-            if (!phoneBrowser) host.await("Compass direction 0 degrees clockwise from the top of the screen")
+            if (!phoneBrowser) host.await("compass direction 0 degrees clockwise from the top of the screen")
         }
     }
 
@@ -381,24 +397,24 @@ class WebCompassFlowTest {
                 host.render()
                 assertEquals(TripActionResult.Applied, host.store.start(guidanceTestTrip()))
                 host.navigator.open(CompassScreenKey)
-                host.await("Mystery destination")
+                host.await("mystery destination")
                 assertTrue(host.has(guidanceTestTrip().title))
-                assertFalse(host.has("Simulate trip"))
+                assertFalse(host.has("simulate trip"))
 
-                if (width < 600) host.click("Menu")
+                if (width < 600) host.click("menu")
                 host.await("RND Transit logo")
                 repeat(3) { host.click("RND Transit logo"); host.render(1) }
                 assertTrue(host.debugMode.isModeChooserVisible)
                 host.debugMode.selectSimulation(true)
-                if (width < 600) host.click("Menu")
-                host.await("Simulate trip")
-                host.click("Simulate trip")
+                if (width < 600) host.click("menu")
+                host.await("simulate trip")
+                host.click("simulate trip")
                 host.await("Simulation advancing") {
-                    host.has("Pause simulation") &&
+                    host.has("pause simulation") &&
                         (host.store.state.value.activeTrip?.elapsedMillis ?: 0) > 0
                 }
-                host.click("Pause simulation")
-                host.await("Simulate trip")
+                host.click("pause simulation")
+                host.await("simulate trip")
                 val pausedElapsed = assertNotNull(host.store.state.value.activeTrip).elapsedMillis
                 delay(40)
                 host.render()
@@ -410,20 +426,20 @@ class WebCompassFlowTest {
     @Test fun compassKeepsPendingReviewAndItsDraft() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.Normal, width = 650).use { host ->
             host.render()
-            host.click("Compass")
-            host.await("Ready to explore?")
+            host.click("compass")
+            host.await("ready to explore?")
             assertNull(host.store.activeTrip)
-            host.click("GO")
-            host.await("Mystery destination")
+            host.click("go")
+            host.await("mystery destination")
             val trip = assertNotNull(host.store.activeTrip)
             assertTrue(host.has(trip.title))
             host.store.updateElapsed(trip.id, TRIP_SIMULATION_DURATION_MILLIS)
             val draft = ReviewDraft(comment = "Remember the quiet park")
             assertEquals(TripActionResult.Applied, host.store.updateReviewDraft(trip.id, draft))
-            host.click("Map")
-            host.await("Review trip")
-            host.click("Compass")
-            host.await("Continue review")
+            host.click("map")
+            host.await("review trip")
+            host.click("compass")
+            host.await("continue review")
             assertEquals(trip.id, host.store.pendingReviewTripId)
             assertEquals(draft, host.store.reviewDrafts[trip.id])
             assertNull(host.store.activeTrip)
@@ -441,8 +457,8 @@ class WebCompassFlowTest {
             host.render()
             host.planner.setOrigin(pin)
             host.render()
-            host.click("Generate trip")
-            host.await("No trip fits these choices")
+            host.click("generate trip")
+            host.await("no trip fits these choices")
             assertTrue(request.isCompleted)
             assertEquals(pin.toSampleMapPlace(), request.await().origin)
             assertNull(host.store.activeTrip)
@@ -456,8 +472,8 @@ class WebCompassFlowTest {
             host.render()
             host.planner.setOrigin(origin)
             host.render()
-            host.click("Generate trip")
-            host.await("No trip fits these choices")
+            host.click("generate trip")
+            host.await("no trip fits these choices")
             assertFalse(host.has("© OpenStreetMap contributors · Sample map"))
             assertEquals(origin.point, host.mapData.pin)
             assertTrue(host.mapData.browsing && host.mapData.interactive && host.mapData.sharedTripFlow)
@@ -469,19 +485,19 @@ class WebCompassFlowTest {
     @Test fun compassSetupAndCurrentTripFollowTheTripLifecycle() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.Normal, width = 650).use { host ->
             host.render()
-            host.click("Menu")
+            host.click("menu")
             host.render()
-            assertFalse(host.has("Current trip"))
-            host.click("Compass")
-            host.await("Ready to explore?")
-            assertTrue(host.has("30 min · Walk · From your trip preferences"))
+            assertFalse(host.has("current trip"))
+            host.click("compass")
+            host.await("ready to explore?")
+            assertTrue(host.has("30 min · walk · from your trip preferences"))
             assertNull(host.store.activeTrip)
-            host.click("GO")
-            host.await("Mystery destination")
+            host.click("go")
+            host.await("mystery destination")
             assertTrue(host.has(assertNotNull(host.store.activeTrip).title))
-            host.click("Menu")
-            host.await("Current trip")
-            host.click("Current trip")
+            host.click("menu")
+            host.await("current trip")
+            host.click("current trip")
             host.render()
             assertTrue(host.navigator.current is CurrentTripScreenKey)
         }
@@ -490,16 +506,16 @@ class WebCompassFlowTest {
     @Test fun webTransportZonesRemainIndependentAcrossMenus() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.Normal).use { host ->
             host.render()
-            host.click("Bus")
-            host.await("Bus zones")
-            host.activate("Zone B")
+            host.click("bus")
+            host.await("bus zones")
+            host.activate("zone B")
             host.render()
-            host.activate("Done")
+            host.activate("done")
             host.render(24)
             host.render()
-            host.click("Metro")
-            host.await("Metro zones")
-            host.activate("Zone C")
+            host.click("metro")
+            host.await("metro zones")
+            host.activate("zone C")
             host.render()
             val draft = host.planner.uiState.value
             assertEquals(listOf(ZoneId("B")), draft.zonesForTransport(TransportId("bus")))
@@ -512,10 +528,10 @@ class WebCompassFlowTest {
             host.render()
             host.planner.setMinutes(37)
             host.render()
-            host.click("Compass")
-            host.await("Ready to explore?")
-            host.click("GO")
-            host.await("Mystery destination")
+            host.click("compass")
+            host.await("ready to explore?")
+            host.click("go")
+            host.await("mystery destination")
             assertEquals(CompassScreenKey, host.navigator.current)
             val trip = assertNotNull(host.store.activeTrip)
             assertTrue(host.has(trip.title))
@@ -548,17 +564,17 @@ class WebCompassFlowTest {
             host.planner.setOrigin(origin)
             host.planner.setMinutes(37)
             host.render()
-            host.click("Compass")
-            host.await("Ready to explore?")
-            host.click("GO")
-            host.await("Looking around...")
-            assertTrue(host.has("Compass · Generating a trip"))
+            host.click("compass")
+            host.await("ready to explore?")
+            host.click("go")
+            host.await("looking around...")
+            assertTrue(host.has("compass · generating a trip"))
             assertEquals(CompassScreenKey, host.navigator.current)
             assertNull(host.store.activeTrip)
             assertEquals(origin, request.await().origin)
             assertEquals(37, request.await().plannedMinutes)
-            host.click("Cancel search")
-            host.await("Ready to explore?")
+            host.click("cancel search")
+            host.await("ready to explore?")
             assertTrue(cancelled.isCompleted)
             assertEquals(CompassScreenKey, host.navigator.current)
         }
@@ -568,14 +584,14 @@ class WebCompassFlowTest {
         for (scale in listOf(1f, 1.25f, 2f)) {
             Host(Trip33Sample.Normal, density = scale).use { host ->
                 host.render()
-                host.click("Shared")
-                host.await("Sign in to create a group")
+                host.click("shared")
+                host.await("sign in to create a group")
                 assertEquals(TogetherScreenKey, host.navigator.current)
-                host.click("Set shared choices")
-                host.await("Generate trip")
-                host.click("Shared")
-                host.await("Join with a code")
-                host.click("Join with a code")
+                host.click("set shared choices")
+                host.await("generate trip")
+                host.click("shared")
+                host.await("join with a code")
+                host.click("join with a code")
                 host.render()
                 assertTrue(host.navigator.current is AuthScreenKey)
             }
@@ -585,17 +601,17 @@ class WebCompassFlowTest {
     @Test fun compactBrowserKeepsMapInMenuAndOnePlannerGo() = runBlocking(Dispatchers.Main) {
         Host(Trip33Sample.Normal, width = 480).use { host ->
             host.render()
-            host.click("Shared")
-            host.await("Join with a code")
-            assertFalse(host.has("GO"))
-            assertFalse(host.has("Map"))
+            host.click("shared")
+            host.await("join with a code")
+            assertFalse(host.has("go"))
+            assertFalse(host.has("map"))
 
-            host.click("Menu")
+            host.click("menu")
             host.render()
-            host.click("Map")
-            host.await("Generate trip")
+            host.click("map")
+            host.await("generate trip")
             assertEquals(MainScreenKey, host.navigator.current)
-            assertEquals(1, host.count("GO"))
+            assertEquals(1, host.count("go"))
         }
     }
 
@@ -603,18 +619,18 @@ class WebCompassFlowTest {
         Host(Trip33Sample.NoRoute).use { host ->
             host.render(); host.planner.setMinutes(45); host.render()
             val choices = host.planner.uiState.value
-            host.click("Compass")
-            host.await("Ready to explore?")
-            host.click("GO")
-            host.await("No trip fits these choices. Try more time or different transport.")
+            host.click("compass")
+            host.await("ready to explore?")
+            host.click("go")
+            host.await("no trip fits these choices. try more time or different transport.")
             assertNull(host.store.activeTrip)
             assertEquals(choices, host.planner.uiState.value)
             assertEquals(CompassScreenKey, host.navigator.current)
-            assertEquals(1, host.count("GO"))
-            host.click("Map")
+            assertEquals(1, host.count("go"))
+            host.click("map")
             host.render()
             assertEquals(MainScreenKey, host.navigator.current)
-            assertEquals(1, host.count("GO"))
+            assertEquals(1, host.count("go"))
             assertEquals(choices,host.planner.uiState.value)
         }
     }

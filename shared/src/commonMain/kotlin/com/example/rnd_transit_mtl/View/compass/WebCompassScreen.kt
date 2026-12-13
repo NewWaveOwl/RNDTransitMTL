@@ -33,7 +33,7 @@ import com.example.rnd_transit_mtl.layout.LocalBrowserPlannerActions
 import kotlinx.coroutines.flow.combine
 import kotlin.math.*
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 import kotlin.time.Clock

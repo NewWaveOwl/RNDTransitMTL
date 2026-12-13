@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import com.example.rnd_transit_mtl.model.trip.GuidanceText
 import com.example.rnd_transit_mtl.ui.language.template
 import com.example.rnd_transit_mtl.ui.language.transportLabel
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 

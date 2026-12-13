@@ -33,12 +33,14 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.ViewModels.Settings.SaveStatus
 import com.example.rnd_transit_mtl.ViewModels.Settings.SettingsUIState
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
+import com.example.rnd_transit_mtl.ui.language.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 
 @Composable
 internal fun LeaderboardSetting(state: SettingsUIState, onChange: (Boolean?) -> Unit) {
-    val title = "Participate in leaderboards"
+    val title = stringResource(Res.string.leaderboard_participate)
     var showDetails by remember { mutableStateOf(false) }
     val enabled = state.participates
     Column(Modifier.fillMaxWidth()) {
@@ -47,7 +49,7 @@ internal fun LeaderboardSetting(state: SettingsUIState, onChange: (Boolean?) -> 
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 Modifier.weight(1f).heightIn(min = 48.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Show leaderboard details") { showDetails = true },
+                    .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.leaderboard_show_details)) { showDetails = true },
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -63,13 +65,13 @@ internal fun LeaderboardSetting(state: SettingsUIState, onChange: (Boolean?) -> 
                     modifier = Modifier.semantics { contentDescription = title },
                     enabled = state.leaderboardStatus != SaveStatus.Saving)
             } else if (state.leaderboardStatus == SaveStatus.Failed) {
-                TextButton(onClick = { onChange(null) }) { Text("Retry", color = TransitMain) }
+                TextButton(onClick = { onChange(null) }) { Text(stringResource(Res.string.action_retry), color = TransitMain) }
             } else {
-                Text("Loading…", color = TransitComplementary)
+                Text(stringResource(Res.string.profile_loading), color = TransitComplementary)
             }
         }
         if (state.leaderboardStatus == SaveStatus.Failed) {
-            Text("Couldn’t confirm your leaderboard setting.", color = TransitComplementary)
+            Text(stringResource(Res.string.leaderboard_failed), color = TransitComplementary)
         }
     }
     if (showDetails) {
@@ -79,14 +81,12 @@ internal fun LeaderboardSetting(state: SettingsUIState, onChange: (Boolean?) -> 
             shape = RoundedCornerShape(24.dp),
             title = { Text(title, color = TransitWhite, fontWeight = FontWeight.Bold) },
             text = { Text(
-                "Participation is on by default. Other registered riders can see your full display name, " +
-                    "travel distances, travel time, trip count and badge count.\n\n" +
-                    "Turn it off to hide your scores from future rankings. You can still view the leaderboard.",
+                stringResource(Res.string.leaderboard_details),
                 color = TransitWhite,
             ) },
             confirmButton = {
                 TextButton(onClick = { showDetails = false }) {
-                    Text("Got it", color = TransitWhite, fontWeight = FontWeight.Bold)
+                    Text(stringResource(Res.string.leaderboard_got_it), color = TransitWhite, fontWeight = FontWeight.Bold)
                 }
             },
         )

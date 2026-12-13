@@ -21,7 +21,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalTransitMap
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.DockedTripSheet
 import com.example.rnd_transit_mtl.ui.theme.*
 import kotlin.math.roundToInt
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 

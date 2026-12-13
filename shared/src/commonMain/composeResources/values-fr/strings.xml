@@ -979,4 +979,12 @@
     <string name="rank_time">Durée</string>
     <string name="rank_trips">Trajets</string>
     <string name="rank_badges">Succès</string>
+    <string name="planner_have">J’ai</string>
+    <string name="planner_minutes">minutes</string>
+    <string name="planner_go">GO</string>
+    <string name="leaderboard_participate">Participer aux classements</string>
+    <string name="leaderboard_show_details">Afficher les détails du classement</string>
+    <string name="leaderboard_failed">Impossible de confirmer votre participation au classement.</string>
+    <string name="leaderboard_got_it">Compris</string>
+    <string name="leaderboard_details">La participation est activée par défaut. Les autres membres peuvent voir votre nom complet affiché, les distances parcourues, le temps de trajet et le nombre de trajets et de badges.\n\nDésactivez cette option pour masquer vos résultats dans les prochains classements. Vous pourrez toujours consulter le classement.</string>
 </resources>

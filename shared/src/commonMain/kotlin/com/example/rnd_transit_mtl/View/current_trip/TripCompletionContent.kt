@@ -47,7 +47,7 @@ import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_distance_chevron
 import rnd_transit_mtl.shared.generated.resources.rnd_trip_complete
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.transportLabel
 import com.example.rnd_transit_mtl.model.ids.TransportId

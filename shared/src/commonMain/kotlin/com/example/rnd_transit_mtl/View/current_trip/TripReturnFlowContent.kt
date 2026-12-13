@@ -65,7 +65,7 @@ import rnd_transit_mtl.shared.generated.resources.rnd_mode_bike
 import rnd_transit_mtl.shared.generated.resources.rnd_mode_bus
 import rnd_transit_mtl.shared.generated.resources.rnd_mode_metro
 import rnd_transit_mtl.shared.generated.resources.rnd_mode_walk
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.transportLabel
 import com.example.rnd_transit_mtl.ui.language.translatedMessage

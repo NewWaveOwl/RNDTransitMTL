@@ -1,6 +1,8 @@
 package com.example.rnd_transit_mtl
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.semantics.*
@@ -18,7 +20,9 @@ class WebRankingTest {
              "boards":{"walk":[{"place":1,"position":1,"score":1230,"mine":false,"nickname":"RiderName"}]}}
         """.trimIndent()))
         val scene = ImageComposeScene(820, 640) {
-            RNDTransitTheme { Column { RankingTable(data.boards) } }
+            CompositionLocalProvider(LocalBrowserPlatform provides true) {
+                RNDTransitTheme { Column { RankingTable(data.boards) } }
+            }
         }
         var time = 0L
         fun render() { repeat(5) { time += 16_000_000; scene.render(time).close() } }
@@ -33,11 +37,11 @@ class WebRankingTest {
         try {
             render()
             assertNotNull(find("RiderName"))
-            select("Achievements")
+            select("achievements")
             assertNotNull(find("LongNickname123 (you)"))
             assertNull(find("RiderName"))
-            select("Metro")
-            assertNotNull(find("No scores in this category yet."))
+            select("metro")
+            assertNotNull(find("no scores in this category yet."))
         } finally {
             scene.close()
         }

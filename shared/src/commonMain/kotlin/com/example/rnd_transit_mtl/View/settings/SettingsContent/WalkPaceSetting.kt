@@ -15,7 +15,7 @@ import com.example.rnd_transit_mtl.data.preferences.SPEED_RANGE_KMH
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.pace_walk
 import rnd_transit_mtl.shared.generated.resources.settings_dash_speed

@@ -29,7 +29,7 @@ import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 
 @Composable
 internal fun WebEntryHeader(action: String, onAction: () -> Unit, enabled: Boolean = true) {
@@ -41,7 +41,7 @@ internal fun WebEntryHeader(action: String, onAction: () -> Unit, enabled: Boole
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Image(painterResource(Res.drawable.web_vector_brand), stringResource(Res.string.nav_rnd_transit_logo),
                 Modifier.size(48.dp).clickable(onClick = rememberDebugLogoClick()))
-            Text("RND Transit", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+            Text("rnd transit", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 21.sp)
         }
         Button(onClick = onAction, enabled = enabled, colors = ButtonDefaults.buttonColors(
             containerColor = TransitWhite, contentColor = TransitComplementary,
@@ -89,7 +89,7 @@ private fun LandingIntro(wide: Boolean, onContinueAsGuest: () -> Unit, modifier:
     ) {
         Text(buildAnnotatedString {
             append(stringResource(Res.string.landing_explore) + "\n")
-            withStyle(SpanStyle(color = TransitSelected)) { append("Montréal.") }
+            withStyle(SpanStyle(color = TransitSelected)) { append("montréal.") }
         }, color = TransitWhite, fontWeight = FontWeight.Bold,
             fontSize = if (wide) 68.sp else 48.sp, lineHeight = if (wide) 72.sp else 52.sp,
             modifier = Modifier.semantics { heading() })

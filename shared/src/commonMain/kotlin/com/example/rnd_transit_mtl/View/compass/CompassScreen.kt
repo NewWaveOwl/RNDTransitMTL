@@ -69,7 +69,7 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.ui.language.joinWithAnd
 import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
@@ -451,7 +451,7 @@ private fun CompassPlannerActions(
                     .padding(horizontal = 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("GO", color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.planner_go), color = TransitWhite, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

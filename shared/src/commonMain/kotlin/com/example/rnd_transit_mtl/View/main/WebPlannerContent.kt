@@ -40,7 +40,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.*
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import com.example.rnd_transit_mtl.ui.language.displayLabel
 
 @Composable
@@ -148,17 +148,18 @@ internal fun WebPlannerContent(minutes: Int,onMinutesChange: (Int) -> Unit,trans
                             transportTypes.sortedBy { listOf("walk","bike","bus","metro","train","rem").indexOf(it.id.value) }.forEach { mode ->
                                 val available = com.example.rnd_transit_mtl.ViewModels.main.isPlannerTransportAvailable(mode.id)
                                 val chosen = mode.id in selected
+                                val modeLabel = mode.displayLabel()
                                 val icon = when(mode.id.value) { "walk" -> Res.drawable.web_vector_walk; "bike" -> Res.drawable.web_vector_bike; "bus" -> Res.drawable.web_vector_bus; "train", "rem" -> Res.drawable.web_vector_train; else -> Res.drawable.web_vector_metro }
                                 Box(Modifier.widthIn(min = 70.dp).weight(1f)) {
                                     Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(if(chosen) TransitSelected else TransitWhite,RoundedCornerShape(13.dp))
                                         .clickable(enabled = enabled && available, role = if (mode.usesRoutes) Role.DropdownList else Role.Checkbox) {
                                             if (mode.usesRoutes) expandedMode = mode.id else onToggle(mode.id)
                                         }
-                                        .semantics { contentDescription = mode.label; this.selected = chosen; if(!available) disabled() }
+                                        .semantics { contentDescription = modeLabel; this.selected = chosen; if(!available) disabled() }
                                         .padding(horizontal = 5.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally)) {
                                         Icon(painterResource(icon),null,Modifier.size(16.dp),tint = TransitComplementary.copy(alpha = if(available) 1f else 0.4f))
-                                        Text(mode.displayLabel(),fontSize = 12.sp,fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        Text(modeLabel,fontSize = 12.sp,fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             color = TransitComplementary.copy(alpha = if(available) 1f else 0.4f))
                                     }
                                     if (mode.usesRoutes && available) {

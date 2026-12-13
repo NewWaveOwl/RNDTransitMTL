@@ -118,7 +118,7 @@ import com.example.rnd_transit_mtl.data.accounts.AccountRepository
 import com.example.rnd_transit_mtl.data.accounts.LocalAccountRepository
 import com.example.rnd_transit_mtl.state.refresh.rememberInactivityRefresh
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.refresh.InactivityRefreshFeedback
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import com.example.rnd_transit_mtl.ui.units.DistanceUnitPreference

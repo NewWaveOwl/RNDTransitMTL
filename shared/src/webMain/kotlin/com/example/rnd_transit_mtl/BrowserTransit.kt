@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Modifier
@@ -93,7 +96,17 @@ fun BrowserApp(
         }
         return
     }
-    val phoneBrowser = remember { rndIsPhoneBrowser() }
+    // Keep real phones on the shared Android layout even when the keyboard or
+    // desktop-site mode changes their viewport. Narrow browser windows follow it too.
+    val phoneDevice = remember { rndIsPhoneBrowser() }
+    val compact = remember { window.matchMedia("(max-width: 599px)") }
+    var narrow by remember { mutableStateOf(compact.matches) }
+    DisposableEffect(compact) {
+        val listener: (org.w3c.dom.events.Event) -> Unit = { narrow = compact.matches }
+        compact.addEventListener("change", listener)
+        onDispose { compact.removeEventListener("change", listener) }
+    }
+    val phoneBrowser = phoneDevice || narrow
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     DisposableEffect(phoneBrowser, dispatcher) {
         if (phoneBrowser && dispatcher != null) {

@@ -28,7 +28,7 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.rememberDebugLog
 import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 
 // Browser capabilities remain available when a phone uses the shared mobile layout.
 internal val LocalBrowserPlatform = staticCompositionLocalOf { false }
@@ -53,7 +53,7 @@ internal fun BrandedGo(label: String, enabled: Boolean, onClick: () -> Unit) {
         Box(Modifier.size(80.dp, 48.dp)
             .background(Brush.horizontalGradient(0.264423f to TransitMain, 1f to TransitSelected), RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center) {
-            Text("GO", color = TransitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.planner_go), color = TransitWhite, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -182,7 +182,7 @@ internal fun BrowserLayout(content: @Composable () -> Unit) {
                                 Modifier.size(60.dp).clickable(role = Role.Button, onClick = onLogoClick),
                             )
                         }
-                        if (!overlayDrawer) Text("RND Transit", color = TransitWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                        if (!overlayDrawer) Text("rnd transit", color = TransitWhite, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                     }
                     Row(
                         Modifier.align(Alignment.Center),

@@ -18,7 +18,7 @@ import com.example.rnd_transit_mtl.navigation.*
 import com.example.rnd_transit_mtl.data.authentication.*
 import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.ui.theme.*
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import com.example.rnd_transit_mtl.View.settings.SettingsContent.AppUnitSetting
 import com.example.rnd_transit_mtl.View.settings.SettingsContent.CompassSoundSetting

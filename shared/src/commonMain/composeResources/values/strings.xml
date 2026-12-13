@@ -979,4 +979,12 @@
     <string name="rank_time">Travel time</string>
     <string name="rank_trips">Trips</string>
     <string name="rank_badges">Achievements</string>
+    <string name="planner_have">I have</string>
+    <string name="planner_minutes">minutes</string>
+    <string name="planner_go">GO</string>
+    <string name="leaderboard_participate">Participate in leaderboards</string>
+    <string name="leaderboard_show_details">Show leaderboard details</string>
+    <string name="leaderboard_failed">Couldn’t confirm your leaderboard setting.</string>
+    <string name="leaderboard_got_it">Got it</string>
+    <string name="leaderboard_details">Participation is on by default. Other registered riders can see your full display name, travel distances, travel time, trip count and badge count.\n\nTurn it off to hide your scores from future rankings. You can still view the leaderboard.</string>
 </resources>

@@ -51,7 +51,7 @@ import com.example.rnd_transit_mtl.ui.language.AppLanguage
 import com.example.rnd_transit_mtl.ui.language.LocalAppLanguage
 import com.example.rnd_transit_mtl.ui.language.LocalAppLanguageChange
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
-import org.jetbrains.compose.resources.stringResource
+import com.example.rnd_transit_mtl.ui.language.stringResource
 import rnd_transit_mtl.shared.generated.resources.*
 import androidx.compose.ui.graphics.Color
 import com.example.rnd_transit_mtl.layout.scrollablePhoneTopPadding

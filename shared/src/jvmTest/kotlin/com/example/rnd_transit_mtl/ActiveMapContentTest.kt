@@ -127,7 +127,7 @@ class ActiveMapContentTest {
             render("Active-trip-map-matched-uncertainty.png")
             assertTrue(texts().any { "Estimated position" in it && "Low GPS accuracy" in it })
             fun mapDescription() = nodes().mapNotNull { it.config.getOrNull(SemanticsProperties.ContentDescription) }
-                .flatten().first { it.startsWith("Mock transit map") }
+                .flatten().first { it.startsWith(if (browser) "mock transit map" else "Mock transit map") }
             assertContains(mapDescription(), "Directed yellow position pointer")
             assertContains(mapDescription(), "Location uncertainty circle")
             location = TripLocationState.PermissionDenied
@@ -153,8 +153,8 @@ class ActiveMapContentTest {
             browser = true
             location = TripLocationState.LowAccuracy
             render()
-            assertTrue(texts().any { "Approximate location · Low accuracy" in it })
-            assertFalse("Location uncertainty circle" in mapDescription())
+            assertTrue(texts().any { "approximate location · low accuracy" in it })
+            assertFalse("location uncertainty circle" in mapDescription())
         } finally { scene.close() }
     }
 
