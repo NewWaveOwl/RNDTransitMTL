@@ -16,6 +16,9 @@ import com.example.rnd_transit_mtl.model.ids.TripId
 import com.example.rnd_transit_mtl.model.group.GroupSectionState
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.trip.GroupTripBadge
 import com.example.rnd_transit_mtl.ui.theme.*
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 /**
  * Browser History: a compact list under 800 dp, a table above.
@@ -49,16 +52,16 @@ internal fun WebHistoryContent(
                     Text(historyCountLabel(totalCount, onLoadMore != null), color = TransitComplementary, fontSize = 18.sp)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TripHistoryFilter.entries.forEach { option ->
-                            FilterChip(filter == option, { onFilter(option) }, enabled = enabled, label = { Text(option.label) })
+                            FilterChip(filter == option, { onFilter(option) }, enabled = enabled, label = { Text(stringResource(option.label)) })
                         }
                     }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     if (loading) {
-                        Text(if (totalCount == 0) "Loading trips…" else "Refreshing trips…")
+                        Text(if (totalCount == 0) stringResource(Res.string.history_loading) else stringResource(Res.string.history_refreshing))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     } else if (!loadFailed && trips.isEmpty()) {
                         Text(
-                            if (onLoadMore == null) "No trips to display" else "No matching trips loaded",
+                            if (onLoadMore == null) stringResource(Res.string.history_none_to_display) else stringResource(Res.string.history_no_matching),
                             fontSize = 24.sp,
                         )
                     }
@@ -67,19 +70,19 @@ internal fun WebHistoryContent(
             if (!compact && trips.isNotEmpty()) item {
                 Row(Modifier.fillMaxWidth().background(TransitComplementary).padding(inset),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    listOf("Destination", "Ended", "Time budget", "Review").forEachIndexed { i, label ->
+                    listOf(Res.string.history_col_destination, Res.string.history_col_ended, Res.string.history_col_budget, Res.string.history_review).map { stringResource(it) }.forEachIndexed { i, label ->
                         Text(label, Modifier.weight(if (i == 0) 2f else 1f), color = TransitWhite, fontWeight = FontWeight.Bold)
                     }
                 }
             }
             items(trips, key = { it.id.value }) { trip ->
                 val timestamp = formatTripTimestampUtc(trip.completedAt ?: trip.cancelledAt ?: trip.createdAt)
-                val budget = "${trip.plannedMinutes} min"
+                val budget = stringResource(Res.string.duration_min, trip.plannedMinutes)
                 Column(Modifier.fillMaxWidth().padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (compact) {
                         HistoryDestination(trip, enabled, onDetails, groupSectionFor(trip))
                         Text(timestamp, color = TransitComplementary)
-                        Text("Time budget · $budget", fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.history_time_budget_value, budget), fontWeight = FontWeight.Bold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             HistoryActions(trip, enabled, onReview, onRemove)
                         }
@@ -107,7 +110,7 @@ private fun HistoryDestination(trip: Trip, enabled: Boolean, onDetails: ((TripId
         contentPadding = PaddingValues(0.dp)) {
         Text(trip.title, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TransitComplementary)
     }
-    Text(tripTransportSummary(trip) + " · " + ((trip.distanceKm * 10).toInt() / 10.0) + " km", color = TransitComplementary)
+    Text(tripTransportSummary(trip) + " · " + LocalDistanceFormat.current.distance(trip.distanceKm, roundDown = true), color = TransitComplementary)
     GroupTripBadge(state = group, contentColor = TransitComplementary)
     trip.review?.comment?.takeIf { it.isNotBlank() }?.let { Text(it, color = TransitMain) }
 }
@@ -117,7 +120,7 @@ private fun HistoryActions(trip: Trip, enabled: Boolean, onReview: ((TripId) -> 
     val completed = trip.status == TripStatus.Completed
     Button(onClick = { onReview?.invoke(trip.id) }, enabled = enabled && completed && onReview != null,
         colors = ButtonDefaults.buttonColors(containerColor = if (trip.review != null) TransitSelected else TransitComplementary)) {
-        Text(if (!completed) "Cancelled" else if (trip.review != null) "Reviewed" else "Review")
+        Text(stringResource(if (!completed) Res.string.history_cancelled else if (trip.review != null) Res.string.history_reviewed else Res.string.history_review))
     }
-    TextButton(onClick = { onRemove(trip.id) }, enabled = enabled) { Text("Remove") }
+    TextButton(onClick = { onRemove(trip.id) }, enabled = enabled) { Text(stringResource(Res.string.action_remove)) }
 }

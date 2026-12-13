@@ -14,9 +14,9 @@ import androidx.compose.ui.unit.Density
 import com.example.rnd_transit_mtl.View.history.HistoryContent
 import com.example.rnd_transit_mtl.View.history.TripHistoryFilter
 import com.example.rnd_transit_mtl.View.history.previews.reviewedHistoryPreviewTrip
-import com.example.rnd_transit_mtl.View.settings.GuestSettingsContent
-import com.example.rnd_transit_mtl.View.settings.SettingsContent
-import com.example.rnd_transit_mtl.View.settings.SettingsTextField
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.GuestSettingsContent
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.SettingsContent
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.SettingsTextField
 import com.example.rnd_transit_mtl.ViewModels.Settings.SettingsUIState
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.model.ids.TripId
@@ -145,15 +145,16 @@ class CompactPhoneLayoutTest {
 
     @OptIn(ExperimentalComposeUiApi::class)
     @Test
-    fun defaultTransportChoicesRemainReadableAndSeparateWithLargeText() {
+    fun languageChoicesRemainReadableAndSeparateWithLargeText() {
         val scene = ImageComposeScene(320, 640, density = Density(1f, 1.6f)) {
             RNDTransitTheme {
                 SettingsContent(
                     state = SettingsUIState(username = "A long display name for a narrow phone"),
                     newPassword = "",
-                    onModeSelected = {},
                     onUsernameChange = {},
                     onNewPasswordChange = {},
+                    onWalkSpeedChange = {},
+                    onDashSpeedChange = {},
                     onOpenTripPreferences = {},
                     onSave = {},
                     shakeToOpenCompass = false,
@@ -172,7 +173,7 @@ class CompactPhoneLayoutTest {
                 assertTrue(options.filterNot { it == option }.none { bounds.overlaps(it.boundsInRoot) })
             }
             val labels = all.filter { node ->
-                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text in setOf("Walk", "Bus", "Bike") } == true
+                node.config.getOrNull(SemanticsProperties.Text)?.any { it.text in setOf("System default", "English", "Français") } == true
             }
             assertEquals(3, labels.size)
             for (label in labels) {

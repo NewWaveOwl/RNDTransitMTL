@@ -28,6 +28,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp corner radius, padding, and action spacing for the inline accuracy banner.
 private val LocationNoticeCornerRadius = 14.dp
@@ -69,18 +71,20 @@ internal fun LocationAccuracyNotice(
                 ),
             ) {
                 Text(
-                    when (prompt) {
-                        LocationAccuracyPrompt.PrecisePermission -> "Precise location is disabled"
-                        LocationAccuracyPrompt.WeakSignal -> "Location accuracy is low"
-                        LocationAccuracyPrompt.LocationDisabled -> "Device location is turned off"
-                    },
+                    stringResource(
+                        when (prompt) {
+                            LocationAccuracyPrompt.PrecisePermission -> Res.string.loc_precise_disabled
+                            LocationAccuracyPrompt.WeakSignal -> Res.string.loc_accuracy_low
+                            LocationAccuracyPrompt.LocationDisabled -> Res.string.loc_device_off
+                        }
+                    ),
                     color = TransitComplementary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 if (settingsFailed) {
                     Text(
-                        "Couldn't open settings. Open your phone's Settings app.",
+                        stringResource(Res.string.loc_settings_failed),
                         color = TransitComplementary,
                         fontSize = 12.sp,
                     )
@@ -99,12 +103,12 @@ internal fun LocationAccuracyNotice(
                         },
                     ) {
                         Text(
-                            if (prompt == LocationAccuracyPrompt.WeakSignal) "Improve accuracy" else "Open settings",
+                            stringResource(if (prompt == LocationAccuracyPrompt.WeakSignal) Res.string.loc_improve_short else Res.string.loc_open_settings),
                             color = TransitMain,
                         )
                     }
                     TextButton(onClick = { settingsFailed = false; monitor.dismissPrompt() }) {
-                        Text("Dismiss", color = TransitComplementary)
+                        Text(stringResource(Res.string.action_dismiss), color = TransitComplementary)
                     }
                 }
             }

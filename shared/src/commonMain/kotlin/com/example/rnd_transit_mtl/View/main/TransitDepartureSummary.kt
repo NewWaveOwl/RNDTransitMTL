@@ -5,26 +5,55 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.math.ceil
 import kotlin.time.Instant
+import androidx.compose.runtime.Composable
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.transportLabel
+import com.example.rnd_transit_mtl.model.ids.TransportId
+
+/**
+ * Words used in a departure summary. The defaults are English; [rememberDepartureText]
+ * gives them in the app's language.
+ */
+internal data class DepartureText(
+    val modes: Map<String, String> = mapOf("bus" to "Bus", "metro" to "Metro", "rem" to "REM", "train" to "Train"),
+    val metroColours: Map<String, String> = mapOf("1" to "Green", "2" to "Orange", "4" to "Yellow", "5" to "Blue"),
+    val inMinutes: (Long) -> String = { "in $it min" },
+    val now: String = "now",
+    val departed: String = "departed",
+)
+
+private const val MINUTES_PLACEHOLDER = "\u0000"
+
+@Composable
+internal fun rememberDepartureText(): DepartureText {
+    val inMinutes = stringResource(Res.string.departure_in_minutes, MINUTES_PLACEHOLDER)
+    return DepartureText(
+        modes = listOf("bus", "metro", "rem", "train").associateWith { transportLabel(TransportId(it), it) },
+        metroColours = mapOf(
+            "1" to stringResource(Res.string.metro_green),
+            "2" to stringResource(Res.string.metro_orange),
+            "4" to stringResource(Res.string.metro_yellow),
+            "5" to stringResource(Res.string.metro_blue),
+        ),
+        inMinutes = { inMinutes.replace(MINUTES_PLACEHOLDER, it.toString()) },
+        now = stringResource(Res.string.departure_now),
+        departed = stringResource(Res.string.departure_departed),
+    )
+}
 
 /** Labels a transit leg and adds the Montréal departure time when one is available. */
-internal fun transitDepartureSummary(leg: RouteLeg, routeLabel: String?, nowMillis: Long): String {
-    val mode = when (leg.transportId.value) {
-        "bus" -> "Bus"
-        "metro" -> "Metro"
-        "rem" -> "REM"
-        "train" -> "Train"
-        else -> leg.transportId.value.replaceFirstChar { it.uppercase() }
-    }
+internal fun transitDepartureSummary(
+    leg: RouteLeg,
+    routeLabel: String?,
+    nowMillis: Long,
+    text: DepartureText = DepartureText(),
+): String {
+    val mode = text.modes[leg.transportId.value] ?: leg.transportId.value.replaceFirstChar { it.uppercase() }
     val name = leg.navigation?.routeShortName?.takeIf { it.isNotBlank() }
         ?: routeLabel?.takeIf { it.isNotBlank() }
         ?: ""
-    val metroColour = if (leg.transportId.value == "metro") when (name.trim()) {
-        "1" -> "Green"
-        "2" -> "Orange"
-        "4" -> "Yellow"
-        "5" -> "Blue"
-        else -> null
-    } else null
+    val metroColour = if (leg.transportId.value == "metro") text.metroColours[name.trim()] else null
     val lineName = metroColour?.let { "$name ($it)" } ?: name
     val line = if (lineName.isBlank()) mode else "$mode $lineName"
     val timing = leg.transitTiming ?: return line
@@ -36,9 +65,9 @@ internal fun transitDepartureSummary(leg: RouteLeg, routeLabel: String?, nowMill
     val clock = "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
     val remaining = departure.toEpochMilliseconds() - nowMillis
     val countdown = when {
-        remaining > 0 -> "in ${ceil(remaining / 60_000.0).toLong()} min"
-        remaining == 0L -> "now"
-        else -> "departed"
+        remaining > 0 -> text.inMinutes(ceil(remaining / 60_000.0).toLong())
+        remaining == 0L -> text.now
+        else -> text.departed
     }
     return "$line $countdown ($clock)"
 }

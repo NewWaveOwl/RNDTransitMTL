@@ -65,6 +65,11 @@ import rnd_transit_mtl.shared.generated.resources.rnd_mode_bike
 import rnd_transit_mtl.shared.generated.resources.rnd_mode_bus
 import rnd_transit_mtl.shared.generated.resources.rnd_mode_metro
 import rnd_transit_mtl.shared.generated.resources.rnd_mode_walk
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.transportLabel
+import com.example.rnd_transit_mtl.ui.language.translatedMessage
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — Figma's return search, route-ready, and unavailable sheet heights and control sizes.
 private val ReturnSearchingPanelHeight = 366.dp
@@ -136,7 +141,7 @@ internal fun TripReturnFlowContent(
                 if (returnUnavailableMessage != null) {
                     Text(returnUnavailableMessage, color = TransitWhite, fontSize = 14.sp)
                 } else {
-                    Text("Return to starting point · ${outbound.title}", color = TransitWhite, fontSize = 14.sp)
+                    Text(stringResource(Res.string.return_to_start_reference, outbound.title), color = TransitWhite, fontSize = 14.sp)
                     ReturnOptionControl(enabled, onFind)
                 }
             },
@@ -166,7 +171,7 @@ internal fun TripReturnFlowContent(
         collapsedContent = {
             JourneyHeading(title)
             Text(
-                "${outbound.title} is saved. Expand for return options.",
+                stringResource(Res.string.return_saved_expand, outbound.title),
                 color = TransitWhite,
                 fontSize = 12.sp,
             )
@@ -183,17 +188,18 @@ internal fun TripReturnFlowContent(
 }
 
 /** Resolves the return-sheet heading for the current search phase and option. */
+@Composable
 private fun resolveReturnSheetTitle(
     finding: Boolean,
     ready: Boolean,
     option: ReturnTransportOption?,
-): String = when {
-    finding && option == ReturnTransportOption.Fastest -> "Finding the fastest way back"
-    finding -> "Finding your way back"
-    ready && option == ReturnTransportOption.Fastest -> "Your fastest way back"
-    ready -> "Back with the same transport"
-    else -> "No return route found"
-}
+): String = stringResource(when {
+    finding && option == ReturnTransportOption.Fastest -> Res.string.return_title_finding_fastest
+    finding -> Res.string.return_title_finding
+    ready && option == ReturnTransportOption.Fastest -> Res.string.return_title_fastest
+    ready -> Res.string.return_title_same
+    else -> Res.string.return_title_none
+})
 
 /** Body shown while comparing candidate return routes. */
 @Composable
@@ -204,8 +210,8 @@ private fun ReturnFindingBody(
     onCancel: () -> Unit,
 ) {
     Text(
-        if (state.option == ReturnTransportOption.Fastest) "Comparing available routes and transport combinations."
-        else "Using the transport selected for your outbound trip.",
+        if (state.option == ReturnTransportOption.Fastest) stringResource(Res.string.return_comparing)
+        else stringResource(Res.string.return_using_outbound),
         color = TransitWhite,
         fontSize = 14.sp,
     )
@@ -216,13 +222,13 @@ private fun ReturnFindingBody(
     }
     ReturnModeIcons(modes)
     Text(
-        modes.joinToString(" · ") { id -> ReturnTransportCatalogue.firstOrNull { it.id == id }?.label ?: id.value },
+        modes.map { id -> transportLabel(id, ReturnTransportCatalogue.firstOrNull { it.id == id }?.label ?: id.value) }.joinToString(" · "),
         color = TransitWhite,
         fontSize = 12.sp,
     )
     ReturnSearchProgress()
     Text("${state.startLabel ?: outbound.destination.label} → ${outbound.origin.label}", color = TransitWhite, fontSize = 12.sp)
-    TripFlowButton("Cancel return", onCancel, enabled, secondary = true)
+    TripFlowButton(stringResource(Res.string.return_cancel), onCancel, enabled, secondary = true)
 }
 
 /** Body shown once a return route proposal is ready for explicit confirmation. */
@@ -237,8 +243,8 @@ private fun ReturnReadyBody(
     onCancel: () -> Unit,
 ) {
     Text(
-        if (state.option == ReturnTransportOption.Fastest) "Available transport modes compared"
-        else "Only your outbound modes",
+        if (state.option == ReturnTransportOption.Fastest) stringResource(Res.string.return_modes_compared)
+        else stringResource(Res.string.return_outbound_modes),
         color = TransitWhite,
         fontSize = 14.sp,
     )
@@ -250,12 +256,12 @@ private fun ReturnReadyBody(
         ) {
             Icon(painterResource(Res.drawable.rnd_mode_walk), null, Modifier.size(ReturnModeIconSize), tint = TransitMain)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Return to your starting point", color = TransitComplementary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.return_to_your_start), color = TransitComplementary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "${journeyMinutes(route.routedDurationSeconds ?: route.legs.sumOf { it.durationSeconds })} · ${journeyDistance(route.distanceKm)} · " +
-                        route.legs.map { it.transportId }.distinct().joinToString(" + ") { id ->
-                            route.selectedTransports.first { it.id == id }.label
-                        },
+                    "${journeyMinutes(route.routedDurationSeconds ?: route.legs.sumOf { it.durationSeconds })} · ${journeyDistance(route.distanceKm, LocalDistanceFormat.current)} · " +
+                        route.legs.map { it.transportId }.distinct().map { id ->
+                            transportLabel(id, route.selectedTransports.first { it.id == id }.label)
+                        }.joinToString(" + "),
                     color = TransitComplementary,
                     fontSize = 13.sp,
                 )
@@ -263,14 +269,14 @@ private fun ReturnReadyBody(
         }
     }
     Text(
-        "${outbound.title} is saved: ${journeyDistance(outbound.distanceKm)}. Review it after you return.",
+        stringResource(Res.string.return_saved_review_after, outbound.title, journeyDistance(outbound.distanceKm, LocalDistanceFormat.current)),
         color = TransitWhite,
         fontSize = 12.sp,
     )
-    Text("Destination: ${outbound.origin.label}", color = TransitWhite, fontSize = 12.sp)
+    Text(stringResource(Res.string.return_destination, outbound.origin.label), color = TransitWhite, fontSize = 12.sp)
     if (!errorMessage.isNullOrBlank()) Text(errorMessage, color = TransitWhite, fontSize = 12.sp)
-    TripFlowButton("Start return trip", onStart, enabled)
-    TripFlowButton("Change return option", onCancel, enabled, secondary = true)
+    TripFlowButton(stringResource(Res.string.return_start), onStart, enabled)
+    TripFlowButton(stringResource(Res.string.return_change_option), onCancel, enabled, secondary = true)
 }
 
 /** Body shown when no return route could be found, offering retry and option change. */
@@ -283,22 +289,22 @@ private fun ReturnUnavailableBody(
     onCancel: () -> Unit,
 ) {
     Text(
-        state.message ?: "Your trip and starting point are saved. Try again.",
+        state.message?.let { translatedMessage(it) } ?: stringResource(Res.string.return_saved_try_again),
         color = TransitWhite,
         fontSize = 14.sp,
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
     Text(
-        "${outbound.title} · ${journeyDistance(outbound.distanceKm)} saved",
+        stringResource(Res.string.return_saved_short, outbound.title, journeyDistance(outbound.distanceKm, LocalDistanceFormat.current)),
         color = TransitWhite,
         fontSize = 12.sp,
     )
     TripFlowButton(
-        if (state.option == ReturnTransportOption.Fastest) "Retry return route" else "Try fastest way back",
+        if (state.option == ReturnTransportOption.Fastest) stringResource(Res.string.return_retry) else stringResource(Res.string.return_try_fastest),
         { onFind(ReturnTransportOption.Fastest) },
         enabled,
     )
-    TripFlowButton("Change return option", onCancel, enabled, secondary = true)
+    TripFlowButton(stringResource(Res.string.return_change_option), onCancel, enabled, secondary = true)
 }
 
 /** Figma's split button exposing both Fastest and Same-transport return actions directly. */
@@ -324,7 +330,7 @@ private fun ReturnOptionControl(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                "Return Fast",
+                stringResource(Res.string.return_fast),
                 color = TransitWhite,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
@@ -350,7 +356,7 @@ private fun ReturnOptionControl(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                "Same Way",
+                stringResource(Res.string.return_same_way),
                 color = TransitWhite,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,

@@ -24,6 +24,8 @@ import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — aspect ratio and dp corner radius for the review photo frame.
 private const val ReviewImageAspectRatio = 16f / 9f
@@ -57,7 +59,7 @@ fun ReviewImage(
         if (LocalInspectionMode.current) {
             ReviewImageStatus(
                 isLoading = false,
-                message = "Saved review photo preview",
+                message = stringResource(Res.string.review_photo_preview),
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
@@ -78,7 +80,7 @@ fun ReviewImage(
 
             Image(
                 painter = painter,
-                contentDescription = "Photo attached to this trip review",
+                contentDescription = stringResource(Res.string.review_photo_attached),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().then(sizeResolver),
             )
@@ -88,13 +90,13 @@ fun ReviewImage(
                 is AsyncImagePainter.State.Loading,
                 -> ReviewImageStatus(
                     isLoading = true,
-                    message = "Loading review photo…",
+                    message = stringResource(Res.string.review_photo_loading),
                     modifier = Modifier.fillMaxSize(),
                 )
 
                 is AsyncImagePainter.State.Error -> ReviewImageStatus(
                     isLoading = false,
-                    message = "Photo unavailable. Your saved review is still available.",
+                    message = stringResource(Res.string.review_photo_unavailable),
                     onRetry = { painter.restart() },
                     enabled = enabled,
                     modifier = Modifier.fillMaxSize(),

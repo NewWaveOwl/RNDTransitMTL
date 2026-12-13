@@ -23,6 +23,11 @@ import com.example.rnd_transit_mtl.ui.theme.tripLegColor
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.displayLabel
+import com.example.rnd_transit_mtl.View.current_trip.rememberGuidanceText
 
 // Layout settings - colour key dimensions in dp.
 private val TripLegKeySize = 12.dp
@@ -40,24 +45,23 @@ fun TripInformationPanel(
     onOpenImageReference: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val transportsText = trip.selectedTransports.joinToString {
-        it.label
-    }
+    val transportsText = trip.selectedTransports.map { it.displayLabel() }.joinToString()
+    val guidanceText = rememberGuidanceText()
 
     val routesText = if (trip.selectedRoutes.isEmpty()) {
-        "No routes selected."
+        stringResource(Res.string.info_no_routes)
     } else {
-        trip.selectedRoutes.joinToString(separator = "\n") { route ->
+        trip.selectedRoutes.map { route ->
             val transportLabel = trip.selectedTransports
                 .firstOrNull { it.id == route.transportTypeId }
-                ?.label
+                ?.displayLabel()
 
             if (transportLabel == null) {
                 route.label
             } else {
                 "$transportLabel: ${route.label}"
             }
-        }
+        }.joinToString(separator = "\n")
     }
 
     Column(
@@ -71,7 +75,7 @@ fun TripInformationPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
-            text = "Trip information",
+            text = stringResource(Res.string.trip_information),
             style = MaterialTheme.typography.titleLarge,
             color = TransitMain
         )
@@ -83,34 +87,33 @@ fun TripInformationPanel(
         )
 
         Text(
-            text = "Planned time: ${trip.plannedMinutes} minutes",
+            text = stringResource(Res.string.info_planned_time, pluralStringResource(Res.plurals.minutes_count, trip.plannedMinutes, trip.plannedMinutes)),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitMain
         )
 
         Text(
-            text = "Transport: $transportsText",
+            text = stringResource(Res.string.info_transport, transportsText),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitMain
         )
 
         Text(
-            text = "Selected routes\n$routesText",
+            text = stringResource(Res.string.info_selected_routes, routesText),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitMain
         )
 
-        Text("Trip sections", style = MaterialTheme.typography.titleMedium, color = TransitMain)
+        Text(stringResource(Res.string.info_trip_sections), style = MaterialTheme.typography.titleMedium, color = TransitMain)
         trip.legs.forEachIndexed { index, _ ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TripLegKeySpacing)) {
                 Box(Modifier.size(TripLegKeySize).background(tripLegColor(index), RoundedCornerShape(50)))
-                Text("${index + 1}. ${trip.legLabel(index)}", color = TransitMain, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(Res.string.info_section_line, index + 1, trip.legLabel(index, guidanceText)), color = TransitMain, style = MaterialTheme.typography.bodyMedium)
             }
         }
 
         Text(
-            text = "Attraction intensity: " +
-                    "${trip.attractionIntensity.roundToInt()} / 100",
+            text = stringResource(Res.string.info_intensity, trip.attractionIntensity.roundToInt()),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitMain
         )
@@ -118,7 +121,7 @@ fun TripInformationPanel(
         // Older saved trips can retain a separate image reference.
         if (trip.imageUrl.isNotBlank()) {
             Text(
-                text = "Reference image",
+                text = stringResource(Res.string.info_reference_image),
                 style = MaterialTheme.typography.titleMedium,
                 color = TransitMain
             )
@@ -141,18 +144,14 @@ fun TripInformationPanel(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Open image reference",
+                    text = stringResource(Res.string.info_open_image),
                     color = TransitMain
                 )
             }
         }
 
         Text(
-            text = (if (trip.legs.any { it.isRouted }) "The map follows the saved routing geometry. "
-                    else "Dashed sections are straight-line previews. ") +
-                    "Position and instructions follow simulated progress. The animation lasts " +
-                    "10 seconds of active time, independently of your " +
-                    "planned minutes.",
+            text = stringResource(if (trip.legs.any { it.isRouted }) Res.string.info_note_routed else Res.string.info_note_dashed),
             style = MaterialTheme.typography.bodySmall,
             color = TransitMain
         )

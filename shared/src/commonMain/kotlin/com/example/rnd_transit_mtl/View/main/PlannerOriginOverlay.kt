@@ -35,6 +35,8 @@ import com.example.rnd_transit_mtl.ui.global_ui_ellements.location.LocationAccur
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — reference dp insets scaled by the planner's responsive factor.
 internal val PlannerOriginFieldTopPadding = 16.dp
@@ -110,7 +112,7 @@ internal fun PlannerOriginOverlay(
                         modifier = Modifier.clickable(
                             enabled = enabled,
                             role = Role.Button,
-                            onClickLabel = "Choose starting point",
+                            onClickLabel = stringResource(Res.string.planner_choose_start),
                             onClick = onEditOrigin,
                         ).padding(horizontal = 16.dp, vertical = 12.dp),
                     )

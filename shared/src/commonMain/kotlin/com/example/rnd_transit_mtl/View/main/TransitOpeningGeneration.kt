@@ -1,5 +1,6 @@
 package com.example.rnd_transit_mtl.View.main
 
+import com.example.rnd_transit_mtl.data.preferences.PaceSpeedPreference
 import com.example.rnd_transit_mtl.ViewModels.main.DEFAULT_ROUTE_SHAPE
 import com.example.rnd_transit_mtl.ViewModels.main.MainPlannerState
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
@@ -23,6 +24,9 @@ import com.example.rnd_transit_mtl.state.trip.TripsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.getString
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.transportName
 
 /** Outcome of validating planner state and resolving origin before calling a trip generator. */
 internal sealed interface PreparedTripGeneration {
@@ -52,6 +56,7 @@ internal sealed interface PreparedTripGeneration {
  * @param suggestTitle Resolves the next default title after validation.
  * @param sampleOutcome Explicit preview/test fixture; [Trip33Sample.Normal] runs real generation.
  * @param onDefaultOriginResolved Called when a fresh automatic live location is resolved.
+ * @param paceSpeeds The user's Walk and Dash speeds from Settings; null keeps the server's.
  * @return Ready request payload or explicit failure cause.
  */
 internal suspend fun prepareTripGenerationInput(
@@ -65,12 +70,13 @@ internal suspend fun prepareTripGenerationInput(
     sampleOutcome: Trip33Sample,
     onDefaultOriginResolved: (Place) -> Unit,
     routeFromSampleMap: Boolean = false,
+    paceSpeeds: PaceSpeedPreference? = null,
 ): PreparedTripGeneration {
     val bounds = if (liveMap) TripGenerationBounds() else generationBounds
     if (bounds == null) {
         return PreparedTripGeneration.Failed(
             Trip33Failure.InvalidInput,
-            "The map is preparing. Please try again.",
+            getString(Res.string.generation_map_preparing),
         )
     }
 
@@ -90,10 +96,10 @@ internal suspend fun prepareTripGenerationInput(
         if (!location.containsPoint(update.point)) {
             return PreparedTripGeneration.Failed(
                 Trip33Failure.LocationUnavailable,
-                "Outside the supported area. Choose a starting point.",
+                getString(Res.string.origin_outside),
             )
         }
-        Place("Current location", update.point).also(onDefaultOriginResolved)
+        Place(getString(Res.string.origin_current_location), update.point).also(onDefaultOriginResolved)
     } else {
         planner.originPlace ?: planner.origin?.toSampleMapPlace()?.takeIf { routeFromSampleMap }
     }
@@ -116,7 +122,7 @@ internal suspend fun prepareTripGenerationInput(
     if (planner.selectedTransportIds.isEmpty()) {
         return PreparedTripGeneration.Failed(
             Trip33Failure.InvalidInput,
-            "Choose at least one transport type.",
+            getString(Res.string.generation_choose_transport),
         )
     }
 
@@ -126,7 +132,7 @@ internal suspend fun prepareTripGenerationInput(
     if (missingZones != null) {
         return PreparedTripGeneration.Failed(
             Trip33Failure.InvalidInput,
-            "Choose at least one transit zone for ${missingZones.label}.",
+            getString(Res.string.generation_choose_zone, transportName(missingZones.id, missingZones.label)),
         )
     }
 
@@ -139,7 +145,7 @@ internal suspend fun prepareTripGenerationInput(
 
     val input = TripGenerationInput(
         title = suggestTitle(),
-        description = "Random route with $boundedMinutes planned minutes.",
+        description = getString(Res.string.generation_description, boundedMinutes),
         imageUrl = "",
         plannedMinutes = boundedMinutes,
         selectedTransportIds = planner.selectedTransportIds.toList(),
@@ -150,6 +156,7 @@ internal suspend fun prepareTripGenerationInput(
         origin = origin?.copy(),
         originPlace = routingOrigin,
         walkingPreference = planner.walkingPreference,
+        walkSpeedKmh = paceSpeeds?.speedFor(planner.walkingPreference),
         bikeSpeedKmh = planner.bikeSpeedKmh,
         roundTrip = planner.roundTrip,
         interestZoneCount = explorationZoneCount(planner.selectedAttractionIds.size),
@@ -194,7 +201,7 @@ internal suspend fun executeTripGeneration(
                 existingTripIds = existingIds,
                 excludedDestinations = previousDestinations.map { Json.decodeFromString<GeoPoint>(it) },
             ) ?: TripGenerationResult.RoutingUnavailable(
-                "The trip planner is not configured. Please try again later.",
+                getString(Res.string.generation_not_configured),
             )
         } else {
             mockGenerator.generate(
@@ -212,12 +219,18 @@ internal suspend fun executeTripGeneration(
  * Maps a non-applied proposal-start [TripActionResult] into user-facing validation copy.
  *
  * @param result Result returned by [ProposalGuard.start].
+ * @param activeTripExists Message for an unfinished trip, in the app's language.
+ * @param startFailed Message for any other failure, in the app's language.
  * @return Explanatory validation message for the planner screen.
  */
-internal fun describeProposalStartFailure(result: TripActionResult): String = when (result) {
-    is TripActionResult.ActiveTripExists -> "An unfinished trip already exists. Use Resume trip."
+internal fun describeProposalStartFailure(
+    result: TripActionResult,
+    activeTripExists: String,
+    startFailed: String,
+): String = when (result) {
+    is TripActionResult.ActiveTripExists -> activeTripExists
     is TripActionResult.InvalidInput -> result.message
-    else -> "The trip could not be started. Please try again."
+    else -> startFailed
 }
 
 /**

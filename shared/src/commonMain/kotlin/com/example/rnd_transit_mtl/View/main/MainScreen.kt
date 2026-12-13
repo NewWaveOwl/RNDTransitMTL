@@ -18,6 +18,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitHighlight
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.navigation.Router
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Displays the planner once both transport resources are available.
@@ -53,7 +55,7 @@ internal fun MainScreen(
 
             loadingError -> {
                 Text(
-                    text = "Unable to load transport data.",
+                    text = stringResource(Res.string.main_transport_failed),
                     color = if (LocalBrowserLayout.current) MaterialTheme.colorScheme.error else TransitWhite,
                     modifier = Modifier.padding(16.dp),
                 )

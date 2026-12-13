@@ -35,6 +35,8 @@ import com.example.rnd_transit_mtl.ui.theme.tripLegColor
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.rnd_turn_left
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp padding, spacing, and icon sizes for the expandable directions banner.
 private val DirectionsBannerTopPadding = 16.dp
@@ -69,6 +71,8 @@ internal fun ActiveMapDirectionsBanner(
     modifier: Modifier = Modifier,
     flushToTop: Boolean = false,
 ) {
+    val textToggle = stringResource(if (expanded) Res.string.directions_collapse else Res.string.directions_expand)
+    val textExpanded = stringResource(if (expanded) Res.string.nav_expanded else Res.string.nav_collapsed)
     Row(
         modifier
             .padding(top = if (flushToTop) 0.dp else DirectionsBannerTopPadding)
@@ -77,10 +81,10 @@ internal fun ActiveMapDirectionsBanner(
             .clickable(
                 enabled = actionsEnabled,
                 role = Role.Button,
-                onClickLabel = if (expanded) "Collapse directions" else "Expand directions",
+                onClickLabel = textToggle,
                 onClick = onToggleExpanded,
             )
-            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+            .semantics { stateDescription = textExpanded }
             .padding(
                 horizontal = DirectionsBannerHorizontalPadding,
                 vertical = DirectionsBannerVerticalPadding,
@@ -134,10 +138,10 @@ internal fun ActiveMapDirectionsBanner(
                             fontWeight = FontWeight.Bold,
                         )
                     }
-                    Text("Now: ${currentInstruction.detail}", color = TransitWhite, fontSize = 13.sp)
+                    Text(stringResource(Res.string.directions_now, currentInstruction.detail), color = TransitWhite, fontSize = 13.sp)
                     currentInstruction.nextAction?.let { next ->
                         Text(
-                            "Next: $next",
+                            stringResource(Res.string.directions_next, next),
                             color = TransitWhite,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,

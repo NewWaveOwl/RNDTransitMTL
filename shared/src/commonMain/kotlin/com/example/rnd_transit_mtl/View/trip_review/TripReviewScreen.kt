@@ -27,6 +27,8 @@ import com.example.rnd_transit_mtl.state.review.ReviewDraft
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TripActionResult
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — delegated to TripReviewContent.kt and TripReviewStatusViews.kt.
 
@@ -94,6 +96,16 @@ fun TripReviewScreen(
 
     fun canEdit(): Boolean = isInteractive() && exitMessage == null && !saving
 
+    val textNavNotFinished = stringResource(Res.string.msg_nav_not_finished)
+    val textReviewSkipped = stringResource(Res.string.msg_review_skipped)
+    val textChangesDiscarded = stringResource(Res.string.msg_changes_discarded)
+    val textTripGone = stringResource(Res.string.msg_trip_gone)
+    val textReviewCloseFailed = stringResource(Res.string.msg_review_close_failed)
+    val textDraftFailed = stringResource(Res.string.msg_draft_failed)
+    val textReviewSaved = stringResource(Res.string.msg_review_saved)
+    val textReviewSaveRetry = stringResource(Res.string.msg_review_save_retry)
+    val textReviewSaveFailed = stringResource(Res.string.msg_review_save_failed)
+    val textReviewOpenFailed = stringResource(Res.string.msg_review_open_failed)
     fun finish(message: String) {
         focusManager.clearFocus()
         exitMessage = message
@@ -109,7 +121,7 @@ fun TripReviewScreen(
         }
         exitHandled = handled
         errorMessage = if (handled) null
-        else "Navigation has not finished. Your trip is preserved. Use Continue to retry."
+        else textNavNotFinished
     }
 
     fun discardAndExit() {
@@ -120,12 +132,12 @@ fun TripReviewScreen(
         }
         when (val result = tripsStore.skipReview(tripId)) {
             TripActionResult.Applied -> finish(
-                if (mode == TripReviewMode.INITIAL) "Review skipped. Your completed trip is preserved."
-                else "Changes discarded. Your saved review is preserved.",
+                if (mode == TripReviewMode.INITIAL) textReviewSkipped
+                else textChangesDiscarded,
             )
-            is TripActionResult.MissingTrip -> finish("This trip is no longer available.")
+            is TripActionResult.MissingTrip -> finish(textTripGone)
             is TripActionResult.InvalidInput -> errorMessage = result.message
-            else -> errorMessage = "The review could not be closed."
+            else -> errorMessage = textReviewCloseFailed
         }
     }
 
@@ -134,7 +146,8 @@ fun TripReviewScreen(
         val latestDraft = tripsStore.reviewDrafts[tripId] ?: return
         errorMessage = describeReviewActionError(
             result = tripsStore.updateReviewDraft(tripId, transform(latestDraft)),
-            fallback = "The review draft could not be updated.",
+            fallback = textDraftFailed,
+            missing = textTripGone,
         )
     }
 
@@ -154,9 +167,9 @@ fun TripReviewScreen(
                                 }
                             }
                         ) {
-                            finish("Review saved.")
+                            finish(textReviewSaved)
                         } else {
-                            errorMessage = "Could not save your review. Please retry."
+                            errorMessage = textReviewSaveRetry
                         }
                     } finally {
                         saving = false
@@ -165,16 +178,16 @@ fun TripReviewScreen(
                 TripActionResult.Applied
             }
             if (result != TripActionResult.Applied) {
-                errorMessage = describeReviewActionError(result, "The review could not be saved.")
+                errorMessage = describeReviewActionError(result, textReviewSaveFailed, textTripGone)
             }
             return
         }
 
         when (val result = tripsStore.saveReview(tripId)) {
-            TripActionResult.Applied -> finish("Review saved.")
-            is TripActionResult.MissingTrip -> finish("This trip is no longer available.")
+            TripActionResult.Applied -> finish(textReviewSaved)
+            is TripActionResult.MissingTrip -> finish(textTripGone)
             is TripActionResult.InvalidInput -> errorMessage = result.message
-            else -> errorMessage = "The review could not be saved."
+            else -> errorMessage = textReviewSaveFailed
         }
     }
 
@@ -192,7 +205,7 @@ fun TripReviewScreen(
                         tripsStore.acknowledgeReviewNavigation(tripId)
                     }
                 }
-                else -> errorMessage = describeReviewActionError(result, "The review could not be opened.")
+                else -> errorMessage = describeReviewActionError(result, textReviewOpenFailed, textTripGone)
             }
         }
     }
@@ -227,7 +240,7 @@ fun TripReviewScreen(
 
         trip == null -> TripReviewUnavailableView(
             enabled = activeAndResumed,
-            onReturn = { if (isInteractive()) finish("This trip is no longer available.") },
+            onReturn = { if (isInteractive()) finish(textTripGone) },
             modifier = modifier,
         )
 
@@ -256,9 +269,9 @@ fun TripReviewScreen(
 }
 
 /** Maps a [TripActionResult] from review draft/open/prepare operations into an optional error message. */
-private fun describeReviewActionError(result: TripActionResult, fallback: String): String? = when (result) {
+private fun describeReviewActionError(result: TripActionResult, fallback: String, missing: String): String? = when (result) {
     TripActionResult.Applied -> null
-    is TripActionResult.MissingTrip -> "This trip is no longer available."
+    is TripActionResult.MissingTrip -> missing
     is TripActionResult.InvalidInput -> result.message
     else -> fallback
 }

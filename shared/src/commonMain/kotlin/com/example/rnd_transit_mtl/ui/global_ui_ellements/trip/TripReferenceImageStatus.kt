@@ -16,6 +16,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp padding, spacing, and progress indicator size for reference image status.
 private val ReferenceImageStatusPadding = 16.dp
@@ -69,7 +71,7 @@ internal fun TripReferenceImageStatus(
                     contentColor = TransitWhite,
                 ),
             ) {
-                Text("Retry image")
+                Text(stringResource(Res.string.image_retry))
             }
         }
     }

@@ -31,6 +31,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — reference dp values scaled by layoutScale; fraction threshold keeps value readable.
 private val IntensitySliderCornerRadius = 24.dp
@@ -64,7 +66,7 @@ internal fun IntensitySlider(
     onIntensityChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     valueRange: ClosedFloatingPointRange<Float> = 0f..100f,
-    label: String = "Attraction intensity",
+    label: String = stringResource(Res.string.attraction_intensity),
     valueText: String = intensity.toInt().toString(),
     enabled: Boolean = true,
     valueFontSizeSp: Float = 28f,

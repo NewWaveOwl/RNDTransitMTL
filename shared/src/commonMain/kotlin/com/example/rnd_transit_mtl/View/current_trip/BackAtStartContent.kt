@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.sp
 import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons.TripFlowButton
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp dimensions for the Figma back-at-start completion sheet.
 private val BackAtStartPanelHeight = 192.dp
@@ -48,13 +50,13 @@ internal fun BackAtStartContent(
         modifier = modifier,
         panelHeight = BackAtStartPanelHeight,
         collapsedContent = {
-            JourneyHeading("You're back at the start!")
-            Text("$tripTitle finished", color = TransitWhite, fontSize = 12.sp)
+            JourneyHeading(stringResource(Res.string.back_title))
+            Text(stringResource(Res.string.back_finished, tripTitle), color = TransitWhite, fontSize = 12.sp)
         },
     ) {
-        JourneyHeading("You're back at the start!")
+        JourneyHeading(stringResource(Res.string.back_title))
         Text(
-            "$tripTitle is saved. Would you like to review your adventure?",
+            stringResource(Res.string.back_body, tripTitle),
             color = TransitWhite,
             fontSize = 14.sp,
         )
@@ -67,9 +69,9 @@ internal fun BackAtStartContent(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(BackAtStartActionSpacing)) {
-            TripFlowButton("Trip Review", onReview, enabled, modifier = Modifier.weight(1f))
+            TripFlowButton(stringResource(Res.string.trip_review), onReview, enabled, modifier = Modifier.weight(1f))
             TripFlowButton(
-                "Skip",
+                stringResource(Res.string.action_skip),
                 onSkip,
                 enabled,
                 secondary = true,

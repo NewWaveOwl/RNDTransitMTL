@@ -41,15 +41,25 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.StringResource
 
-internal enum class Badge(val id: String, val label: String, val active: DrawableResource, val locked: DrawableResource) {
-    FirstTrip("first_trip", "First trip", Res.drawable.web_badge_first_trip_active, Res.drawable.web_badge_first_trip_inactive),
-    FirstKm("first_km", "First kilometre", Res.drawable.web_badge_first_km_active, Res.drawable.web_badge_first_km_inactive),
-    HundredKm("hundred_km", "100 kilometres", Res.drawable.web_badge_hundred_km_active, Res.drawable.web_badge_hundred_km_inactive),
-    Group("group", "First group trip", Res.drawable.web_badge_group_active, Res.drawable.web_badge_group_inactive),
-    TenTrips("ten_trips", "10 trips", Res.drawable.web_badge_ten_trips_active, Res.drawable.web_badge_ten_trips_inactive),
-    Night("night", "Night trip", Res.drawable.web_badge_night_active, Res.drawable.web_badge_night_inactive),
-    WildMode(FIRST_WILD_MODE_BADGE, "First Wild Mode trip", Res.drawable.web_badge_wild_mode_active, Res.drawable.web_badge_wild_mode_inactive),
+internal enum class Badge(val id: String, val label: StringResource, val active: DrawableResource, val locked: DrawableResource) {
+    FirstTrip("first_trip", Res.string.badge_first_trip, Res.drawable.web_badge_first_trip_active, Res.drawable.web_badge_first_trip_inactive),
+    FirstKm("first_km", Res.string.badge_first_km, Res.drawable.web_badge_first_km_active, Res.drawable.web_badge_first_km_inactive),
+    HundredKm("hundred_km", Res.string.badge_hundred_km, Res.drawable.web_badge_hundred_km_active, Res.drawable.web_badge_hundred_km_inactive),
+    Group("group", Res.string.badge_group, Res.drawable.web_badge_group_active, Res.drawable.web_badge_group_inactive),
+    TenTrips("ten_trips", Res.string.badge_ten_trips, Res.drawable.web_badge_ten_trips_active, Res.drawable.web_badge_ten_trips_inactive),
+    Night("night", Res.string.badge_night, Res.drawable.web_badge_night_active, Res.drawable.web_badge_night_inactive),
+    WildMode(FIRST_WILD_MODE_BADGE, Res.string.badge_wild_mode, Res.drawable.web_badge_wild_mode_active, Res.drawable.web_badge_wild_mode_inactive),
+}
+
+/** [ProfileAchievement.detail] in the app's language. */
+@Composable
+private fun achievementDetail(stat: ProfileAchievement?): String {
+    val percentage = stat?.percentage
+    if (stat == null || stat.totalUsers <= 0 || percentage == null) return stringResource(Res.string.badge_stats_unavailable)
+    return stringResource(Res.string.badge_earned_share, percentage.toString().removeSuffix(".0"))
 }
 
 // Servers can still return the original badges during a staggered Wild Mode rollout.
@@ -100,15 +110,15 @@ private fun AchievementCollection(
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(if (web) 16.dp else PhoneSectionSpacing)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("achievements", color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(Res.string.achievements_title), color = TransitComplementary, fontSize = if (web) 27.sp else 20.sp, fontWeight = FontWeight.Bold)
             if (!web && summary != null) Text(summary, color = TransitMain, fontSize = 12.sp)
         }
         if (web && summary != null) Text(summary, color = TransitMain, fontWeight = FontWeight.Bold)
         if (failed) {
-            Text(if (stats.isEmpty()) "Couldn’t load achievements" else "Couldn’t refresh achievements", color = TransitComplementary)
-            TextButton(onClick = retry) { Text("Retry") }
+            Text(stringResource(if (stats.isEmpty()) Res.string.achievements_load_failed else Res.string.achievements_refresh_failed), color = TransitComplementary)
+            TextButton(onClick = retry) { Text(stringResource(Res.string.action_retry)) }
         } else if (earned == null) {
-            Text("Loading achievements…", color = TransitComplementary)
+            Text(stringResource(Res.string.achievements_loading), color = TransitComplementary)
         }
         if (visibleBadges.isNotEmpty()) BoxWithConstraints(Modifier.fillMaxWidth()) {
             val gap = if (web) 10.dp else PhoneSectionSpacing
@@ -120,7 +130,7 @@ private fun AchievementCollection(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                         for (badge in badges) {
                             AchievementBadge(badge, badge.id in earned.orEmpty() || (wildEarned && badge == Badge.WildMode), web, selected == badge,
-                                stats[badge.id]?.detail() ?: ProfileAchievement.Unavailable,
+                                achievementDetail(stats[badge.id]),
                                 onToggle = { selected = if (selected == badge) null else badge },
                                 onDismiss = { selected = null }, modifier = Modifier.weight(1f))
                         }
@@ -144,6 +154,7 @@ private fun AchievementBadge(
     val open = disclosure?.let { it.anchor?.id == badge.id } ?: expanded
     val style = if (web) Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFFF1F5F3))
         else Modifier
+    val textBadgeState = stringResource(if (isEarned) Res.string.badge_earned else Res.string.badge_locked)
     val toggleDetails = {
         if (disclosure == null) onToggle()
         else disclosure.anchor = if (open) null else WebBadgeAnchor(badge.id, labelBounds, detail, trigger)
@@ -158,7 +169,7 @@ private fun AchievementBadge(
         )
     }
     Column(modifier.then(style).focusRequester(trigger).then(interaction)
-        .semantics { stateDescription = if (isEarned) "Earned" else "Locked" }
+        .semantics { stateDescription = textBadgeState }
         .padding(vertical = if (web) 8.dp else 0.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Image(painterResource(if (isEarned) badge.active else badge.locked), null,
@@ -166,7 +177,7 @@ private fun AchievementBadge(
         if (web) Spacer(Modifier.height(10.dp))
         else if (badge == Badge.WildMode) Spacer(Modifier.height(4.dp))
         Box(Modifier.onGloballyPositioned { labelBounds = it.boundsInWindow() }, contentAlignment = Alignment.Center) {
-            Text(badge.label,
+            Text(stringResource(badge.label),
                 color = TransitComplementary,
                 fontSize = if (web) 14.sp else 12.sp, lineHeight = 17.sp,
                 fontWeight = if (web) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center)

@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp padding and vertical spacing for the missing-trip recovery view.
 private val UnavailableTripPadding = 24.dp
@@ -40,15 +42,13 @@ internal fun CurrentTripUnavailableContent(
         verticalArrangement = Arrangement.spacedBy(UnavailableTripSpacing),
     ) {
         Text(
-            text = "Trip unavailable",
+            text = stringResource(Res.string.unavailable_title),
             style = MaterialTheme.typography.headlineSmall,
             color = TransitMain,
         )
 
         Text(
-            text = "This trip was cancelled, removed, or was not " +
-                "restored in the current session. Return to the " +
-                "planner to continue.",
+            text = stringResource(Res.string.unavailable_body),
             style = MaterialTheme.typography.bodyLarge,
             color = TransitMain,
         )
@@ -58,7 +58,7 @@ internal fun CurrentTripUnavailableContent(
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("Return to planner")
+            Text(stringResource(Res.string.unavailable_return))
         }
     }
 }

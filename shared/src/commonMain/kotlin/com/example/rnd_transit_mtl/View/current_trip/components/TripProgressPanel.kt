@@ -29,6 +29,9 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.boundedTripProgress
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.formatDemoDistanceKm
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.tripProgressPercentage
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 /**
  * Stateless status card and yellow progress footer.
@@ -62,28 +65,31 @@ fun TripProgressPanel(
 
     val boundedProgress = boundedTripProgress(progress)
     val percentage = tripProgressPercentage(boundedProgress)
+    val textProgressFor = stringResource(Res.string.progress_demo_for, tripTitle)
+    val textPercent = stringResource(Res.string.percent_value, percentage)
+    val textRate = stringResource(Res.string.progress_rate_trip)
     val canOpenReview = boundedProgress == 1f &&
         actionsEnabled && onCompletedClick != null
     val remainingDistanceKm =
         distanceKm * (1f - boundedProgress).toDouble()
 
-    val formattedRemaining =
-        formatDemoDistanceKm(remainingDistanceKm)
+    val units = LocalDistanceFormat.current
+    val formattedRemaining = units.distanceNumber(remainingDistanceKm, decimals = 2)
 
     val remainingText = if (
         boundedProgress < 1f &&
         remainingDistanceKm > 0.0 &&
         formattedRemaining == "0.00"
     ) {
-        "<0.01 km"
+        "<0.01 ${units.distanceSymbol}"
     } else {
-        "$formattedRemaining km"
+        "$formattedRemaining ${units.distanceSymbol}"
     }
 
     val status = statusText ?: when (boundedProgress) {
-        0f -> "Ready at the start"
-        1f -> "Demo destination reached"
-        else -> "Following the mock route"
+        0f -> stringResource(Res.string.progress_ready)
+        1f -> stringResource(Res.string.progress_reached)
+        else -> stringResource(Res.string.progress_following)
     }
 
     Column(
@@ -110,7 +116,7 @@ fun TripProgressPanel(
             )
 
             Text(
-                text = "$remainingText demo distance remaining",
+                text = stringResource(Res.string.progress_remaining, remainingText),
                 style = MaterialTheme.typography.titleMedium,
                 color = TransitWhite
             )
@@ -133,7 +139,7 @@ fun TripProgressPanel(
                 .then(
                     if (canOpenReview) {
                         Modifier.clickable(
-                            onClickLabel = "Rate your trip",
+                            onClickLabel = textRate,
                             onClick = { onCompletedClick?.invoke() }
                         )
                     } else {
@@ -141,9 +147,8 @@ fun TripProgressPanel(
                     }
                 )
                 .semantics {
-                    contentDescription =
-                        "Demo progress for $tripTitle"
-                    stateDescription = "$percentage percent"
+                    contentDescription = textProgressFor
+                    stateDescription = textPercent
                     progressBarRangeInfo = ProgressBarRangeInfo(
                         current = boundedProgress,
                         range = 0f..1f
@@ -165,7 +170,7 @@ fun TripProgressPanel(
              */
             Text(
                 text = if (boundedProgress == 1f && onCompletedClick != null) {
-                    "100% · Rate your trip"
+                    stringResource(Res.string.progress_rate_complete)
                 } else {
                     "$percentage%"
                 },

@@ -19,6 +19,8 @@ import com.example.rnd_transit_mtl.state.debug.LocalDebugModeState
 import com.example.rnd_transit_mtl.state.trip.ActiveTripState
 import com.example.rnd_transit_mtl.state.trip.LocalTripsStore
 import com.example.rnd_transit_mtl.state.trip.TRIP_SIMULATION_DURATION_MILLIS
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /** Runs the shared debug playback from Compass without switching to Map. */
 @Composable
@@ -40,7 +42,7 @@ internal fun ActiveCompassScreen(
         activeTrip = active.trip,
         onOpenMap = onOpenMap,
         simulatedPosition = playback?.position,
-        simulationActionLabel = playback?.actionLabel ?: "Simulate trip",
+        simulationActionLabel = playback?.actionLabel ?: stringResource(Res.string.compass_simulate_trip),
         onToggleSimulation = playback?.onToggle,
     )
 }
@@ -86,7 +88,7 @@ internal fun rememberCompassSimulation(
     )
     return CompassSimulation(
         position = geometry.pointAt(progress),
-        actionLabel = if (playing) "Pause simulation" else "Simulate trip",
+        actionLabel = stringResource(if (playing) Res.string.compass_pause_simulation else Res.string.compass_simulate_trip),
         onToggle = if (isDestinationActive) ({ playing = !playing }) else null,
     )
 }

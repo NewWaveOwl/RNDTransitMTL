@@ -17,6 +17,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.media.ReviewImage
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.media.ReviewImageLink
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.ratings.RatingStarsDisplay
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * Stateless saved-feedback presentation for expanded cards and details.
@@ -40,49 +42,49 @@ fun TripReviewSummary(
     ) {
         if (review == null) {
             Text(
-                text = "Not reviewed",
+                text = stringResource(Res.string.history_not_reviewed),
                 style = MaterialTheme.typography.titleMedium,
                 color = TransitWhite
             )
 
             Text(
-                text = "No feedback has been saved for this trip.",
+                text = stringResource(Res.string.summary_no_feedback),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TransitWhite
             )
         } else {
             if (includeOverall) {
                 RatingStarsDisplay(
-                    label = "Overall experience",
+                    label = stringResource(Res.string.review_overall),
                     rating = review.overall,
                     prominent = true
                 )
             }
 
             RatingStarsDisplay(
-                label = "Quality",
+                label = stringResource(Res.string.review_quality),
                 rating = review.quality
             )
 
             RatingStarsDisplay(
-                label = "How interesting",
+                label = stringResource(Res.string.review_interesting),
                 rating = review.interesting
             )
 
             RatingStarsDisplay(
-                label = "Fun",
+                label = stringResource(Res.string.review_fun),
                 rating = review.`fun`
             )
 
             Text(
-                text = "Comment",
+                text = stringResource(Res.string.summary_comment),
                 style = MaterialTheme.typography.labelLarge,
                 color = TransitWhite
             )
 
             Text(
                 text = if (review.comment.isBlank()) {
-                    "No written comment."
+                    stringResource(Res.string.summary_no_comment)
                 } else {
                     "“${review.comment}”"
                 },
@@ -92,7 +94,7 @@ fun TripReviewSummary(
 
             if (review.imageUrl.isNotBlank()) {
                 Text(
-                    text = "Review photo",
+                    text = stringResource(Res.string.summary_review_photo),
                     style = MaterialTheme.typography.labelLarge,
                     color = TransitWhite
                 )

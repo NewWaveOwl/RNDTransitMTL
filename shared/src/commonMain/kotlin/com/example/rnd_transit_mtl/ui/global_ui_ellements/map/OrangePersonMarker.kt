@@ -19,6 +19,8 @@ import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.ic_google_demo_directions_walk
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 /**
  * A recognizable orange walking person on a contrasting circular badge.
@@ -32,7 +34,7 @@ import rnd_transit_mtl.shared.generated.resources.ic_google_demo_directions_walk
 @Composable
 fun OrangePersonMarker(
     modifier: Modifier = Modifier,
-    description: String? = "Adventurer on the map"
+    description: String? = stringResource(Res.string.marker_adventurer)
 ) {
     val accessibilityModifier = if (description == null) {
         Modifier

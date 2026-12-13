@@ -77,6 +77,8 @@ import kotlin.math.roundToInt
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.Res
 import rnd_transit_mtl.shared.generated.resources.map_sample
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — widths/padding in dp; fractions and reference coordinates keep the sheet responsive.
 // Sheet stops live in PlannerSheetGeometry.kt; drag-handle size lives in components/PlannerSheetDragHandle.kt.
@@ -166,7 +168,7 @@ internal fun MainPlannerContent(
     onMapViewportReady: (TripGenerationBounds) -> Unit = {},
     onControlsHidden: () -> Unit = {},
     initialSheetPosition: PlannerSheetPosition = PlannerSheetPosition.Main,
-    origin: TripPoint? = TripPoint("Current location", 0.5f, 0.35f),
+    origin: TripPoint? = TripPoint(stringResource(Res.string.origin_current_location), 0.5f, 0.35f),
     onEditOrigin: () -> Unit = {},
     liveOrigin: Place? = null,
     originIsManual: Boolean = true,
@@ -340,7 +342,7 @@ internal fun MainPlannerContent(
             PlannerOriginOverlay(
                 visible = roomForMapControls,
                 scale = scale,
-                originValue = liveOrigin?.label ?: origin?.label ?: "Search a place or address",
+                originValue = liveOrigin?.label ?: origin?.label ?: stringResource(Res.string.fallback_search_place),
                 originStatus = originStatus,
                 enabled = enabled && showMapControls,
                 onEditOrigin = onEditOrigin,

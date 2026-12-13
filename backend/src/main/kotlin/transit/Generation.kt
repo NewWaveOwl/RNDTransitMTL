@@ -550,7 +550,7 @@ internal class Generator(private val routes: List<JsonElement>, private val zone
         "travelTimeSeconds" to travel,
         "orientationBufferSeconds" to buffer,
         "walkingPreference" to input.pace,
-        "walkingSpeedKmh" to walkingSpeeds.getValue(input.pace),
+        "walkingSpeedKmh" to input.walkingSpeedKmh,
         "departure" to start.toString(),
         "attempts" to attempts,
         "otp" to JsonObject(

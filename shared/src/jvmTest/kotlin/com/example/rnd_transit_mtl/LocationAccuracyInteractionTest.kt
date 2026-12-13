@@ -10,7 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.example.rnd_transit_mtl.View.current_trip.ActiveMapContent
 import com.example.rnd_transit_mtl.View.current_trip.TripLocationState
 import com.example.rnd_transit_mtl.View.main.MainPlannerContent
-import com.example.rnd_transit_mtl.View.settings.SettingsContent
+import com.example.rnd_transit_mtl.View.settings.SettingsContent.SettingsContent
 import com.example.rnd_transit_mtl.ViewModels.Settings.SettingsUIState
 import com.example.rnd_transit_mtl.data.location.*
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
@@ -79,7 +79,7 @@ class LocationAccuracyInteractionTest {
         location.accuracyMonitor.receive(location.fix)
         Host(location) {
             SettingsContent(
-                SettingsUIState(username = "Walker"), "", {}, {}, {}, {}, {},
+                SettingsUIState(username = "Walker"), "", {}, {}, {}, {}, {}, {},
                 shakeToOpenCompass = true,
                 onShakeToOpenCompassChange = {},
             )

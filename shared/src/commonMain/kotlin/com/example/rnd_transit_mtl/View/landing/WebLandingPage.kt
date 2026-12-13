@@ -29,6 +29,7 @@ import com.example.rnd_transit_mtl.ui.theme.*
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun WebEntryHeader(action: String, onAction: () -> Unit, enabled: Boolean = true) {
@@ -38,7 +39,7 @@ internal fun WebEntryHeader(action: String, onAction: () -> Unit, enabled: Boole
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Image(painterResource(Res.drawable.web_vector_brand), "RND Transit logo",
+            Image(painterResource(Res.drawable.web_vector_brand), stringResource(Res.string.nav_rnd_transit_logo),
                 Modifier.size(48.dp).clickable(onClick = rememberDebugLogoClick()))
             Text("RND Transit", color = TransitWhite, fontWeight = FontWeight.Bold, fontSize = 21.sp)
         }
@@ -51,7 +52,7 @@ internal fun WebEntryHeader(action: String, onAction: () -> Unit, enabled: Boole
 @Composable
 internal fun WebLandingPage(onSignIn: () -> Unit, onContinueAsGuest: () -> Unit) {
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
-        WebEntryHeader("Sign in", onSignIn)
+        WebEntryHeader(stringResource(Res.string.settings_sign_in), onSignIn)
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 860.dp
             val heroHeight = (maxHeight - 128.dp).coerceIn(430.dp, 780.dp)
@@ -87,20 +88,20 @@ private fun LandingIntro(wide: Boolean, onContinueAsGuest: () -> Unit, modifier:
         verticalArrangement = Arrangement.Center,
     ) {
         Text(buildAnnotatedString {
-            append("Explore\n")
+            append(stringResource(Res.string.landing_explore) + "\n")
             withStyle(SpanStyle(color = TransitSelected)) { append("Montréal.") }
         }, color = TransitWhite, fontWeight = FontWeight.Bold,
             fontSize = if (wide) 68.sp else 48.sp, lineHeight = if (wide) 72.sp else 52.sp,
             modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(20.dp))
-        Text("Choose how much time you have and how you want to travel. We’ll find you a surprise destination.",
+        Text(stringResource(Res.string.landing_pitch),
             Modifier.widthIn(max = 415.dp), color = TransitWhite, fontSize = 19.sp, lineHeight = 28.sp)
         Spacer(Modifier.height(30.dp))
         Button(
             onClick = onContinueAsGuest,
             colors = ButtonDefaults.buttonColors(containerColor = TransitMain, contentColor = TransitWhite),
         ) {
-            Text("Continue as guest")
+            Text(stringResource(Res.string.auth_continue_guest))
         }
     }
 }
@@ -111,7 +112,7 @@ internal fun WebRouteArtwork(modifier: Modifier = Modifier) {
     Box(modifier.clipToBounds().background(TransitWhite)) {
         Image(painterResource(Res.drawable.web_montreal_schematic), null, Modifier.matchParentSize(),
             contentScale = ContentScale.Crop)
-        Text("Montréal · Illustrative route",
+        Text(stringResource(Res.string.landing_illustrative),
             modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
                 .background(TransitWhite, CircleShape).padding(horizontal = 12.dp, vertical = 4.dp),
             fontSize = 12.sp, lineHeight = 16.sp, color = TransitComplementary)
@@ -119,11 +120,11 @@ internal fun WebRouteArtwork(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MapGuide(modifier: Modifier) = ModeGuide("Map", "See the route before you set out.",
+private fun MapGuide(modifier: Modifier) = ModeGuide(stringResource(Res.string.nav_map), stringResource(Res.string.landing_map_guide),
     Res.drawable.web_vector_map, modifier)
 
 @Composable
-private fun CompassGuide(modifier: Modifier) = ModeGuide("Compass", "Follow the arrow to discover where you’re going.",
+private fun CompassGuide(modifier: Modifier) = ModeGuide(stringResource(Res.string.title_compass), stringResource(Res.string.landing_compass_guide),
     Res.drawable.web_vector_compass, modifier)
 
 @Composable

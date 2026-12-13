@@ -1,5 +1,8 @@
 package com.example.rnd_transit_mtl
 
+import com.example.rnd_transit_mtl.data.preferences.applyAccountPreferences
+import com.example.rnd_transit_mtl.data.preferences.LocalPendingPreferences
+import com.example.rnd_transit_mtl.data.preferences.PendingPreferences
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
 import com.example.rnd_transit_mtl.data.trips.AchievementRepository
 import com.example.rnd_transit_mtl.data.trips.FIRST_WILD_MODE_BADGE
@@ -105,6 +108,8 @@ import com.example.rnd_transit_mtl.state.trip.SessionTripsStores
 import com.example.rnd_transit_mtl.state.user.LocalNicknameSession
 import com.example.rnd_transit_mtl.state.user.appNicknameSession
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.LocalSharedTransitMapHost
+import com.example.rnd_transit_mtl.ui.language.ProvideAppLanguage
+import com.example.rnd_transit_mtl.ui.language.LanguagePreference
 import com.example.rnd_transit_mtl.ui.theme.RNDTransitTheme
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.debug.DebugModeDialog
 import kotlinx.coroutines.CancellationException
@@ -113,6 +118,13 @@ import com.example.rnd_transit_mtl.data.accounts.AccountRepository
 import com.example.rnd_transit_mtl.data.accounts.LocalAccountRepository
 import com.example.rnd_transit_mtl.state.refresh.rememberInactivityRefresh
 import com.example.rnd_transit_mtl.ui.global_ui_ellements.refresh.InactivityRefreshFeedback
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.StringResource
+import com.example.rnd_transit_mtl.ui.units.DistanceUnitPreference
+import com.example.rnd_transit_mtl.data.preferences.LocalPaceSpeeds
+import com.example.rnd_transit_mtl.data.preferences.PaceSpeedPreference
+import com.example.rnd_transit_mtl.ui.units.ProvideDistanceUnit
 
 private data class TransportData(
     val types: List<TransportType>,
@@ -163,6 +175,9 @@ internal fun App(
     val backendGenerator = rememberBackendTripGenerator(generationEndpoint, generationRequiresAuth)
     val debugMode = rememberSaveable(saver = DebugModeState.Saver) { DebugModeState() }
     val compassShake = remember { CompassShakePreference() }
+    // Built before any text is composed: it applies the saved language.
+    val language = remember { LanguagePreference() }
+    val distanceUnit = remember { DistanceUnitPreference() }
     val compassSound = remember { CompassSoundPreference() }
     val playCompassSound = if (compassSound.enabled) rememberCompassSound() else ({})
 
@@ -280,7 +295,7 @@ internal fun App(
         mutableStateOf(identity)
     }
 
-    RNDTransitTheme {
+    ProvideAppLanguage(language) { ProvideDistanceUnit(distanceUnit) { RNDTransitTheme {
         key(identity) {
             val backStack = rememberNavBackStack(
                 backStackConfig,
@@ -289,6 +304,17 @@ internal fun App(
             val navigator = remember(backStack) {
                 Navigator(backStack)
             }
+            // Speeds, unit, language and unsynced preferences belong to this account (or the guest).
+            // While the session is still being restored, the last values used on this device stay.
+            val sessionKnown = accountSession.value != AccountSession.Restoring
+            LaunchedEffect(identity, sessionKnown) {
+                if (sessionKnown) {
+                    distanceUnit.useOwner(identity)
+                    language.useOwner(identity)
+                }
+            }
+            val paceSpeeds = remember(identity) { PaceSpeedPreference(identity) }
+            val pendingPreferences = remember(identity) { PendingPreferences(identity) }
             val tripsStore = remember(sessionStores, identity) {
                 if (identity == "guest") guestStore else sessionStores.forIdentity(identity, activeTripStorage)
             }
@@ -393,7 +419,7 @@ internal fun App(
                         trips.completedTrips.map { it.id } + trips.cancelledTrips.map { it.id }
                 }.collect { viewModel.onTripsChanged() }
             }
-            var transferStatus by remember(owner) { mutableStateOf<String?>(null) }
+            var transferStatus by remember(owner) { mutableStateOf<StringResource?>(null) }
             var transferRetry by remember(owner) { mutableStateOf(0) }
             val signedIn = accountSession.value as? AccountSession.SignedIn
             LaunchedEffect(signedIn, cloudTrips, transferRetry) {
@@ -402,7 +428,7 @@ internal fun App(
                 while (true) {
                     val transferred = tryCloudAction {
                         val pending = guestTransfers.forAccount(signedIn, guestStore)
-                        if (pending.isNotEmpty()) transferStatus = "Transferring your guest trips and reviews…"
+                        if (pending.isNotEmpty()) transferStatus = Res.string.app_transferring
                         for (transfer in pending) {
                             cloudTrips.importGuestTrips(transfer)
                             guestTransfers.acknowledge(transfer)
@@ -412,7 +438,7 @@ internal fun App(
                         transferStatus = null
                         break
                     }
-                    transferStatus = "Your guest saves are on this device. Transfer will retry automatically."
+                    transferStatus = Res.string.app_transfer_retry
                     delay(retryDelay)
                     retryDelay = (retryDelay * 2).coerceAtMost(30_000L)
                 }
@@ -435,6 +461,12 @@ internal fun App(
             LaunchedEffect(accountRepository) {
                 try {
                     accountRepository?.ensureAccount()
+                    // The account's unit, language and speeds replace this device's, once per
+                    // sign-in so later refreshes don't undo unsaved changes. Preferences
+                    // whose save failed on this device win until a save succeeds.
+                    accountRepository?.loadedAccount?.value?.let { loaded ->
+                        applyAccountPreferences(loaded.preferences, pendingPreferences, distanceUnit, language, paceSpeeds)
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -458,6 +490,8 @@ internal fun App(
             val compassFeedback = remember(tripsStore, feedbackTripId) { feedbackTripId?.let(::CompassTripFeedback) }
             CompositionLocalProvider(
                 LocalCompassSoundPreference provides compassSound,
+                LocalPaceSpeeds provides paceSpeeds,
+                LocalPendingPreferences provides pendingPreferences.takeIf { identity != "guest" },
                 LocalCompassSound provides playCompassSound,
                 LocalCompassTripFeedback provides compassFeedback,
                 LocalDebugModeState provides debugMode,
@@ -502,19 +536,19 @@ internal fun App(
                     if (onCompassTripHeading != null && !exchangeConfirmed) {
                         androidx.compose.material3.AlertDialog(
                             onDismissRequest = { onCompassTripHeading(null) },
-                            title = { Text("Continue with CompassRemote?") },
+                            title = { Text(stringResource(Res.string.compassremote_title)) },
                             text = {
-                                Text(if (tripsStore.activeTrip == null) {
-                                    "Start a randomized trip and share the first compass heading with CompassRemote."
+                                Text(stringResource(if (tripsStore.activeTrip == null) {
+                                    Res.string.compassremote_start_trip
                                 } else {
-                                    "Keep your current trip and share the first compass heading with CompassRemote."
-                                })
+                                    Res.string.compassremote_keep_trip
+                                }))
                             },
                             confirmButton = {
-                                TextButton(onClick = { exchangeConfirmed = true }) { Text("Continue") }
+                                TextButton(onClick = { exchangeConfirmed = true }) { Text(stringResource(Res.string.action_continue)) }
                             },
                             dismissButton = {
-                                TextButton(onClick = { onCompassTripHeading(null) }) { Text("Cancel") }
+                                TextButton(onClick = { onCompassTripHeading(null) }) { Text(stringResource(Res.string.action_cancel)) }
                             },
                         )
                     }
@@ -586,28 +620,28 @@ internal fun App(
                                     action = {
                                         TextButton(onClick = {
                                             if (failedHandoffTrip == tripsStore.activeTrip?.id) failedHandoffTrip = null
-                                        }) { Text("Retry") }
+                                        }) { Text(stringResource(Res.string.action_retry)) }
                                     },
                                 ) {
-                                    Text("Couldn't save this trip for CompassRemote. The trip is still open.")
+                                    Text(stringResource(Res.string.compassremote_save_failed))
                                 }
                             } else if (guestStatus != null) {
                                 Snackbar(
                                     modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
-                                        TextButton(onClick = { transferRetry++ }) { Text("Retry") }
+                                        TextButton(onClick = { transferRetry++ }) { Text(stringResource(Res.string.action_retry)) }
                                     }
                                 ) {
-                                    Text(guestStatus)
+                                    Text(stringResource(guestStatus))
                                 }
                             } else if (cloudTrips != null && pending.isNotEmpty() && saveFailed) {
                                 Snackbar(
                                     modifier = Modifier.align(Alignment.BottomCenter).aboveNavigationBar().padding(12.dp),
                                     action = {
-                                        TextButton(onClick = { retry++ }) { Text("Retry") }
+                                        TextButton(onClick = { retry++ }) { Text(stringResource(Res.string.action_retry)) }
                                     }
                                 ) {
-                                    Text("Trip saved on this device. Cloud sync failed.")
+                                    Text(stringResource(Res.string.app_sync_failed))
                                 }
                             }
                         }
@@ -630,7 +664,7 @@ internal fun App(
                 DebugModeDialog(debugMode)
             }
         }
-    }
+    } } }
 }
 
 /** Hosts the parked shared map alongside the session-restoring indicator or authentication screen. */
@@ -653,7 +687,7 @@ private fun AppSessionGate(
                     if (showLogin) {
                         val authState by authViewModel.state.collectAsStateWithLifecycle()
                         Column(Modifier.fillMaxSize()) {
-                            WebEntryHeader("Back", onAction = { showLogin = false }, enabled = !authState.submitting)
+                            WebEntryHeader(stringResource(Res.string.nav_back), onAction = { showLogin = false }, enabled = !authState.submitting)
                             Box(Modifier.fillMaxWidth().weight(1f)) {
                                 AuthScreen(authViewModel, onContinueAsGuest = onContinueAsGuest)
                             }

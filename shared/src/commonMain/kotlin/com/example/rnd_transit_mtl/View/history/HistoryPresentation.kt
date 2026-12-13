@@ -3,12 +3,17 @@ package com.example.rnd_transit_mtl.View.history
 import com.example.rnd_transit_mtl.model.trip.Trip
 import kotlin.time.Instant
 import com.example.rnd_transit_mtl.model.trip.TripStatus
+import androidx.compose.runtime.Composable
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.displayLabel
 
-enum class TripHistoryFilter(val label: String) {
-    ALL("All"),
-    REVIEWED("Reviewed"),
-    NOT_REVIEWED("Not reviewed"),
-    CANCELLED("Cancelled")
+enum class TripHistoryFilter(val label: StringResource) {
+    ALL(Res.string.history_filter_all),
+    REVIEWED(Res.string.history_reviewed),
+    NOT_REVIEWED(Res.string.history_not_reviewed),
+    CANCELLED(Res.string.history_cancelled)
 }
 
 /**
@@ -47,13 +52,15 @@ internal fun formatTripTimestampUtc(epochMillis: Long): String =
         .replace('T', ' ')
         .removeSuffix("Z") + " UTC"
 
+@Composable
 internal fun tripTransportSummary(trip: Trip): String =
-    trip.selectedTransports.joinToString { it.label }
+    trip.selectedTransports.map { it.displayLabel() }.joinToString()
 
+@Composable
 internal fun tripRouteSummary(trip: Trip): String {
-    if (trip.selectedRoutes.isEmpty()) return "No routes selected"
+    if (trip.selectedRoutes.isEmpty()) return stringResource(Res.string.history_no_routes)
 
-    return trip.selectedRoutes.joinToString { route ->
+    return trip.selectedRoutes.map { route ->
         val transport = trip.selectedTransports.firstOrNull {
             it.id == route.transportTypeId
         }
@@ -61,9 +68,9 @@ internal fun tripRouteSummary(trip: Trip): String {
         if (transport == null) {
             route.label
         } else {
-            "${transport.label}: ${route.label}"
+            "${transport.displayLabel()}: ${route.label}"
         }
-    }
+    }.joinToString()
 }
 
 /**

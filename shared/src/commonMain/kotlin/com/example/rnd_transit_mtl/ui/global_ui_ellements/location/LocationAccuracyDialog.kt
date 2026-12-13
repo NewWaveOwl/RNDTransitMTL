@@ -26,6 +26,10 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import org.jetbrains.compose.resources.pluralStringResource
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 
 // Layout settings — dp dialog scroll height limit, section spacing, and button height.
 private val LocationDialogMaxContentHeight = 420.dp
@@ -52,7 +56,7 @@ internal fun LocationAccuracyDialog(
         containerColor = TransitWhite,
         titleContentColor = TransitComplementary,
         textContentColor = TransitComplementary,
-        title = { Text("Improve location accuracy", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(Res.string.loc_improve), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 Modifier
@@ -61,48 +65,39 @@ internal fun LocationAccuracyDialog(
                 verticalArrangement = Arrangement.spacedBy(LocationDialogSectionSpacing),
             ) {
                 if (state == null) {
-                    Text("Live location controls are available in the Android app.")
+                    Text(stringResource(Res.string.loc_android_only))
                 } else {
                     LocationDiagnosticsSummary(state)
                     if (state.permission != LocationPermissionLevel.Precise) {
-                        Text("In app settings, choose Permissions, then Location, and enable Use precise location.")
+                        Text(stringResource(Res.string.loc_app_settings_body))
                         TransitOutlineButton(
-                            "Open app settings",
+                            stringResource(Res.string.loc_open_app_settings),
                             onClick = { settingsFailed = !location.openAppLocationSettings() },
                             height = LocationDialogButtonHeight,
                             fontSize = 14.sp,
                         )
                     }
-                    Text(
-                        "In device location settings, turn on Location and Location Accuracy when available. " +
-                            "Wi-Fi and mobile signals can help your phone locate you.",
-                    )
+                    Text(stringResource(Res.string.loc_device_body))
                     TransitOutlineButton(
-                        "Open location settings",
+                        stringResource(Res.string.loc_open_location_settings),
                         onClick = { settingsFailed = !location.openDeviceLocationSettings() },
                         height = LocationDialogButtonHeight,
                         fontSize = 14.sp,
                     )
                     if (settingsFailed) {
-                        Text("Couldn't open settings. Open your phone's Settings app and choose Location.")
+                        Text(stringResource(Res.string.loc_settings_failed_long))
                     }
-                    Text(
-                        "For a clearer signal, move outside or away from tall buildings. " +
-                            "Your yellow circle shows the uncertainty around your position.",
-                    )
+                    Text(stringResource(Res.string.loc_signal_body))
                     TextButton(onClick = { headingHelp = !headingHelp }) {
-                        Text(if (headingHelp) "Hide direction help" else "Direction looks wrong?", color = TransitMain)
+                        Text(stringResource(if (headingHelp) Res.string.loc_hide_direction_help else Res.string.loc_direction_wrong), color = TransitMain)
                     }
                     if (headingHelp) {
-                        Text(
-                            "Away from metal and magnets, gently move your phone in a figure eight a few times to help calibrate its compass. " +
-                                "This helps the direction it points; GPS and network signals determine your position.",
-                        )
+                        Text(stringResource(Res.string.loc_heading_body))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done", color = TransitMain) } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_done), color = TransitMain) } },
     )
 }
 
@@ -112,26 +107,35 @@ private fun LocationDiagnosticsSummary(state: LocationAccuracyState) {
     Column(verticalArrangement = Arrangement.spacedBy(LocationDialogReadingSpacing)) {
         Text(locationPermissionLabel(state), fontWeight = FontWeight.Bold)
         Text(
-            "Device location: " + when (state.locationEnabled) {
-                true -> "On"
-                false -> "Off"
-                null -> "Checking"
-            },
-        )
-        Text(
-            "Estimated accuracy: " + (
-                state.accuracyMeters?.let {
-                    "about ${it.coerceAtMost(Int.MAX_VALUE.toDouble()).roundToInt()} m"
-                } ?: "Waiting for a reading"
+            stringResource(
+                Res.string.loc_device_location,
+                stringResource(
+                    when (state.locationEnabled) {
+                        true -> Res.string.loc_on
+                        false -> Res.string.loc_off
+                        null -> Res.string.loc_checking
+                    }
+                ),
             ),
         )
         Text(
-            "Last reading: " + when (val age = state.readingAgeSeconds) {
-                null -> "No reading yet"
-                0L -> "Just now"
-                in 1L..59L -> "$age seconds ago"
-                else -> "${age / 60L} minutes ago"
-            },
+            stringResource(
+                Res.string.loc_estimated_accuracy,
+                state.accuracyMeters?.let {
+                    stringResource(Res.string.loc_about_distance, LocalDistanceFormat.current.shortDistance(it.coerceAtMost(Int.MAX_VALUE.toDouble())))
+                } ?: stringResource(Res.string.loc_waiting_reading),
+            ),
+        )
+        Text(
+            stringResource(
+                Res.string.loc_last_reading,
+                when (val age = state.readingAgeSeconds) {
+                    null -> stringResource(Res.string.loc_no_reading)
+                    0L -> stringResource(Res.string.loc_just_now)
+                    in 1L..59L -> pluralStringResource(Res.plurals.loc_seconds_ago, age.toInt(), age.toInt())
+                    else -> (age / 60L).toInt().let { pluralStringResource(Res.plurals.loc_minutes_ago, it, it) }
+                },
+            ),
         )
     }
 }
@@ -142,10 +146,15 @@ private fun LocationDiagnosticsSummary(state: LocationAccuracyState) {
  * @param state Current location-accuracy snapshot.
  * @return Human-readable permission description.
  */
-internal fun locationPermissionLabel(state: LocationAccuracyState): String =
-    "Location permission: " + when (state.permission) {
-        LocationPermissionLevel.Precise -> "Precise"
-        LocationPermissionLevel.Approximate -> "Approximate"
-        LocationPermissionLevel.Denied -> "Not allowed"
-        LocationPermissionLevel.Unknown -> "Checking"
-    }
+@Composable
+internal fun locationPermissionLabel(state: LocationAccuracyState): String = stringResource(
+    Res.string.loc_permission,
+    stringResource(
+        when (state.permission) {
+            LocationPermissionLevel.Precise -> Res.string.loc_precise
+            LocationPermissionLevel.Approximate -> Res.string.loc_approximate
+            LocationPermissionLevel.Denied -> Res.string.loc_not_allowed
+            LocationPermissionLevel.Unknown -> Res.string.loc_checking
+        }
+    ),
+)

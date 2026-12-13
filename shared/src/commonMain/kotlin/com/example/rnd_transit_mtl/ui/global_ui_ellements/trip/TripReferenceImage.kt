@@ -15,6 +15,8 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — aspect ratio and dp corner radius for the trip reference image frame.
 private const val ReferenceImageAspectRatio = 16f / 9f
@@ -47,27 +49,26 @@ fun TripReferenceImage(
         if (LocalInspectionMode.current) {
             TripReferenceImageStatus(
                 isLoading = false,
-                message = "Trip reference image preview",
+                message = stringResource(Res.string.image_reference_preview),
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
             SubcomposeAsyncImage(
                 model = imageUrl,
-                contentDescription = "Reference image for $tripTitle",
+                contentDescription = stringResource(Res.string.image_reference_for, tripTitle),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
                 loading = {
                     TripReferenceImageStatus(
                         isLoading = true,
-                        message = "Loading reference image…",
+                        message = stringResource(Res.string.image_reference_loading),
                         modifier = Modifier.fillMaxSize(),
                     )
                 },
                 error = {
                     TripReferenceImageStatus(
                         isLoading = false,
-                        message = "Reference image unavailable. " +
-                            "Your trip and mock map are still available.",
+                        message = stringResource(Res.string.image_reference_unavailable),
                         onRetry = { painter.restart() },
                         modifier = Modifier.fillMaxSize(),
                     )

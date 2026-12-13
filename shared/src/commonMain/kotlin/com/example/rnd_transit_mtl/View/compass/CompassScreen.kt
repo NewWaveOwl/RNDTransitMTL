@@ -30,6 +30,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
+import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
+import com.example.rnd_transit_mtl.data.location.browserLocationPermissionHint
+import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
+import com.example.rnd_transit_mtl.data.location.LocationUpdate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlin.math.roundToInt
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,21 +52,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.rnd_transit_mtl.View.main.ProposalButton
 import com.example.rnd_transit_mtl.View.main.TripSearchPanel
 import com.example.rnd_transit_mtl.View.main.WildModeLabel
 import com.example.rnd_transit_mtl.View.main.WildModeRecovery
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassState
-import com.example.rnd_transit_mtl.ViewModels.compass.CompassViewModel
 import com.example.rnd_transit_mtl.ViewModels.compass.compassFreshnessTicks
 import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
 import com.example.rnd_transit_mtl.data.generation.WildExploration
 import com.example.rnd_transit_mtl.data.location.LocalBrowserLocationPermissionHint
-import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
-import com.example.rnd_transit_mtl.data.location.LocationUpdate
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.LocalBrowserPlatform
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
@@ -65,13 +69,14 @@ import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.TransitSelected
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
+import com.example.rnd_transit_mtl.ui.language.joinWithAnd
+import com.example.rnd_transit_mtl.ui.units.LocalDistanceFormat
 import com.example.rnd_transit_mtl.ui.theme.PhonePageInset
 import com.example.rnd_transit_mtl.ui.theme.PhoneSectionSpacing
 import com.example.rnd_transit_mtl.ui.theme.PhoneTouchTarget
-import kotlin.math.roundToInt
 import kotlin.time.Clock
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 // Layout settings — dp padding, spacing, and maximum dial width for the compass presentation.
@@ -114,7 +119,7 @@ internal fun CompassScreen(
     searchError: String? = null,
     onSignIn: (() -> Unit)? = null,
     simulatedPosition: GeoPoint? = null,
-    simulationActionLabel: String = "Simulate trip",
+    simulationActionLabel: String = stringResource(Res.string.compass_simulate_trip),
     onToggleSimulation: (() -> Unit)? = null,
     completedTripAvailable: Boolean = false,
     wildWalkingPreference: String? = null,
@@ -130,7 +135,7 @@ internal fun CompassScreen(
     val showControlsToggle = setControlsVisible != null && !searching
     val latestSimulatedPosition by rememberUpdatedState(simulatedPosition)
     val location = LocalPlannerLocation.current
-    val browserPermissionHint = LocalBrowserLocationPermissionHint.current
+    val browserPermissionHint = browserLocationPermissionHint()
     val deviceSample = if (onReturnHeading != null) headings.collectAsStateWithLifecycle(null) else null
     val sample = deviceSample?.value
     val deviceDegrees = if (deviceSample != null) {
@@ -177,18 +182,18 @@ internal fun CompassScreen(
     } else null
     val distanceMeters = direction?.distanceMeters ?: (state as? CompassState.Arrived)?.distanceMeters
     val status = if (onReturnHeading != null && destination == null) {
-        deviceDegrees?.let { "${it.roundToInt() % 360}°" } ?: "Compass heading is unavailable."
+        deviceDegrees?.let { "${it.roundToInt() % 360}°" } ?: stringResource(Res.string.compass_heading_reading_unavailable)
     } else when (state) {
-        CompassState.NoActiveTrip -> if (completedTripAvailable) "Arrived" else "No active trip"
-        CompassState.WaitingForLocation -> "Waiting for location"
-        CompassState.PermissionRequired -> "Location permission required"
-        CompassState.LocationUnavailable -> "Location unavailable"
-        CompassState.LocationStale -> "Location out of date"
-        CompassState.LowAccuracy -> if (browser) "Low accuracy" else "Waiting for a more accurate location"
-        is CompassState.Arrived -> "Arrived"
+        CompassState.NoActiveTrip -> if (completedTripAvailable) stringResource(Res.string.wild_arrived) else stringResource(Res.string.compass_no_active_trip)
+        CompassState.WaitingForLocation -> stringResource(Res.string.compass_waiting_location)
+        CompassState.PermissionRequired -> stringResource(Res.string.compass_permission_required)
+        CompassState.LocationUnavailable -> stringResource(Res.string.location_unavailable)
+        CompassState.LocationStale -> stringResource(Res.string.compass_location_stale)
+        CompassState.LowAccuracy -> if (browser) stringResource(Res.string.location_low_accuracy) else stringResource(Res.string.compass_waiting_accuracy)
+        is CompassState.Arrived -> stringResource(Res.string.wild_arrived)
         is CompassState.Direction -> when {
-            state.northUp -> "Device heading unavailable"
-            state.lowHeadingAccuracy -> "Low compass accuracy"
+            state.northUp -> stringResource(Res.string.compass_heading_unavailable)
+            state.lowHeadingAccuracy -> stringResource(Res.string.compass_low_accuracy)
             else -> null
         }
     }
@@ -208,19 +213,19 @@ internal fun CompassScreen(
             ) {
                 if (wild) WildModeLabel(28.sp)
                 else Text(
-                    activeTrip?.title ?: if (onReturnHeading != null) "Compass" else "Follow your curiosity",
+                    activeTrip?.title ?: stringResource(if (onReturnHeading != null) Res.string.title_compass else Res.string.compass_follow_curiosity),
                     color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(PhoneSectionSpacing))
                 Text(
                     when {
-                        wildWalkingPreference != null -> "Finding a mystery point"
-                        wildDestination != null -> "Mystery destination"
-                        activeTrip != null -> "Trip · Mystery destination"
-                        completedTripAvailable -> "Trip complete"
-                        searching -> "Compass · Generating a trip"
-                        plannerCompass -> "Compass · Trip preferences set"
-                        else -> "Compass · no active trip"
+                        wildWalkingPreference != null -> stringResource(Res.string.compass_finding_mystery)
+                        wildDestination != null -> stringResource(Res.string.compass_mystery_destination)
+                        activeTrip != null -> stringResource(Res.string.compass_trip_mystery)
+                        completedTripAvailable -> stringResource(Res.string.compass_trip_complete)
+                        searching -> stringResource(Res.string.compass_generating)
+                        plannerCompass -> stringResource(Res.string.compass_preferences_set)
+                        else -> stringResource(Res.string.compass_idle)
                     },
                     color = TransitWhite,
                     fontSize = 14.sp,
@@ -229,7 +234,7 @@ internal fun CompassScreen(
             }
             if (onReturnHeading != null) {
                 CompassAction(
-                    label = "Return to CompassRemote",
+                    label = stringResource(Res.string.compassremote_return),
                     action = {
                         onReturnHeading(
                             deviceSample?.value.freshDegrees(Clock.System.now().toEpochMilliseconds())
@@ -265,18 +270,18 @@ internal fun CompassScreen(
                 Text(status, color = TransitWhite, fontSize = 14.sp)
                 if (state == CompassState.PermissionRequired && browserPermissionHint != null && location != null) {
                     Text(browserPermissionHint, color = TransitWhite, fontSize = 14.sp)
-                    CompassAction("Try current location again", { location.request() }, Modifier)
+                    CompassAction(stringResource(Res.string.fallback_try_location_again), { location.request() }, Modifier)
                 }
             }
             if (distanceMeters != null) {
-                val meters = distanceMeters.roundToInt()
-                if (wildDestination != null) Text("$meters m", color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                val distance = LocalDistanceFormat.current.shortDistance(distanceMeters)
+                if (wildDestination != null) Text(distance, color = TransitWhite, fontSize = 40.sp, fontWeight = FontWeight.Bold)
                 Text(
                     if (wildBearing != null) {
                         val heading = wildBearing.roundToInt() % 360
-                        val cardinal = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[(heading / 45f).roundToInt() % 8]
-                        "Straight-line distance · $cardinal $heading°"
-                    } else if (wildDestination != null) "Straight-line distance" else "Straight-line distance · $meters m",
+                        val cardinal = stringResource(CompassCardinals[(heading / 45f).roundToInt() % 8])
+                        stringResource(Res.string.compass_distance_heading, cardinal, heading)
+                    } else if (wildDestination != null) stringResource(Res.string.compass_distance) else stringResource(Res.string.compass_straight_line_distance, distance),
                     color = TransitWhite, fontSize = 14.sp,
                 )
             }
@@ -284,7 +289,7 @@ internal fun CompassScreen(
                 if (browser) {
                     BrowserCompassPermissionButton(visible = deviceDegrees == null)
                 } else if (location != null && location.fix == null) {
-                    CompassAction("Enable location", { location.request() }, Modifier)
+                    CompassAction(stringResource(Res.string.compass_enable_location), { location.request() }, Modifier)
                 }
             } else if (browser && activeTrip != null) {
                 BrowserCompassPermissionButton(
@@ -292,12 +297,12 @@ internal fun CompassScreen(
                 )
             }
             if (wildDestination != null) {
-                if (wildFromStart) Text("Bearing from starting point", color = TransitWhite, fontSize = 12.sp)
-                Text("Direction only. Follow marked trails.", color = TransitWhite, fontSize = 14.sp)
+                if (wildFromStart) Text(stringResource(Res.string.compass_bearing_from_start), color = TransitWhite, fontSize = 12.sp)
+                Text(stringResource(Res.string.wild_direction_only), color = TransitWhite, fontSize = 14.sp)
             }
             if (showControlsToggle) {
                 CompassAction(
-                    label = if (controlsVisible) "Hide controls" else "Show controls",
+                    label = stringResource(if (controlsVisible) Res.string.compass_hide_controls_short else Res.string.compass_show_controls_short),
                     action = { setControlsVisible(!controlsVisible) },
                     modifier = Modifier,
                 )
@@ -306,7 +311,7 @@ internal fun CompassScreen(
         if (searching && plannedMinutes != null) {
             TripSearchPanel(
                 minutes = plannedMinutes,
-                transportSummary = transportLabels.joinToString(" and "),
+                transportSummary = joinWithAnd(transportLabels),
                 onCancel = onCancelSearch,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
                 wildWalkingPreference = wildWalkingPreference,
@@ -316,13 +321,13 @@ internal fun CompassScreen(
             Column(Modifier.fillMaxWidth().padding(PhonePageInset), verticalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
                 if (controlsVisible) {
                     Row(horizontalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
-                        CompassAction("Back to map", onOpenMap, Modifier.weight(1f))
+                        CompassAction(stringResource(Res.string.compass_back_to_map), onOpenMap, Modifier.weight(1f))
                         if (onToggleSimulation != null) {
                             CompassAction(simulationActionLabel, onToggleSimulation, Modifier.weight(1f))
                         }
                     }
                 }
-                ProposalButton("End exploration", primary = false, onClick = onEndWildMode)
+                ProposalButton(stringResource(Res.string.wild_end_exploration), primary = false, onClick = onEndWildMode)
             }
         } else if (controlsVisible) {
             Column(Modifier.fillMaxWidth().background(TransitMain).padding(PhonePageInset)) {
@@ -330,9 +335,9 @@ internal fun CompassScreen(
                     Column(Modifier.weight(1f)) {
                         Text(
                             when {
-                                activeTrip != null -> "Current trip"
-                                completedTripAvailable -> "Trip complete"
-                                else -> "Plan your next trip"
+                                activeTrip != null -> stringResource(Res.string.title_current_trip)
+                                completedTripAvailable -> stringResource(Res.string.compass_trip_complete)
+                                else -> stringResource(Res.string.compass_plan_next)
                             },
                             color = TransitWhite,
                             fontSize = 18.sp,
@@ -340,10 +345,10 @@ internal fun CompassScreen(
                         )
                         Text(
                             when {
-                                onToggleSimulation != null -> "Mystery destination · Trip simulation"
-                                activeTrip != null -> "Mystery destination"
-                                completedTripAvailable -> "Open the completed trip to continue."
-                                else -> "Set your trip preferences on the map."
+                                onToggleSimulation != null -> stringResource(Res.string.compass_mystery_simulation)
+                                activeTrip != null -> stringResource(Res.string.compass_mystery_destination)
+                                completedTripAvailable -> stringResource(Res.string.compass_open_completed)
+                                else -> stringResource(Res.string.compass_set_preferences)
                             },
                             color = TransitWhite,
                             fontSize = 12.sp,
@@ -354,9 +359,9 @@ internal fun CompassScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(PhoneSectionSpacing)) {
                     CompassAction(
                         label = when {
-                            activeTrip != null -> "Back to map"
-                            completedTripAvailable -> "View completed trip"
-                            else -> "Open map"
+                            activeTrip != null -> stringResource(Res.string.compass_back_to_map)
+                            completedTripAvailable -> stringResource(Res.string.compass_view_completed)
+                            else -> stringResource(Res.string.compass_open_map)
                         },
                         action = onOpenMap,
                         modifier = Modifier.weight(1f),
@@ -369,7 +374,7 @@ internal fun CompassScreen(
                         )
                     } else if (!completedTripAvailable) {
                         CompassAction(
-                            label = if (activeTrip != null) "Finish trip" else "Trip presets",
+                            label = if (activeTrip != null) stringResource(Res.string.trip_finish) else stringResource(Res.string.compass_trip_presets),
                             action = if (activeTrip != null) onFinishTrip else onOpenPresets,
                             modifier = Modifier.weight(1f),
                         )
@@ -380,13 +385,19 @@ internal fun CompassScreen(
     }
 }
 
+/** Eight compass points, clockwise from north. */
+private val CompassCardinals = listOf(
+    Res.string.cardinal_n, Res.string.cardinal_ne, Res.string.cardinal_e, Res.string.cardinal_se,
+    Res.string.cardinal_s, Res.string.cardinal_sw, Res.string.cardinal_w, Res.string.cardinal_nw,
+)
+
 @Composable
 internal fun BrowserCompassPermissionButton(visible: Boolean) {
     val requestPermission = LocalBrowserCompassPermission.current ?: return
     var requested by rememberSaveable { mutableStateOf(false) }
     if (!visible || requested) return
 
-    val label = "Enable device heading"
+    val label = stringResource(Res.string.compass_enable_heading)
     val onClick = {
         requestPermission()
         requested = true
@@ -410,17 +421,17 @@ private fun CompassPlannerActions(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Ready to explore?", color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.compass_ready), color = TransitWhite, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Text(
-            if (transportLabels.isEmpty()) "Choose transport on the map"
-            else "$minutes min · ${transportLabels.joinToString(" + ")} · From your trip preferences",
+            if (transportLabels.isEmpty()) stringResource(Res.string.compass_choose_transport)
+            else stringResource(Res.string.compass_ready_summary, minutes, transportLabels.joinToString(" + ")),
             color = TransitWhite,
             fontSize = 14.sp,
             textAlign = TextAlign.Center,
         )
         if (error != null) Text(error, color = TransitWhite, fontSize = 14.sp, textAlign = TextAlign.Center)
         if (onSignIn != null) {
-            CompassAction(label = "Sign in", action = onSignIn, modifier = Modifier)
+            CompassAction(label = stringResource(Res.string.settings_sign_in), action = onSignIn, modifier = Modifier)
         } else {
             val shape = RoundedCornerShape(16.dp)
             val canGenerate = onGenerate != null && transportLabels.isNotEmpty()
@@ -432,7 +443,7 @@ private fun CompassPlannerActions(
                     .background(Brush.horizontalGradient(listOf(TransitMain, TransitSelected)))
                     .clickable(
                         enabled = canGenerate,
-                        onClickLabel = "Generate compass trip",
+                        onClickLabel = stringResource(Res.string.compass_generate),
                         role = Role.Button,
                         onClick = { onGenerate?.invoke() },
                     )

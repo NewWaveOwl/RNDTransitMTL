@@ -778,6 +778,35 @@ class GenerationTest {
         }
     }
 
+    @Test fun walkAndDashUseTheUsersSavedSpeed()=runBlocking {
+        for((pace,speed) in listOf("Walk" to 5.5,"Dash" to 9.0,"Walk" to 1.0,"Dash" to 30.0)) {
+            val request=parseRequest(JsonObject(input(pace) + ("walkingSpeedKmh" to JsonPrimitive(speed))))
+            assertEquals(speed/3.6,request.speed,1e-9)
+            val result=generator { query ->
+                assertEquals(speed/3.6,query.field("variables").field("walkSpeed").number()!!,1e-9)
+                response()
+            }.generate(request)
+            assertEquals("success",result["status"].text())
+            assertEquals(speed,result.field("walkingSpeedKmh").number()!!,1e-9)
+        }
+        // Without a saved speed, each pace keeps its standard speed.
+        for((pace,standard) in walkingSpeeds) {
+            assertEquals(standard/3.6,parseRequest(input(pace)).speed,1e-9)
+            assertEquals(standard/3.6,parseRequest(JsonObject(input(pace) + ("walkingSpeedKmh" to JsonNull))).speed,1e-9)
+        }
+        for(speed in listOf(JsonPrimitive(0.5),JsonPrimitive(30.5),JsonPrimitive(-4),JsonPrimitive("5"))) {
+            try { parseRequest(JsonObject(input("Walk") + ("walkingSpeedKmh" to speed))); fail("Invalid walking speed accepted") }
+            catch(_: InputError) { }
+        }
+    }
+
+    @Test fun aFasterSavedSpeedReachesFurtherDestinations()=runBlocking {
+        val standard=parseRequest(input("Walk"))
+        val faster=parseRequest(JsonObject(input("Walk") + ("walkingSpeedKmh" to JsonPrimitive(9.6))))
+        fun reach(r: Request)=candidates(r,kotlin.random.Random(7)).maxOf { distance(start,it) }
+        assertTrue("A 9.6 km/h walker should be offered destinations about twice as far", reach(faster) > reach(standard)*1.5)
+    }
+
     @Test fun bikeTransitAccessKeepsWalkingPace()=runBlocking {
         val request=parseRequest(input("Dash",listOf("bike","bus"))).copy(bikeSpeedKmh=32)
         val query=otpRequest(request,end,now,null)

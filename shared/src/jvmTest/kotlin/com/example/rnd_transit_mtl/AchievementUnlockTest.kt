@@ -71,8 +71,13 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.jetbrains.compose.resources.getString
 
 @OptIn(ExperimentalComposeUiApi::class)
+
+/** The badge name in English, as the JVM tests render it. */
+private val Badge.text: String get() = kotlinx.coroutines.runBlocking { getString(label) }
+
 class AchievementUnlockTest {
     @Test
     fun motionCompletesEachPhaseInOrder() {
@@ -345,7 +350,7 @@ class AchievementUnlockTest {
             scene.render(20)
             val saved = properties.toMap()
             fun icon(badge: Badge): Offset {
-                val tile = generateSequence(scene.label(badge.label)) { it.parent }.first { node ->
+                val tile = generateSequence(scene.label(badge.text)) { it.parent }.first { node ->
                     node.config.getOrNull(SemanticsProperties.StateDescription) != null
                 }.boundsInRoot
                 return Offset(tile.center.x, tile.top + 32f)
@@ -356,7 +361,7 @@ class AchievementUnlockTest {
                 scene.render(4)
                 scene.tap(point)
                 scene.render()
-                val preview = assertNotNull(queue.current, badge.label)
+                val preview = assertNotNull(queue.current, badge.text)
                 assertEquals(badge, preview.badge)
                 assertNull(scene.findLabel("78% of RND Transit users have earned this achievement"))
                 queue.complete(preview)
@@ -390,7 +395,7 @@ class AchievementUnlockTest {
         }.use { scene ->
             queue.preview(Badge.WildMode)
             scene.render()
-            val title = scene.label(Badge.WildMode.label).boundsInRoot
+            val title = scene.label(Badge.WildMode.text).boundsInRoot
             assertTrue(title.right < 304f)
             val detail = scene.label("4% of users earned this").boundsInRoot
             val frame = scene.image("achievement-unlock-narrow.png")

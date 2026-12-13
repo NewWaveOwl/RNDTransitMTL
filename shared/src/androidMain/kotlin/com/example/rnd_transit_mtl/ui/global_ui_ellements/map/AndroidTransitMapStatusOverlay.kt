@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import com.example.rnd_transit_mtl.ui.theme.TransitComplementary
 import com.example.rnd_transit_mtl.ui.theme.TransitWhite
 import org.maplibre.compose.map.StyleLoadState
+import org.jetbrains.compose.resources.stringResource
+import rnd_transit_mtl.shared.generated.resources.*
 
 // Layout settings — dp insets and indicator sizes for map attribution and style-loading status badges.
 private val MapAttributionInset = 8.dp
@@ -54,6 +56,7 @@ internal fun BoxScope.AndroidMapStatusOverlays(
     onRetryStyle: () -> Unit,
     onRetryOnline: () -> Unit,
 ) {
+    val textLoadingMap = stringResource(Res.string.map_loading)
     if (!offline && !data.attributionHandledByScreen &&
         (!data.browsing || data.pickerOpen || !data.interactive)
     ) {
@@ -92,11 +95,11 @@ internal fun BoxScope.AndroidMapStatusOverlays(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TextButton(onClick = onRetryOnline) {
-                        Text("Offline map · Retry", color = TransitComplementary)
+                        Text(stringResource(Res.string.map_offline_retry), color = TransitComplementary)
                     }
                     if (showStillOffline) {
                         Text(
-                            "Still offline",
+                            stringResource(Res.string.map_still_offline),
                             color = TransitComplementary,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier
@@ -105,7 +108,7 @@ internal fun BoxScope.AndroidMapStatusOverlays(
                         )
                     }
                     Text(
-                        "© OpenStreetMap contributors",
+                        stringResource(Res.string.map_attribution),
                         color = TransitComplementary,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier
@@ -125,8 +128,8 @@ internal fun BoxScope.AndroidMapStatusOverlays(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text("Couldn’t load the map")
-                TextButton(onClick = onRetryStyle) { Text("Retry") }
+                Text(stringResource(Res.string.map_load_failed))
+                TextButton(onClick = onRetryStyle) { Text(stringResource(Res.string.action_retry)) }
             }
         }
 
@@ -135,7 +138,7 @@ internal fun BoxScope.AndroidMapStatusOverlays(
                 .align(statusAlignment)
                 .padding(top = statusOffset)
                 .size(MapStatusSpinnerSize)
-                .semantics { contentDescription = "Loading map" },
+                .semantics { contentDescription = textLoadingMap },
         )
     }
 }

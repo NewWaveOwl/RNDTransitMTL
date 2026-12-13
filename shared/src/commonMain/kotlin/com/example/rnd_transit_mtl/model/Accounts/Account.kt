@@ -9,10 +9,10 @@ import kotlinx.serialization.Serializable
 data class Account(
     @SerialName("user_id") val userId: UserId,
     val username: String,
-    val preferences: Preferences?
+    val preferences: UserPreferences? = null,
 ) {
 
     fun toDto(): AccountDto {
-        return AccountDto(preferences, username)
+        return AccountDto(username, preferences)
     }
 }
