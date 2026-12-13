@@ -88,7 +88,7 @@ fun App() {
             message = if (result.startsWith("{") || '|' in result) "Couldn’t read statistics." else result
         }
     }
-    val refresh = { launch("rndtransit://achievements/history?sendResult=true") }
+    val refresh = { launch(TransitAction.ShareStatistics) }
     MaterialTheme(
         colorScheme = darkColorScheme(primary = lime, onPrimary = teal, background = teal,
             surface = teal, onSurface = white),
@@ -113,7 +113,10 @@ fun App() {
                         screens.SaveableStateProvider(showLeaderboard) {
                             Column(Modifier.fillMaxSize()) {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Image(painterResource(Res.drawable.compass_medal), null, Modifier.size(46.dp))
+                                    IconButton(onClick = { launch(TransitAction.OpenApp) }) {
+                                        Image(painterResource(Res.drawable.rnd_logo_on_blue),
+                                            "Open RND Transit", Modifier.size(46.dp))
+                                    }
                                     Text(if (showLeaderboard) "leaderboard" else "personal statistics", Modifier.weight(1f).padding(start = 8.dp),
                                         fontSize = if (showLeaderboard) 24.sp else 20.sp, fontWeight = bold)
                                     IconButton(onClick = refresh, modifier = Modifier.semantics { contentDescription = "Refresh from RND Transit" }) {
@@ -134,7 +137,7 @@ fun App() {
                     if (message.isNotBlank()) Text(message, fontSize = 13.sp)
                     if (stats == null) {
                         Button(onClick = refresh, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text("Open RND Transit", fontWeight = bold)
+                            Text("Load statistics", fontWeight = bold)
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -188,7 +191,7 @@ private fun Personal(stats: Statistics?) {
         BadgeImage(featured, earned, 92)
         Column {
             Text(when {
-                stats == null -> "Open RND Transit to load badges"
+                stats == null -> "Load statistics to see your badges"
                 featured.id in earned -> "featured achievement"
                 else -> "locked achievement"
             }, color = blue, fontWeight = bold, fontSize = 13.sp)
@@ -306,7 +309,7 @@ private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
                 color = white, fontSize = 14.sp, lineHeight = 20.sp)
         }
         when {
-            stats == null -> Text("Open RND Transit and tap Return achievements to load rankings.")
+            stats == null -> Text("Tap Load statistics, then Return achievements to load rankings.")
             rows == null -> Text("Rankings are unavailable. Tap refresh to try again.")
             rows.isEmpty() -> Text("No riders have recorded a score in this category yet.")
             else -> {
@@ -355,5 +358,7 @@ private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
     }
 }
 
+internal enum class TransitAction { OpenApp, ShareStatistics }
+
 @Composable
-expect fun rememberExternalAppLauncher(onResult: (String) -> Unit): (String) -> Unit
+internal expect fun rememberExternalAppLauncher(onResult: (String) -> Unit): (TransitAction) -> Unit

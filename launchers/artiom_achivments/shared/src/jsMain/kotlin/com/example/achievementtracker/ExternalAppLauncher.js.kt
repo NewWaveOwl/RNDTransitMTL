@@ -7,7 +7,7 @@ import kotlinx.browser.window
 import org.w3c.dom.events.Event
 
 @Composable
-actual fun rememberExternalAppLauncher(onResult: (String) -> Unit): (String) -> Unit {
+internal actual fun rememberExternalAppLauncher(onResult: (String) -> Unit): (TransitAction) -> Unit {
     val latestResult = rememberUpdatedState(onResult)
     DisposableEffect(Unit) {
         fun readResult() {
@@ -28,9 +28,11 @@ actual fun rememberExternalAppLauncher(onResult: (String) -> Unit): (String) -> 
             window.removeEventListener("popstate", listener)
         }
     }
-    return { uri ->
-        val webUrl = uri.replace("rndtransit://achievements/", "http://localhost:8080/#/achievements/")
-        window.location.href = webUrl
+    return { action ->
+        window.location.href = when (action) {
+            TransitAction.OpenApp -> "http://localhost:8080/"
+            TransitAction.ShareStatistics -> "http://localhost:8080/#/achievements/history?sendResult=true"
+        }
     }
 }
 

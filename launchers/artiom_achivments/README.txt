@@ -7,8 +7,10 @@ on the same Android device. From the RNDTransitMTL repository root run
     .\launchers\artiom_achivments\gradlew.bat -p launchers/artiom_achivments :androidApp:assembleDebug
 
 Each project writes androidApp/build/outputs/apk/debug/androidApp-debug.apk.
-Open Achievement Tracker, tap Open RND Transit, sign in or continue as a guest,
-then tap Return achievements. Refresh after another trip or an account change.
+Tap the RND Transit logo on either tab to open the main app directly.
+To request statistics, tap Load statistics or the refresh icon, sign in or
+continue as a guest, then tap Return achievements. Refresh after another trip
+or an account change.
 Cancelling leaves the previous snapshot on screen.
 
 Personal statistics shows completed trips, walking and total distances, and the
