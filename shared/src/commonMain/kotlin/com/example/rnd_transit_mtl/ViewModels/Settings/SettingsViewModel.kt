@@ -2,6 +2,11 @@ package com.example.rnd_transit_mtl.ViewModels.Settings
 
 import com.example.rnd_transit_mtl.ViewModels.Accounts.ProfileUiState
 import com.example.rnd_transit_mtl.ViewModels.Accounts.ProfileViewModel
+import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend
+import com.example.rnd_transit_mtl.data.trips.tryCloudAction
+import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -29,6 +34,8 @@ internal data class SettingsUIState(
     val displayName: String = "",
     val availableTime: DateTimeUnit.TimeBased = DateTimeUnit.MINUTE * 30,
     val username: String = "",
+    val participates: Boolean? = null,
+    val leaderboardStatus: SaveStatus = SaveStatus.Idle,
     val saveStatus: SaveStatus = SaveStatus.Idle,
 )
 
@@ -44,6 +51,7 @@ internal class SettingsViewModel(
 
     /** Fill the form once from the first loaded account, so later edits aren't overwritten. */
     init {
+        updateLeaderboard(null)
         viewModelScope.launch {
             val loaded = accountRepository.loadedAccount.filterNotNull().first()
             mutableState.update {
@@ -52,6 +60,24 @@ internal class SettingsViewModel(
                     mode = loaded.preferences?.transportMode ?: it.mode,
                     availableTime = loaded.preferences?.availabeTime ?: it.availableTime
                 )
+            }
+        }
+    }
+
+    // Privacy changes persist independently of the password and profile form.
+    fun updateLeaderboard(enabled: Boolean?) {
+        if (state.value.leaderboardStatus == SaveStatus.Saving) return
+        mutableState.update { it.copy(leaderboardStatus = SaveStatus.Saving) }
+        viewModelScope.launch {
+            val success = tryCloudAction {
+                val result = SupabaseBackend.client.postgrest.rpc(
+                    "leaderboard_preference",
+                    buildJsonObject { if (enabled != null) put("enabled", enabled) },
+                ).decodeAs<Boolean>()
+                mutableState.update { it.copy(participates = result, leaderboardStatus = SaveStatus.Saved) }
+            }
+            if (!success) {
+                mutableState.update { it.copy(participates = null, leaderboardStatus = SaveStatus.Failed) }
             }
         }
     }

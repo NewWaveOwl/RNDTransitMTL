@@ -24,13 +24,21 @@ Trip rankings are self-reported. Riders can edit the saved trips used to
 calculate distances, durations and trip counts. The achievements ranking
 counts earned badges separately.
 
-Each category shows the top 20 non-anonymous accounts with a positive score,
-plus the current rider if ranked outside the top 20. Guests can view nicknames
-but cannot rank. Missing names and names containing an email address, control
-characters or a UUID fall back to the rider's position. Ties share a rank.
+Only registered accounts can view rankings. Guests see personal statistics only.
+Participation starts on. In RND Transit, Settings > Participate in leaderboards
+saves immediately. Switching it off excludes the account from all subsequent
+ranking requests. Existing snapshots update on refresh. Personal totals stay intact.
+
+Each category shows the top 20 participating accounts with a positive score,
+plus the current rider if ranked outside the top 20. Ties share a rank.
+The server shows the first half of a nickname rounded down, up to four
+characters, followed by an ellipsis. Short, missing or filtered names fall
+back to the rider's position.
 
 The database requires supabase/migrations/20261213120000_achievement_tracker.sql
-followed by supabase/migrations/20261213190000_leaderboard_nicknames.sql.
+then supabase/migrations/20261213190000_leaderboard_nicknames.sql and
+supabase/migrations/20261213194914_leaderboard_privacy.sql. Apply the privacy
+migration before deploying the apps. Older servers can expose full nicknames.
 Run supabase/tests/achievement_tracker.sql
 on a disposable freshly migrated database. Older servers can return profile
 totals and badges but lack rankings and the account walking breakdown.

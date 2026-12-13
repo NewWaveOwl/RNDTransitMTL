@@ -34,9 +34,9 @@ internal fun readStatistics(raw: String): Statistics? = runCatching {
             obj["walked"]?.jsonPrimitive?.double,
             obj.getValue("metres").jsonPrimitive.double,
             obj.getValue("badges").jsonArray.map { it.jsonPrimitive.content }.toSet(),
-            buildMap {
-                obj["leaders"]?.let { put("badges", it.riders(guest)) }
-                obj["boards"]?.jsonObject?.forEach { (key, rows) -> put(key, rows.riders(guest)) }
+            if (guest) emptyMap() else buildMap {
+                obj["leaders"]?.let { put("badges", it.riders()) }
+                obj["boards"]?.jsonObject?.forEach { (key, rows) -> put(key, rows.riders()) }
             },
             guest = guest,
         )
@@ -61,11 +61,12 @@ internal fun readStatistics(raw: String): Statistics? = runCatching {
 }.getOrNull()
 
 
-private fun JsonElement.riders(guest: Boolean) = jsonArray.map {
+private fun JsonElement.riders() = jsonArray.map {
     val row = it.jsonObject
     Rider(row.getValue("place").jsonPrimitive.int, row.getValue("position").jsonPrimitive.int,
-        row.getValue("score").jsonPrimitive.double, !guest && row.getValue("mine").jsonPrimitive.boolean,
-        row["nickname"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() })
+        row.getValue("score").jsonPrimitive.double, row.getValue("mine").jsonPrimitive.boolean,
+        // Older servers sent full nicknames. Fall back to the rider number for those rows.
+        row["nickname"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.endsWith('…') && it.length > 1 })
 }
 
 internal enum class Ranking(val key: String, val title: String, val unit: String = "km") {

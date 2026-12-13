@@ -29,7 +29,7 @@ internal fun AchievementShare(
         if (attempt == 0) return@LaunchedEffect
         failed = false
         var cloud: JsonObject? = null
-        tryCloudAction {
+        if (!guest) tryCloudAction {
             cloud = SupabaseBackend.client.postgrest.rpc("achievement_tracker").decodeSingle<JsonObject>()
         }
         failed = !tryCloudAction {
@@ -74,7 +74,8 @@ internal fun AchievementShare(
         text = { Text(when {
             failed -> "Couldn’t load statistics. Check your connection and try again."
             busy -> "Loading statistics…"
-            else -> "Send trip totals, earned badges and rankings with rider nicknames to Achievement Tracker?"
+            guest -> "Send your trip totals and earned badges to Achievement Tracker? Sign in to view rankings."
+            else -> "Send trip totals, earned badges and rankings with masked nicknames to Achievement Tracker?"
         }, color = TransitWhite) },
         confirmButton = {
             TextButton(enabled = !busy, onClick = { attempt++ }) {

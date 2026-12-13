@@ -34,18 +34,17 @@ class StatisticsTest {
         assertTrue(stats.guest)
         assertEquals(4L, stats.trips)
         assertEquals(setOf("first_trip"), stats.badges)
-        assertEquals(2, stats.boards.size)
-        stats.boards.values.forEach { assertFalse(it.single().mine) }
+        assertTrue(stats.boards.isEmpty())
     }
 
     @Test fun showsNicknamesOnPodiumAndActivityBoardsWithLegacyFallback() {
         val stats = assertNotNull(readStatistics("""{"trips":1,"metres":0,"badges":[],
-            "leaders":[{"place":1,"position":1,"score":3,"mine":false,"nickname":"  Léa  "},
+            "leaders":[{"place":1,"position":1,"score":3,"mine":false,"nickname":"  L…  "},
                        {"place":2,"position":2,"score":2,"mine":false,"nickname":null}],
-            "boards":{"walk":[{"place":1,"position":1,"score":120,"mine":true,"nickname":"Blue Owl"},
-                              {"place":2,"position":2,"score":110,"mine":false}]}}"""))
-        assertEquals(listOf("Léa", "Rider 2"), stats.boards.getValue("badges").map { it.label })
-        assertEquals(listOf("Blue Owl (you)", "Rider 2"), stats.boards.getValue("walk").map { it.label })
+            "boards":{"walk":[{"place":1,"position":1,"score":120,"mine":true,"nickname":"Blue…"},
+                              {"place":2,"position":2,"score":110,"mine":false,"nickname":"Unmasked Name"}]}}"""))
+        assertEquals(listOf("L…", "Rider 2"), stats.boards.getValue("badges").map { it.label })
+        assertEquals(listOf("Blue… (you)", "Rider 2"), stats.boards.getValue("walk").map { it.label })
     }
 
     @Test fun rejectsInvalidResults() {

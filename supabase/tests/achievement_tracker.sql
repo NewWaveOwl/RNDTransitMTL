@@ -7,6 +7,8 @@ insert into public.users(user_id, username) values
     ('96000000-0000-4000-8000-000000000001', '  Léa  '),
     ('96000000-0000-4000-8000-000000000002', 'hidden@example.test'),
     ('96000000-0000-4000-8000-000000000003', '96000000-0000-4000-8000-000000000003'),
+    ('96000000-0000-4000-8000-000000000005', 'LongNickname'),
+    ('96000000-0000-4000-8000-000000000006', 'Z'),
     ('96000000-0000-4000-8000-000000000022', 'Blue Owl')
 on conflict (user_id) do update set username = excluded.username;
 insert into achievement_private.awards(owner_id, badge)
@@ -25,21 +27,56 @@ select gen_random_uuid(), '96000000-0000-4000-8000-000000000023', 'completed', '
 from generate_series(1,3);
 set local role anon;
 do $$
+begin
+    if has_function_privilege('public.achievement_tracker()', 'execute')
+       or has_function_privilege('achievement_private.tracker_rankings()', 'execute')
+       or has_function_privilege('public.leaderboard_preference(boolean)', 'execute')
+       or has_function_privilege('achievement_private.leaderboard_preference(boolean)', 'execute') then
+        raise exception 'Unsigned callers have leaderboard access';
+    end if;
+end;
+$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims',
+    '{"role":"authenticated","sub":"96000000-0000-4000-8000-000000000023"}', true);
+do $$
+begin
+    begin
+        perform * from public.achievement_tracker();
+        raise exception 'Anonymous sign-in could read rankings';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+        perform public.leaderboard_preference(true);
+        raise exception 'Anonymous sign-in could change preferences';
+    exception when insufficient_privilege then null;
+    end;
+end;
+$$;
+select set_config('request.jwt.claims',
+    '{"role":"authenticated","sub":"96000000-0000-4000-8000-000000000001"}', true);
+do $$
 declare r record;
 begin
+    if public.leaderboard_preference() is not true then
+        raise exception 'Participation should default to on';
+    end if;
     select * into strict r from public.achievement_tracker();
     if exists (select 1 from jsonb_each(r.boards) where value <> '[]'::jsonb)
         or r.leaders->0->>'score' is distinct from '2' then
         raise exception 'Anonymous riders must never appear in a ranking';
     end if;
-    if r.leaders->0->>'nickname' is distinct from 'Léa'
+    if r.leaders->0->>'nickname' is distinct from 'L…'
         or r.leaders->1->>'nickname' is not null or r.leaders->2->>'nickname' is not null
-        or r.leaders->3->>'nickname' is not null then
+        or r.leaders->3->>'nickname' is not null
+        or r.leaders->4->>'nickname' is distinct from 'Long…'
+        or r.leaders->5->>'nickname' is not null then
         raise exception 'Missing nickname or unsafe profile fallback';
     end if;
-    if r.trips <> 0 or r.badges <> '{}' or jsonb_array_length(r.leaders) <> 20
+    if r.trips <> 0 or cardinality(r.badges) <> 2 or jsonb_array_length(r.leaders) <> 20
         or r.leaders->19->>'place' <> '1' or r.leaders::text like '%96000000-%' then
-        raise exception 'Incorrect guest totals, ties, limit or identity disclosure';
+        raise exception 'Incorrect rider totals, ties, limit or identity disclosure';
     end if;
 end;
 $$;
@@ -53,7 +90,7 @@ begin
     select * into strict r from public.achievement_tracker();
     if r.trips <> 1 or r.walked <> 100 or r.metres <> 200 or r.badges <> '{first_trip}'
         or jsonb_array_length(r.leaders) <> 21
-        or r.leaders->20 <> '{"nickname":"Blue Owl","place":22,"position":22,"mine":true,"score":1}'::jsonb then
+        or r.leaders->20 <> '{"nickname":"Blue…","place":22,"position":22,"mine":true,"score":1}'::jsonb then
         raise exception 'Incorrect owner totals or rank outside top 20';
     end if;
 end;
@@ -86,9 +123,55 @@ begin
     select boards into strict b from public.achievement_tracker();
     if (select jsonb_object_agg(key, value->0->'score') from jsonb_each(b)) is distinct from
         '{"walk":150,"bike":200,"total":2150,"train":300,"metro":400,"bus":500,"time":945,"trips":2}'::jsonb
-        or exists (select 1 from jsonb_each(b) where value->0->>'nickname' is distinct from 'Blue Owl')
+        or exists (select 1 from jsonb_each(b) where value->0->>'nickname' is distinct from 'Blue…')
         or b->'walk'->0->>'mine' is distinct from 'true' then
         raise exception 'Incorrect activity scores %', b;
+    end if;
+end;
+$$;
+do $$
+declare r record;
+begin
+    if public.leaderboard_preference(false) is not false then
+        raise exception 'Opt-out failed';
+    end if;
+    select * into strict r from public.achievement_tracker();
+    if r.trips < 1 or cardinality(r.badges) < 1 or jsonb_array_length(r.leaders) <> 20
+       or exists (select 1 from jsonb_each(r.boards) where value <> '[]'::jsonb)
+       or r.leaders::text like '%Blue%' then
+        raise exception 'Opt-out affected personal totals or left scores visible';
+    end if;
+end;
+$$;
+select set_config('request.jwt.claims',
+    '{"role":"authenticated","sub":"96000000-0000-4000-8000-000000000001"}', true);
+do $$
+declare r record;
+begin
+    select * into strict r from public.achievement_tracker();
+    if public.leaderboard_preference() is not true
+        or exists (select 1 from jsonb_each(r.boards) where value <> '[]'::jsonb) then
+        raise exception 'Opt-out not isolated or visible to others';
+    end if;
+    perform public.leaderboard_preference(false);
+    select * into strict r from public.achievement_tracker();
+    if r.leaders::text like '%L…%' or jsonb_array_length(r.leaders) <> 20 then
+        raise exception 'Badge opt-out must happen before ranking and limiting';
+    end if;
+end;
+$$;
+select set_config('request.jwt.claims',
+    '{"role":"authenticated","sub":"96000000-0000-4000-8000-000000000022"}', true);
+do $$
+declare r record;
+begin
+    if public.leaderboard_preference() is not false then
+        raise exception 'Opt-out did not persist';
+    end if;
+    perform public.leaderboard_preference(true);
+    select * into strict r from public.achievement_tracker();
+    if r.boards->'walk'->0->>'nickname' is distinct from 'Blue…' then
+        raise exception 'Rejoining failed';
     end if;
 end;
 $$;

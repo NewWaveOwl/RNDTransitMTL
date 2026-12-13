@@ -18,7 +18,8 @@ import com.example.rnd_transit_mtl.ui.theme.*
 
 @Composable
 internal fun WebSettingsContent(state: SettingsUIState,password: String,onMode: (TransportModes) -> Unit,
-    onName: (String) -> Unit,onPassword: (String) -> Unit,onPlanner: () -> Unit,onSave: () -> Unit,onMinutes: (Int) -> Unit) {
+    onName: (String) -> Unit,onPassword: (String) -> Unit,onPlanner: () -> Unit,onSave: () -> Unit,onMinutes: (Int) -> Unit,
+    onLeaderboardChange: (Boolean?) -> Unit) {
     val nav = LocalNavigator.current
     val session = LocalAccountSession.current as? AccountSession.SignedIn
     Column(Modifier.fillMaxSize().background(TransitWhite)) {
@@ -45,6 +46,7 @@ internal fun WebSettingsContent(state: SettingsUIState,password: String,onMode: 
             val account: @Composable () -> Unit = {
                 Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     Text("Account",fontSize = 26.sp,fontWeight = FontWeight.Bold)
+                    LeaderboardSetting(state, onLeaderboardChange)
                     SettingsTextField("Display name",state.username,onName)
                     session?.email?.let { Text("Email"); Text(it) }
                     HorizontalDivider()

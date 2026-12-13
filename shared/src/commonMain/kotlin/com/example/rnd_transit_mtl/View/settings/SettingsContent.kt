@@ -90,10 +90,11 @@ internal fun SettingsContent(
     onSave: () -> Unit,
     shakeToOpenCompass: Boolean,
     onShakeToOpenCompassChange: (Boolean) -> Unit,
+    onLeaderboardChange: (Boolean?) -> Unit = {},
     onAvailableMinutesChange: (Int) -> Unit = {},
 ) {
     if (LocalBrowserLayout.current) {
-        WebSettingsContent(state,newPassword,onModeSelected,onUsernameChange,onNewPasswordChange,onOpenTripPreferences,onSave,onAvailableMinutesChange)
+        WebSettingsContent(state,newPassword,onModeSelected,onUsernameChange,onNewPasswordChange,onOpenTripPreferences,onSave,onAvailableMinutesChange,onLeaderboardChange)
         return
     }
     Column(Modifier.fillMaxSize().background(Color.White)) {
@@ -126,6 +127,7 @@ internal fun SettingsContent(
 
             LocationAccuracySettingsEntry()
 
+            LeaderboardSetting(state, onLeaderboardChange)
             SettingsTextField("Display name", state.username, onUsernameChange)
 
             SettingsTextField("New password", newPassword, onNewPasswordChange, isPassword = true)
@@ -220,10 +222,34 @@ internal fun CompassSoundSetting() {
 }
 
 @Composable
-private fun CompassToggle(label: String, enabled: Boolean, onEnabledChange: (Boolean) -> Unit) {
+internal fun LeaderboardSetting(state: SettingsUIState, onChange: (Boolean?) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val enabled = state.participates
+        when {
+            state.leaderboardStatus == SaveStatus.Failed -> {
+                Text("Couldn’t confirm your leaderboard setting.", color = TransitComplementary)
+                TransitOutlineButton("Retry", onClick = { onChange(null) })
+            }
+            enabled == null -> Text("Loading leaderboard setting…", color = TransitComplementary)
+            else -> CompassToggle("Participate in leaderboards", enabled, onChange,
+                interactive = state.leaderboardStatus != SaveStatus.Saving)
+        }
+        Text(
+            when {
+                state.leaderboardStatus == SaveStatus.Saving && enabled != null -> "Saving…"
+                enabled == false -> "You’re hidden from new rankings. You can still view them."
+                else -> "When on, other registered riders can see part of your nickname, trip totals and badge count. Changes save immediately."
+            },
+            color = TransitComplementary, fontSize = 14.sp,
+        )
+    }
+}
+
+@Composable
+private fun CompassToggle(label: String, enabled: Boolean, onEnabledChange: (Boolean) -> Unit, interactive: Boolean = true) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .toggleable(value = enabled, role = Role.Switch, onValueChange = onEnabledChange)
+            .toggleable(value = enabled, enabled = interactive, role = Role.Switch, onValueChange = onEnabledChange)
             .padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -234,7 +260,7 @@ private fun CompassToggle(label: String, enabled: Boolean, onEnabledChange: (Boo
             color = TransitComplementary,
             style = MaterialTheme.typography.bodyLarge,
         )
-        Switch(checked = enabled, onCheckedChange = null)
+        Switch(checked = enabled, onCheckedChange = null, enabled = interactive)
     }
 }
 

@@ -81,7 +81,9 @@ fun App() {
     var message by rememberSaveable { mutableStateOf("") }
     val stats = remember(raw) { readStatistics(raw) }
     val launch = rememberExternalAppLauncher { result ->
-        if (readStatistics(result) != null) {
+        val received = readStatistics(result)
+        if (received != null) {
+            if (received.guest) global = false
             raw = result
             message = ""
         } else {
@@ -143,7 +145,7 @@ fun App() {
                             Text("Load statistics", fontWeight = bold)
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (stats?.guest != true) Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("personal statistics", "leaderboard").forEachIndexed { index, title ->
                             val selected = global == (index == 1)
                             val ink = if (selected) teal else white
@@ -169,6 +171,7 @@ private fun kilometres(value: Double?) = value?.let { "${(it / 100).roundToLong(
 
 @Composable
 private fun Personal(stats: Statistics?) {
+    if (stats?.guest == true) Text("Sign in to RND Transit and refresh to view the leaderboard.")
     Row(Modifier.fillMaxWidth().background(lime, RoundedCornerShape(22.dp)).padding(6.dp, 20.dp)) {
         listOf("trips" to (stats?.trips?.toString() ?: "—"), "walked" to kilometres(stats?.walked),
             "travelled" to kilometres(stats?.metres)).forEach { (label, value) ->
@@ -304,13 +307,9 @@ private fun PageArrow(next: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun Leaderboard(stats: Statistics?, ranking: Ranking) {
+    if (stats?.guest == true) return
     val rows = stats?.boards?.get(ranking.key)
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (stats?.guest == true) {
-            Text("Guests can view rankings. Sign in to RND Transit to appear on the leaderboard.",
-                Modifier.fillMaxWidth().background(Color(0xFF375962), RoundedCornerShape(16.dp)).padding(12.dp),
-                color = white, fontSize = 14.sp, lineHeight = 20.sp)
-        }
         when {
             stats == null -> Text("Tap Load statistics, then Return achievements to load rankings.")
             rows == null -> Text("Rankings are unavailable. Tap refresh to try again.")
