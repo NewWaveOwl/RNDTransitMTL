@@ -1,6 +1,6 @@
 begin;
 
--- Public standings include profile nicknames. Account IDs stay inside this query.
+-- Stage the nickname query without exposing it to clients.
 create or replace function achievement_private.tracker_rankings()
 returns table (trips bigint, walked numeric, metres numeric, badges text[], leaders jsonb, boards jsonb)
 language sql stable security definer set search_path = '' as $$
@@ -66,16 +66,16 @@ language sql stable security definer set search_path = '' as $$
     from (select auth.uid() as id) me
     left join achievement_private.progress p on p.owner_id = me.id;
 $$;
-revoke all on function achievement_private.tracker_rankings() from public;
-grant execute on function achievement_private.tracker_rankings() to anon, authenticated;
+-- Defer client access until 20261213194914 installs viewer and opt-out checks.
+revoke all on function achievement_private.tracker_rankings() from public, anon, authenticated;
 
 create or replace function public.achievement_tracker()
 returns table (trips bigint, walked numeric, metres numeric, badges text[], leaders jsonb, boards jsonb)
 language sql stable security invoker set search_path = '' as $$
     select * from achievement_private.tracker_rankings();
 $$;
-revoke all on function public.achievement_tracker() from public;
-grant execute on function public.achievement_tracker() to anon, authenticated;
+-- Defer client access until 20261213194914 installs viewer and opt-out checks.
+revoke all on function public.achievement_tracker() from public, anon, authenticated;
 notify pgrst, 'reload schema';
 
 commit;

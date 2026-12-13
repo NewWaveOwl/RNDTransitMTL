@@ -61,8 +61,8 @@ language sql stable security definer set search_path = '' as $$
     from (select auth.uid() as id) me
     left join achievement_private.progress p on p.owner_id = me.id;
 $$;
-revoke all on function public.achievement_tracker() from public;
-grant execute on function public.achievement_tracker() to anon, authenticated;
+-- Defer client access until 20261213194914 installs viewer and opt-out checks.
+revoke all on function public.achievement_tracker() from public, anon, authenticated;
 notify pgrst, 'reload schema';
 
 commit;
