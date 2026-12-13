@@ -223,6 +223,18 @@ internal fun CompassScreen(
                     textAlign = TextAlign.Center,
                 )
             }
+            if (onReturnHeading != null) {
+                CompassAction(
+                    label = "Return to CompassRemote",
+                    action = {
+                        onReturnHeading(
+                            deviceSample?.value.freshDegrees(Clock.System.now().toEpochMilliseconds())
+                                ?.let(::normalizeBearing)
+                        )
+                    },
+                    modifier = Modifier,
+                )
+            }
             Box(
                 Modifier.weight(1f).fillMaxWidth().padding(vertical = PhoneSectionSpacing),
                 contentAlignment = Alignment.Center,
@@ -270,16 +282,6 @@ internal fun CompassScreen(
                 } else if (location != null && location.fix == null) {
                     CompassAction("Enable location", { location.request() }, Modifier)
                 }
-                CompassAction(
-                    label = "Return to CompassRemote",
-                    action = {
-                        onReturnHeading(
-                            deviceSample?.value.freshDegrees(Clock.System.now().toEpochMilliseconds())
-                                ?.let(::normalizeBearing)
-                        )
-                    },
-                    modifier = Modifier,
-                )
             } else if (browser && activeTrip != null) {
                 BrowserCompassPermissionButton(
                     visible = state !is CompassState.Arrived && liveDirection?.northUp != false,
