@@ -987,4 +987,6 @@
     <string name="leaderboard_details">La participation est activée par défaut. Les autres membres peuvent voir votre nom complet affiché, les distances parcourues, le temps de trajet et le nombre de trajets et de badges.\n\nDésactivez cette option pour masquer vos résultats dans les prochains classements. Vous pourrez toujours consulter le classement.</string>
     <string name="about_people">l’équipe</string>
     <string name="about_intro">Choisissez votre temps disponible et vos modes de transport. Appuyez sur GO pour découvrir une destination surprise à Montréal, en solo ou entre amis.</string>
+    <string name="map_sources">sources de la carte</string>
+    <string name="map_hide_sources">Masquer les sources de la carte</string>
 </resources>

@@ -987,4 +987,6 @@
     <string name="leaderboard_details">Participation is on by default. Other registered riders can see your full display name, travel distances, travel time, trip count and badge count.\n\nTurn it off to hide your scores from future rankings. You can still view the leaderboard.</string>
     <string name="about_people">the team</string>
     <string name="about_intro">Choose how long you have and how you want to travel. Tap GO to discover a surprise destination in Montréal, solo or with friends.</string>
+    <string name="map_sources">map sources</string>
+    <string name="map_hide_sources">Hide map sources</string>
 </resources>

@@ -320,7 +320,6 @@ internal fun MainPlannerContent(
                 topInset = visibleMapTop,
                 bottomInset = if (controlsVisible) with(density) { (heightPx - goTop).toDp() } else 0.dp,
                 sharedTripFlow = true,
-                attributionHandledByScreen = true,
                 cameraInsetsReady = !showMapControls || originFieldHeight > 0,
                 browsing = true,
                 recenterRequest = liveRecenterRequest,

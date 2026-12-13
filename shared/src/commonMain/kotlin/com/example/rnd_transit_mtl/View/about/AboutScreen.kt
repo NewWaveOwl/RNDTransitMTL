@@ -20,6 +20,7 @@ import com.example.rnd_transit_mtl.layout.LocalBrowserLayout
 import com.example.rnd_transit_mtl.layout.PageTitle
 import com.example.rnd_transit_mtl.layout.PhonePageHeading
 import com.example.rnd_transit_mtl.layout.scrollablePhoneTopPadding
+import com.example.rnd_transit_mtl.ui.global_ui_ellements.map.MapSourceLinks
 import com.example.rnd_transit_mtl.ui.language.APP_DISPLAY_NAME
 import com.example.rnd_transit_mtl.ui.language.stringResource
 import com.example.rnd_transit_mtl.ui.theme.*
@@ -66,6 +67,9 @@ fun AboutScreen() {
                     }
                 }
             }
+            Text(stringResource(Res.string.map_sources), Modifier.semantics { heading() },
+                color = TransitComplementary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            MapSourceLinks(Modifier.padding(bottom = 16.dp))
         }
     }
 }
