@@ -51,8 +51,8 @@ android {
         applicationId = "com.example.rnd_transit_mtl"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 3
-        versionName = "1.2-beta"
+        versionCode = 4
+        versionName = "1.8-beta"
         manifestPlaceholders["generationEndpoint"] = configuredGenerationEndpoint
         manifestPlaceholders["generationRequiresAuth"] = true
     }
