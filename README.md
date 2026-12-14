@@ -13,6 +13,9 @@ iOS targets are also included in the project.
 The optional [Achievement Tracker](launchers/artiom_achievements/README.txt) Android
 companion shows personal statistics, seven profile badges and a global leaderboard.
 
+Caio’s [Travel Journal](launchers/caio_travel_journal/README.md) imports trip
+history with your permission and lets you write notes on a calendar.
+
 ## What you can do
 
 - Choose your starting point on the map or use your device location.
@@ -66,7 +69,7 @@ To enable CompassRemote links, set the `compass-remote-origin` meta tag in the s
 the deployed planner opens normally and does not initiate a compass exchange.
 Local debug builds on loopback still use port 8081 for CompassRemote.
 
-To connect [Travel Journal](https://github.com/CaioNunes56/LauncherApp_A4),
+To connect [Travel Journal](launchers/caio_travel_journal/README.md),
 build the planner with the launcher's trusted HTTPS origin. Replace the example
 host with the site that should receive trip history.
 

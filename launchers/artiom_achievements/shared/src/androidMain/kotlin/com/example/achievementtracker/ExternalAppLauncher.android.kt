@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.achievementtracker
 
 import android.app.Activity
@@ -33,7 +38,7 @@ internal actual fun rememberExternalAppLauncher(onResult: (String) -> Unit): (Tr
                 )
             }
         } catch (_: ActivityNotFoundException) {
-            onResult("Install the updated RND Tranzit MTL app on this device first.")
+            onResult("Install the updated RNDTransit app on this device first.")
         }
     }
 }

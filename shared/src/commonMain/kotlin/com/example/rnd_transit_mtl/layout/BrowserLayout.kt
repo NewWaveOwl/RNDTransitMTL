@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (90%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.layout
 
 import androidx.compose.foundation.Image

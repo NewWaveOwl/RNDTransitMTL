@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: AI level-up (OTP routing #75), whole file
+ */
+
 package com.example.rnd_transit_mtl.ui.theme
 
 import androidx.compose.ui.graphics.Color

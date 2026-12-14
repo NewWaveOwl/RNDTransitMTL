@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (77%), Artiom (23%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.navigation3.runtime.NavKey

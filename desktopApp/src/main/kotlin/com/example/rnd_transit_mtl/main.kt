@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.ui.window.Window
@@ -10,7 +15,7 @@ import androidx.compose.ui.res.painterResource
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "RND Tranzit MTL",
+        title = "RNDTransit",
         icon = painterResource("app_icon.png"),
     ) {
         App(

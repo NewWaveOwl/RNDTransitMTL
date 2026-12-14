@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (95%)
+ * AI-generated: ~50% (source: Jimmy ML4B AI usage summary)
+ */
+
 @file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
 
 package com.example.rnd_transit_mtl.View.compass

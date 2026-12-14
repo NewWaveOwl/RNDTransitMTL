@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (94%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.state.debug
 
 import androidx.compose.runtime.getValue

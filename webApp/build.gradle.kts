@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: [to confirm]
+ */
+
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.gradle.language.jvm.tasks.ProcessResources
 import java.net.URI

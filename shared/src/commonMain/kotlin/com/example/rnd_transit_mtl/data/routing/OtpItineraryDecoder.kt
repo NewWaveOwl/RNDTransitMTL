@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (97%)
+ * AI-generated: ~55% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (OTP routing #75), ~15% of the lines
+ */
+
 package com.example.rnd_transit_mtl.data.routing
 
 import com.example.rnd_transit_mtl.model.geo.GeoPoint

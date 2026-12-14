@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (55%), Caio (42%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.settings.SettingsContent
 
 import androidx.compose.foundation.background

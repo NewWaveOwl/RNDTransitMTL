@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (93%)
+ * AI-generated: [to confirm]
+ */
+
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 

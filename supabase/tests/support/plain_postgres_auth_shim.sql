@@ -1,3 +1,7 @@
+-- Main author(s): Caio (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: test code, whole file
+
 -- Only for a disposable plain-Postgres container (not Supabase). Supabase already
 -- provides these roles, auth.users and auth.uid(). Run this once before the migrations
 -- so the SQL tests can run without the Supabase CLI.

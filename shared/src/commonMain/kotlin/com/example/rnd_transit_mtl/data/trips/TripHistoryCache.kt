@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (98%)
+ * AI-generated: ~50% (source: Jimmy ML4B AI usage summary; README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.data.trips
 
 import com.example.rnd_transit_mtl.model.trip.Trip

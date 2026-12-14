@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (95%)
+ * AI-generated: ~50% (source: README ML3 contribution table; ML4B decision log M4B-A3)
+ */
+
 package com.example.rnd_transit_mtl.layout
 
 import androidx.compose.foundation.background

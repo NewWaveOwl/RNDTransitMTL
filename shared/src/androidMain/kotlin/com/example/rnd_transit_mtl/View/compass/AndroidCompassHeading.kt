@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Jimmy (99%)
+ * AI-generated: ~75% (source: Jimmy ML4B AI usage summary; README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (compass #116) and mockup-based UI (#79), ~47% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.compass
 
 import android.hardware.GeomagneticField

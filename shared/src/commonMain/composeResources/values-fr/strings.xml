@@ -52,7 +52,7 @@
     <string name="nav_return_to_main">Retour à l’accueil</string>
     <string name="nav_map">Carte</string>
     <string name="nav_not_available_yet">Pas encore disponible</string>
-    <string name="nav_rnd_transit_logo">Logo de RND Tranzit MTL</string>
+    <string name="nav_rnd_transit_logo">Logo de RNDTransit</string>
     <string name="nav_menu">Menu</string>
     <string name="nav_expanded">Développé</string>
     <string name="nav_collapsed">Réduit</string>
@@ -906,7 +906,7 @@
     <string name="badge_ten_trips">10 trajets</string>
     <string name="badge_night">Trajet de nuit</string>
     <string name="badge_wild_mode">Premier trajet en mode sauvage</string>
-    <string name="badge_earned_share">%1$s % des utilisateurs de RND Tranzit MTL ont obtenu ce succès</string>
+    <string name="badge_earned_share">%1$s % des utilisateurs de RNDTransit ont obtenu ce succès</string>
     <string name="badge_stats_unavailable">Les statistiques des succès sont indisponibles pour le moment</string>
     <string name="achievements_title">succès</string>
     <string name="achievements_load_failed">Impossible de charger les succès</string>
@@ -917,7 +917,7 @@
     <string name="profile_title">Votre profil</string>
     <string name="profile_edit">Modifier le profil</string>
     <string name="profile_trip_history">Votre historique de trajets</string>
-    <string name="profile_about">À propos de RND Tranzit MTL</string>
+    <string name="profile_about">À propos de RNDTransit</string>
     <string name="profile_sign_out_failed">Déconnexion impossible. Vérifiez votre connexion et réessayez.</string>
     <string name="profile_sign_out_retry">Déconnexion impossible. Réessayez.</string>
     <string name="profile_totals_failed">Impossible de charger les totaux. Réessayer</string>

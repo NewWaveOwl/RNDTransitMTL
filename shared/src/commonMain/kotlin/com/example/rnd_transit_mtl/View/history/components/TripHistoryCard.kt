@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (86%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.history.components
 
 import androidx.compose.animation.AnimatedVisibility

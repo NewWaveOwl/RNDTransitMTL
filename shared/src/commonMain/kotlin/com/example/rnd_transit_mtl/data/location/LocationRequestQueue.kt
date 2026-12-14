@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.location
 
 /** Independent callers share measurements, without replacing callbacks or extending each other's deadline. */

@@ -58,7 +58,7 @@ New-Item -ItemType Directory -Path (Join-Path $services 'otp'), (Join-Path $serv
 Copy-Item -LiteralPath $OtpJar -Destination (Join-Path $services 'otp\otp.jar')
 Get-ChildItem -LiteralPath $backendLib -File | Copy-Item -Destination (Join-Path $services 'backend\lib')
 Write-Host 'Compiling production bridge (no test controls)...'
-& (Join-Path $OtpJdk 'bin\javac.exe') -cp $OtpJar -d (Join-Path $services 'bridge') (Join-Path $backend 'otp\stm-scheduled\ExoRealtimeFeed.java') (Join-Path $backend 'otp\stm-scheduled\StmRealtimeAdapter.java')
+& (Join-Path $OtpJdk 'bin\javac.exe') -cp $OtpJar -d (Join-Path $services 'bridge') (Join-Path $backend 'otp\stm-scheduled\ExoRealtimeFeed.java') (Join-Path $backend 'otp\stm-scheduled\JourneyRealtime.java') (Join-Path $backend 'otp\stm-scheduled\StmRealtimeAdapter.java')
 if ($LASTEXITCODE -ne 0) { throw 'Bridge compilation failed.' }
 Write-Host 'Creating separate OTP Java 25 runtime...'
 # ALL-MODULE-PATH preserves compatibility with OTP plugins and its bundled libraries.

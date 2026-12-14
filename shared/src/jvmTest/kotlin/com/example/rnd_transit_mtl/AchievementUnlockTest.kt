@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (96%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.foundation.background
@@ -363,19 +369,19 @@ class AchievementUnlockTest {
                 scene.render()
                 val preview = assertNotNull(queue.current, badge.text)
                 assertEquals(badge, preview.badge)
-                assertNull(scene.findLabel("78% of RND Tranzit MTL users have earned this achievement"))
+                assertNull(scene.findLabel("78% of RNDTransit users have earned this achievement"))
                 queue.complete(preview)
             }
             scene.tap(icon(Badge.FirstTrip))
             delay(350)
             scene.render()
-            scene.label("78% of RND Tranzit MTL users have earned this achievement")
+            scene.label("78% of RNDTransit users have earned this achievement")
             scene.tap(Offset(5f, 640f))
             debug = false
             scene.render()
             scene.tap(icon(Badge.WildMode))
             scene.render()
-            scene.label("78% of RND Tranzit MTL users have earned this achievement")
+            scene.label("78% of RNDTransit users have earned this achievement")
             scene.tap(icon(Badge.WildMode))
             scene.render()
             assertNull(queue.current)

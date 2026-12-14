@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (97%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.profile
 
 import androidx.compose.animation.core.Animatable

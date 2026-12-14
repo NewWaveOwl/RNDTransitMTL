@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (57%), Jimmy (24%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.profile
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background

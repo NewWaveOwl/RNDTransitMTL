@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (89%)
+ * AI-generated: ~65% (source: ML4B decision log M4B-A3)
+ */
+
 package com.example.rnd_transit_mtl.ui.units
 
 import androidx.compose.runtime.Composable

@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (99%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.ratings
 
 import androidx.compose.foundation.layout.Arrangement

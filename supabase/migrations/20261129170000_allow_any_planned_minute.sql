@@ -1,3 +1,7 @@
+-- Main author(s): Caio (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: backend code, whole file
+
 begin;
 
 -- The planner moves in 1-minute steps (Trip.PLANNED_MINUTES_STEP), so trips

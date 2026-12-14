@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (100%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: AI level-up (live group trips #122), whole file
+ */
+
 package com.example.rnd_transit_mtl.model.group
 
 import kotlin.jvm.JvmInline

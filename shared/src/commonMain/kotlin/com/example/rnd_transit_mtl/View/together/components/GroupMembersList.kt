@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (72%), Artiom (27%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (live group trips #122), ~68% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.together.components
 
 import androidx.compose.foundation.background

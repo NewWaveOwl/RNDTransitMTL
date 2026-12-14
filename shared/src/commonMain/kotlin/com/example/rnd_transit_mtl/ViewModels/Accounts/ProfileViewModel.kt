@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (86%)
+ * AI-generated: ~55% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.ViewModels.Accounts
 
 import androidx.lifecycle.ViewModel

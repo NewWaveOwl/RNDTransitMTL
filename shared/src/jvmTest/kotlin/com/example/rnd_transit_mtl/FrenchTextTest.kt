@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (80%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.runtime.Composable
@@ -80,13 +86,13 @@ class FrenchTextTest {
                 "3 trajets enregistrés",
                 "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
                 "Some message nobody translated",
-                "33.3 % des utilisateurs de RND Tranzit MTL ont obtenu ce succès",
+                "33.3 % des utilisateurs de RNDTransit ont obtenu ce succès",
             ),
             french,
         )
         val english = renderIn(AppLanguage.English) {
             listOf(stringResource(Res.string.back_title), stringResource(Res.string.badge_earned_share, "33.3"))
         }
-        assertEquals(listOf("You're back at the start!", "33.3% of RND Tranzit MTL users have earned this achievement"), english)
+        assertEquals(listOf("You're back at the start!", "33.3% of RNDTransit users have earned this achievement"), english)
     }
 }

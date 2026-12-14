@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Jimmy (92%)
+ * AI-generated: 100% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (compass #118), ~92% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.compass
 
 import androidx.compose.runtime.Composable

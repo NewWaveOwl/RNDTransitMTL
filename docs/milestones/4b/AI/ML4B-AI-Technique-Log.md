@@ -192,3 +192,23 @@ Count additions independently of effort. Match sessions to commits, flag overlap
 Codex compared the app and Figma references, produced the illustrated PDF, counted Git additions and recovered prior Codex sessions. Earlier estimates assigned unlogged work to the student. The recovered records show AI involvement in several of those tasks, so the README uses the overall student estimate.
 
 [Decision and prompts](ML4B-AI-Decision-Log.md#m4b-a9) · [#151](https://github.com/NewWaveOwl/RNDTransitMTL/pull/151)
+
+### M4B-A10
+
+**Source organization and comments** · Artem Sova (Git author) · 13 Dec 2026 · [Codex session](codex://threads/01a271be-5d82-7420-9625-0e976bbd8ffd) (app only)
+
+[Decision and full prompts](ML4B-AI-Decision-Log.md#m4b-a10)
+
+| Field | Student record |
+| --- | --- |
+| Challenge | Separate planner, session, routing and testing responsibilities while preserving existing behavior. |
+| AI used | Codex performed the audit, edits and checks. No subagents participated. |
+| Techniques | The first prompt asked for advice before editing. The second supplied a measurable file limit and requested comments. Deliberate technique selection is [Student reflection needed]. |
+| Iterations | Four prompts covered review, refinement, implementation and the log and PR request. |
+| Debugging and rejected approaches | Protected fixture members exposed internal Kotlin types. Codex narrowed access and kept nested helpers private. A stack trace test depended on the old test class name. Codex changed the assertion to use the current class name and kept the redaction checks. |
+| Strategy changes | Local edits on main led Codex to use an isolated worktree. Docker was unavailable, so Codex ran the SQL suites in PGlite. |
+| Verification | Codex verified the 500-line limit, 664 passing tests, three skipped live checks, shared platform compilation, SQL suites and Java fixtures. Student verification is [Not documented]. |
+| Code impact | The refactoring commit changed 49 files, including moved code and tests. Assignment percentage is [Student estimate needed]. |
+| Time | [Student estimate needed] |
+| Outcome | [acdf6f84](https://github.com/NewWaveOwl/RNDTransitMTL/commit/acdf6f84) split the 14 oversized files and added maintenance guidance. |
+| Productivity and learning | [Student reflection needed] |

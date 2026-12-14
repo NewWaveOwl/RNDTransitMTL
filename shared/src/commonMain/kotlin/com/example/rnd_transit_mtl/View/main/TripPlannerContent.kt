@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (96%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.main
 import com.example.rnd_transit_mtl.model.ids.RouteId
 import com.example.rnd_transit_mtl.model.ids.TransportId

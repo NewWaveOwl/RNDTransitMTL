@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (80%), Caio (20%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (OTP routing #75; live group trips #122), ~8% of the lines
+ */
+
 package com.example.rnd_transit_mtl.model.trip
 
 import com.example.rnd_transit_mtl.model.ids.GroupTripId

@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (91%)
+ * AI-generated: ~95% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (live group trips #122), ~91% of the lines
+ */
+
 package com.example.rnd_transit_mtl.data.group
 
 import androidx.compose.runtime.staticCompositionLocalOf

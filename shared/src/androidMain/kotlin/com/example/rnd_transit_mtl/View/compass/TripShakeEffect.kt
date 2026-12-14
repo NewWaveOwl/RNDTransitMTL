@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Jimmy (95%)
+ * AI-generated: 100% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (compass #118), ~95% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.compass
 
 import android.hardware.Sensor

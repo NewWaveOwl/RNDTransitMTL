@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (65%), Jimmy (21%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.history
 
 import com.example.rnd_transit_mtl.layout.LocalBrowserLayout

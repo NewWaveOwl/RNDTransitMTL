@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (88%)
+ * AI-generated: ~55% (source: README ML3 contribution table; ML4B decision log M4B-A3; Jimmy ML4B AI usage summary)
+ */
+
 package com.example.rnd_transit_mtl.data.accounts
 import com.example.rnd_transit_mtl.data.authentication.AccountSession
 import com.example.rnd_transit_mtl.data.remote.dto.AccountDto

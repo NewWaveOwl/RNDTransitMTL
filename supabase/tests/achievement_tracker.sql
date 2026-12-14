@@ -1,3 +1,7 @@
+-- Main author(s): Artiom (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: test code, whole file
+
 -- Run on a freshly migrated disposable database.
 begin;
 insert into auth.users(id, is_anonymous)

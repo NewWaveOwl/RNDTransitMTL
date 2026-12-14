@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (97%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.ui.theme
 
 import androidx.compose.material3.MaterialTheme

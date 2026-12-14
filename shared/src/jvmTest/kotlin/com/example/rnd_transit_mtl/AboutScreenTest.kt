@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,7 +31,7 @@ class AboutScreenTest {
                 val labels = scene.semanticsOwners.flatMap { nodes(it.rootSemanticsNode) }
                     .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text to node.boundsInRoot } }
                     .toMap()
-                assertTrue("RND Tranzit MTL" in labels)
+                assertTrue("RNDTransit" in labels)
                 assertTrue(labels.keys.any { " GO " in it })
                 val cards = listOf("Caio", "Artiom", "Jimmy").map(labels::getValue)
                 assertTrue(cards.all { it.width > 0 && it.height > 0 })

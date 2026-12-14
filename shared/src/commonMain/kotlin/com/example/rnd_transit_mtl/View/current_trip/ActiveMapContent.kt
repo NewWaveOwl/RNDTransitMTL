@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (91%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (live group trips #122; OTP routing #75), ~5% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.current_trip
 
 import androidx.compose.foundation.Image
