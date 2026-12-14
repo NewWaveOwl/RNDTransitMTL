@@ -13,6 +13,9 @@ iOS targets are also included in the project.
 The optional [Achievement Tracker](launchers/artiom_achievements/README.txt) Android
 companion shows personal statistics, seven profile badges and a global leaderboard.
 
+Caio’s [Travel Journal](launchers/caio_travel_journal/README.md) imports trip
+history with your permission and lets you write notes on a calendar.
+
 ## What you can do
 
 - Choose your starting point on the map or use your device location.
