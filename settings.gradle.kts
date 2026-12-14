@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: [to confirm]
+ */
+
 rootProject.name = "RND_Transit_MTL"
 
 pluginManagement {

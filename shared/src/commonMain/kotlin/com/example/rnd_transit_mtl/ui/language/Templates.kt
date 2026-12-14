@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (63%), Artiom (37%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.ui.language
 
 import androidx.compose.runtime.Composable

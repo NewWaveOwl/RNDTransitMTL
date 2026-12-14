@@ -1,3 +1,7 @@
+-- Main author(s): Artiom (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: backend code, whole file
+
 begin;
 
 alter table achievement_private.awards

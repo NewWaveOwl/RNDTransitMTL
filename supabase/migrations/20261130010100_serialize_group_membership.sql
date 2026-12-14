@@ -1,3 +1,7 @@
+-- Main author(s): Caio (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: backend code, whole file
+
 begin;
 
 -- create_group and join_group check for an open membership, then insert one. Two sessions signed in

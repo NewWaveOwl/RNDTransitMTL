@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (71%), Caio (29%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.history
 
 import com.example.rnd_transit_mtl.model.trip.Trip

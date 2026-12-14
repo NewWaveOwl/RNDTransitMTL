@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (50%), Artiom (50%)
+ * AI-generated: ~80% (source: ML4B decision log M4B-A3; README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (OTP routing #75), ~43% of the lines
+ */
+
 package com.example.rnd_transit_mtl.model.trip
 
 import com.example.rnd_transit_mtl.model.geo.GeoPoint

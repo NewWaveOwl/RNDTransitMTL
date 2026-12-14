@@ -1,3 +1,7 @@
+-- Main author(s): Artiom (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: test code, whole file
+
 -- Run against a disposable/local Supabase database AFTER applying all migrations.
 -- Requires the database administrator role. All fixtures and writes roll back.
 begin;

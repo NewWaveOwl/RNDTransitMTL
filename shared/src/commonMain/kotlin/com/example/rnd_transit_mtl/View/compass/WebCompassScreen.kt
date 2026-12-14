@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (67%), Jimmy (20%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.compass
 
 import androidx.compose.foundation.background

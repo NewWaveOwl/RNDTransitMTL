@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (89%)
+ * AI-generated: ~55% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.data.fake
 
 import com.example.rnd_transit_mtl.data.assets.SampleMapBounds

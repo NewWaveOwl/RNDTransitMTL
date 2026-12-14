@@ -1,3 +1,7 @@
+-- Main author(s): Caio (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: backend code, whole file
+
 begin;
 
 -- One group trip at a time (PR #122 review): share_group_trip replaced the group's current trip

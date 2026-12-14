@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (96%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.ui.ImageComposeScene

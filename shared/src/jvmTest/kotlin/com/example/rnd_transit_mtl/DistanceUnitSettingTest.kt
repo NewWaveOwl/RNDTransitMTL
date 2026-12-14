@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (67%), Artiom (30%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.ui.ExperimentalComposeUiApi

@@ -1,3 +1,7 @@
+-- Main author(s): Caio (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: backend code, whole file
+
 begin;
 
 -- Released clients (v1.1-beta) read every History row's route columns as required and decode the

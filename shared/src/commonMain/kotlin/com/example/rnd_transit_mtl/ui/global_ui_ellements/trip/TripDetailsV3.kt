@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (85%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (live group trips #122), ~6% of the lines
+ */
+
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.trip
 
 import androidx.compose.foundation.background

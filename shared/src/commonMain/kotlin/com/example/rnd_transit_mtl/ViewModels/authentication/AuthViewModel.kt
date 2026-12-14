@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (87%)
+ * AI-generated: ~45% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.ViewModels.authentication
 
 import androidx.lifecycle.ViewModel

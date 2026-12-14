@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (99%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: backend code, whole file
+ */
+
 package transit
 
 import kotlinx.coroutines.currentCoroutineContext

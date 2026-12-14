@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (83%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (live group trips #122; OTP routing #75), ~7% of the lines
+ */
+
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint

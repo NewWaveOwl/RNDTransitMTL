@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (100%)
+ * AI-generated: ~60% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (live group trips #122), ~5% of the lines
+ */
+
 package com.example.rnd_transit_mtl.model.ids
 
 import kotlinx.serialization.Serializable

@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Jimmy (99%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl.compass
 
 import com.example.rnd_transit_mtl.ViewModels.compass.CompassHeading

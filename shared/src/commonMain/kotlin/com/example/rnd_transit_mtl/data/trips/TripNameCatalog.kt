@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (65%), Caio (35%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.trips
 
 import androidx.compose.ui.text.intl.Locale

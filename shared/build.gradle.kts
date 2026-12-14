@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (81%)
+ * AI-generated: [to confirm]
+ */
+
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 

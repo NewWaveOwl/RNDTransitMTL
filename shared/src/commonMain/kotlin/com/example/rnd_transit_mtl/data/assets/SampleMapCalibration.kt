@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (98%)
+ * AI-generated: ~55% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.data.assets
 
 import com.example.rnd_transit_mtl.model.geo.GeoBounds

@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (85%)
+ * AI-generated: ~55% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.state.trip
 
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPlace

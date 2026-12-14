@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (81%)
+ * AI-generated: ~55% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.foundation.layout.Arrangement

@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (91%)
+ * AI-generated: ~90% (source: README ML3 contribution table; ML4B decision log M4B-A3)
+ * Not counted as human-written code: mockup-based UI (#111), ~75% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.current_trip
 
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints

@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (68%), Caio (32%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl.data.trips
 
 import kotlin.test.Test

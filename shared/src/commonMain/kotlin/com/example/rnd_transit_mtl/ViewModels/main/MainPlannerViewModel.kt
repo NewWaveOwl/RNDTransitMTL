@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (95%)
+ * AI-generated: ~50% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.ViewModels.main
 import com.example.rnd_transit_mtl.data.assets.toSampleMapPoint
 import com.example.rnd_transit_mtl.model.ids.ZoneId

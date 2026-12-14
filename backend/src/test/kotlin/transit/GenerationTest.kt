@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (98%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package transit
 
 import java.nio.file.Files

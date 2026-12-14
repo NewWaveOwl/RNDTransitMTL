@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (90%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.main
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

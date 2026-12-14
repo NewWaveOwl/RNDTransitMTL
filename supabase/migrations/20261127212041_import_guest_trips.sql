@@ -1,3 +1,7 @@
+-- Main author(s): Jimmy (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: backend code, whole file
+
 begin;
 
 -- Keep the receipt even if an imported trip is later deleted.

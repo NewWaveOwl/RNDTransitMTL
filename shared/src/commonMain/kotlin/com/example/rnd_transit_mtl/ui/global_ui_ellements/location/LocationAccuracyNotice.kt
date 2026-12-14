@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (92%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.location
 
 import androidx.compose.foundation.BorderStroke

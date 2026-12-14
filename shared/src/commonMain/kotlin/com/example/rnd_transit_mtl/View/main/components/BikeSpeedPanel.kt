@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (63%), Caio (37%)
+ * AI-generated: ~35% (source: README ML3 contribution table; ML4B decision log M4B-A4; ML4B decision log M4B-A3)
+ */
+
 package com.example.rnd_transit_mtl.View.main.components
 
 import androidx.compose.ui.unit.em

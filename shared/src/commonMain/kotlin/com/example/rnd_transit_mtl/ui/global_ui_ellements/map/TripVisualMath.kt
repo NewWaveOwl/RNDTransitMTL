@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (76%), Caio (24%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
 import com.example.rnd_transit_mtl.model.geo.GeoPoint

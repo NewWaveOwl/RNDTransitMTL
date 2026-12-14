@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (93%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (compass #116), ~7% of the lines
+ */
+
 package com.example.rnd_transit_mtl.data.location
 
 internal const val TRIP_LOCATION_MAX_ACCURACY_METERS = 50.0

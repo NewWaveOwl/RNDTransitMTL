@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (89%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.trip_review.components
 
 import androidx.compose.foundation.background

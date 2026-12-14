@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Jimmy (75%), Caio (25%)
+ * AI-generated: ~60% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (live group trips #122), ~25% of the lines
+ */
+
 package com.example.rnd_transit_mtl.data.supabase
 
 import io.github.jan.supabase.auth.Auth

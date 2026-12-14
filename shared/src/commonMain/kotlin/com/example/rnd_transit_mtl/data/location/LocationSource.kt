@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (78%), Artiom (22%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.location
 
 import com.example.rnd_transit_mtl.model.geo.GeoPoint

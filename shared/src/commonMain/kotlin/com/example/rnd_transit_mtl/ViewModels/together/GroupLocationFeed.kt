@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (94%)
+ * AI-generated: 100% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (live group trips #122), ~94% of the lines
+ */
+
 package com.example.rnd_transit_mtl.ViewModels.together
 
 import androidx.compose.runtime.Composable

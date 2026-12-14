@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (80%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.state.trip
 
 import androidx.compose.runtime.State
