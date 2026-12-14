@@ -20,9 +20,10 @@ lines of code the AI typed.
 | Achievement unlock prototype | [PR #142](https://github.com/NewWaveOwl/RNDTransitMTL/pull/142) | [Student estimate needed] | [Not documented] | [M4B-A2](#m4b-a2---achievement-unlock-animation) |
 | Finish the Preferences screen: walk and dash speeds, km/mi units app-wide, preferences saved to the account | #127 (ML4B-02) | 65% AI / 35% human (student statement, made before the merge with `main`; see the note in M4B-A3) | Yes | [M4B-A3](#m4b-a3---finish-the-preferences-screen-speeds-kmmi-units-and-saved-preferences-127) |
 | Bike speed shown in the pace badge, unit in the heading | #129 (ML4B-04) | 0% AI / 100% human (student statement) | Yes | [M4B-A4](#m4b-a4---bike-speed-shown-in-the-pace-badge-with-the-unit-in-the-heading-129) |
-| Android launcher integration | Assignment 4 launcher | [Student estimate needed] | [Not documented] | [M4B-A5](#m4b-a5---android-launcher-integration) |
-| Leaderboard data and nicknames | Assignment 4 launcher | [Student estimate needed] | [Not documented] | [M4B-A6](#m4b-a6---leaderboard-data-and-nicknames) |
-| Icon wheel and visual design | Assignment 4 launcher | [Student estimate needed] | [Not documented] | [M4B-A7](#m4b-a7---icon-wheel-and-visual-design) |
+| Android launcher integration | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A5](#m4b-a5---android-launcher-integration) |
+| Leaderboard data and nicknames | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A6](#m4b-a6---leaderboard-data-and-nicknames) |
+| Icon wheel and visual design | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A7](#m4b-a7---icon-wheel-and-visual-design) |
+| Source organization and comments | Project maintenance | [Student estimate needed] | [Not documented] | [M4B-A10](#m4b-a10) |
 
 ## Contributor and milestone coverage
 
@@ -33,6 +34,7 @@ lines of code the AI typed.
 | Caio | ML4B-02, issue #127 | Design discussion, implementation of the speed and unit settings, unit conversion across the app, saving preferences, tests, then resolving the merge with `main`; 65% AI usage per the student | M4B-A3 |
 | Caio | ML4B-04, issue #129 | Locating the slider, explaining where the km/mi setting applies, then branch, merge, unit-aware strings, test and PR at the student's request; 0% AI usage per the student | M4B-A4 |
 | Artem Sova (Git author) | Assignment 4 companion during the 4b sprint | Android integration, rankings, design and device tests | M4B-A5–A7 |
+| Artem Sova (Git author) | Milestone 4b maintenance (inferred from sprint dates) | Source review, refactoring and verification | M4B-A10 |
 
 ## Linked AI sessions
 
@@ -671,3 +673,339 @@ AI log this conversation |commit | Create A pr  to main NAme it Achvments lauche
 ### Session reflection
 
 The student selected the design and logo, identified contrast and tap issues, and checked the SQL results. Codex implemented the changes and performed the automated and device checks. The student's assessment of learning, time and productivity remains [Student reflection needed].
+
+## Artiom Sova and recovered Codex sessions
+
+The session links open in the local Codex app. Selected prompts appear in their original order. The linked pull requests show the resulting changes. A session can cover several files and contributors, so its presence alone cannot establish line ownership.
+
+| Entry | Dates in 2026 | Codex session | Work |
+| --- | --- | --- | --- |
+| [M4B-A8](#m4b-a8) | 11–13 Dec | [Codex 01a2671b](codex://threads/01a2671b-91d6-7c72-bc7d-a76e521e9d0b) | Phone navigation and achievement integration |
+| [M4B-A9](#m4b-a9) | 13 Dec | [Codex 01a26755](codex://threads/01a26755-cee7-7bd2-b492-ad1727a56718) | Final design and contribution accounting |
+| [M4B-A10](#m4b-a10) | 13 Dec | [Codex session](codex://threads/01a271be-5d82-7420-9625-0e976bbd8ffd) | Split oversized source files and document responsibilities |
+
+Artiom subsequently specified separate component estimates for both phases in [M4B-A9](#m4b-a9). The earlier launcher records M4B-A5 through M4B-A7 refer to the same launcher contribution counted once in the [README](../../../README.md#milestone-4---code-contribution).
+
+### M4B-A8
+
+**Phone navigation and achievement integration** · Artiom Sova · 11–13 Dec 2026 · [Codex 01a2671b](codex://threads/01a2671b-91d6-7c72-bc7d-a76e521e9d0b)
+
+Artiom selected Center Bounce from the M4B-A2 prototype, requested phone layout changes and specified the Compass GO label.
+
+**AI output summary**
+
+Codex worked on phone navigation, panel gestures and the achievement overlay. The session also references compact layout tests.
+
+**Implementation evidence**
+
+[#141](https://github.com/NewWaveOwl/RNDTransitMTL/pull/141), [#142](https://github.com/NewWaveOwl/RNDTransitMTL/pull/142), [#143](https://github.com/NewWaveOwl/RNDTransitMTL/pull/143) · PhoneNavigation.kt, AchievementUnlockOverlay.kt and CompactPhoneLayoutTest.kt. [Technique record](ML4B-AI-Technique-Log.md#m4b-a8)
+
+<details>
+<summary>Selected user prompts in order</summary>
+
+~~~~~text
+commit preveius chges , and bring UI thius UI changes to androind and WEB part for phones | commit | Also as a rule Expand navigation / Profile should be on the topest layrr so oit will alway over any other UI ellemt
+~~~~~
+
+~~~~~text
+the whole scren of Setings history, prifle can be scrolabe. Ex righn ow when u scrool up o n this screens scroll up to white box on top I wint  so the connt can go to the top the scrren and dinmic wilsl will staty on top layer | 2) allow wile the app  Finding ur current postion to move the map and intrect with app ( or it will breake current lcoation finder?)
+~~~~~
+
+~~~~~text
+aslo wehn the user on the profile page when u tap ones the profeil circle it  exapnds
+~~~~~
+
+~~~~~text
+Implement a global achievement unlock animation in RND Transit.
+
+REFERENCE
+Open the following interactive prototype and select “Center Bounce”:
+K:\CLASSES 26 FALL\APP_DEV\PRJ\Achievement previews.html
+
+Use this animation as the visual and motion reference.
+
+Figma:
+https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=86-9
+https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=9-2
+
+1. GLOBAL BEHAVIOR
+
+- Trigger automatically whenever a user earns a new achievement.
+- Display as an overlay above the current screen, regardless of which screen is open.
+- Preserve the current screen, navigation state and user interaction.
+- Respect status bar and safe-area insets.
+- Support all existing achievements.
+- Queue multiple simultaneous unlocks and play them sequentially.
+- Prevent duplicate notifications for previously earned achievements.
+
+2. ANIMATION SEQUENCE
+
+Phase 1 — Drop and bounce (0–544 ms)
+- Only the circular achievement icon drops from above the screen.
+- Position it at the exact horizontal center of the screen.
+- Initially display the achievement in grayscale.
+- Apply a smooth, playful bounce with a small overshoot.
+- Start confetti on landing, using the existing trip completion celebration animation.
+
+Phase 2 — Color reveal (544–984 ms)
+- Gradually fill the grayscale achievement with its original colors from bottom to top.
+- Use a smooth vertical clipping-mask animation.
+- Keep the achievement centered during the entire color reveal.
+- Hold the fully colored badge briefly for 80 ms.
+
+Phase 3 — Slide left (1064–1320 ms)
+- Smoothly move the colored achievement horizontally to the left.
+- Keep its vertical position fixed.
+- Leave enough room for the achievement name and percentage.
+
+Phase 4 — Expand notification (1320–1725 ms)
+- Expand a white, fully rounded oval from behind the achievement toward the right.
+- Keep the achievement anchored on the left.
+- Smoothly reveal the text as the oval expands.
+- Use a subtle elevation shadow.
+- No borders, outlines or decorative rings.
+
+Phase 5 — Display
+- Keep the completed notification visible for approximately 3 seconds.
+
+Phase 6 — Dismiss
+- Slide the entire notification upward and off-screen while fading out over 300 ms.
+- Automatically display the next queued achievement, if applicable.
+
+3. VISUAL DESIGN
+
+Follow the existing RND Transit design system.
+
+- White notification background.
+- Dark teal achievement name (#25454C).
+- Blue uppercase label (#0076B3).
+- Existing LINE Seed JP typography.
+- Existing achievement artwork and original colors.
+- Existing green earned checkmark.
+- Fully rounded corners.
+- Subtle shadow without borders.
+- Approximately 88 dp notification height.
+- Approximately 16 dp horizontal screen margins.
+- Responsive sizing for different screen widths.
+
+Notification content example:
+
+   [Icon]  ACHIEVEMENT UNLOCKED
+           First trip
+           78% of users earned this
+
+Use the actual achievement name and percentage from the existing achievement data. Handle unavailable statistics gracefully.
+
+4. CONFETTI
+
+Reuse the existing trip completion celebration implementation:
+ArrivalCelebration.kt
+
+Match its particle colors, shapes, movement, rotation and fading. Adapt its positioning to the achievement overlay.
+
+5. DEBUG MODE — DOUBLE-TAP PREVIEW
+
+IMPORTANT: Implement this feature for debug builds only.
+
+- Open Profile → Achievements.
+- Double-tap any achievement icon to replay its complete unlock animation.
+- Support both earned and locked achievements.
+- Display the selected achievement’s actual artwork, name and percentage.
+- Always start the preview in grayscale and play the complete animation sequence.
+- Allow unlimited replays.
+- Preserve existing single-tap achievement behavior.
+- Use proper double-tap gesture detection.
+- Debug previews must never unlock an achievement, modify progress, write to the database, affect statistics or mark a real notification as consumed.
+- Disable this double-tap functionality entirely in release builds.
+
+6. IMPLEMENTATION
+
+- Inspect the existing project architecture before making changes.
+- Implement a reusable global achievement notification component.
+- Reuse existing achievement models, repository, artwork, theme, typography and animation utilities.
+- Use the existing Compose Multiplatform architecture and support the project's target platforms.
+- Connect real achievement unlock events and debug previews to the same animation component.
+- Avoid triggering animations during initial achievement loading, login, synchronization or recomposition for achievements already earned.
+- Ensure proper lifecycle handling and cancellation.
+- Respect reduced-motion accessibility settings.
+- Avoid unrelated UI and architectural changes.
+
+7. VERIFICATION
+
+Verify the following:
+- Animation works over Map, Compass, Profile, Settings and trip screens.
+- Badge drops at the exact horizontal center.
+- Grayscale-to-color fill completes before moving left.
+- White oval expands toward the right.
+- Long achievement names fit correctly.
+- Confetti matches the trip completion celebration.
+- Multiple achievements are queued correctly.
+- Debug double-tap works for every achievement.
+- Debug previews do not modify persistent data.
+- Release builds exclude the debug gesture.
+- Existing achievement functionality continues to work.
+
+Implement the feature completely, run the relevant builds and tests, and report the changed files and verification results.
+~~~~~
+
+~~~~~text
+add some moontum for  draging the mains scren stepp settings | Then Create several PRs one for UIcahnges taht will close these issuues : https://github.com/NewWaveOwl/RNDTransitMTL/pull/140 and https://github.com/NewWaveOwl/RNDTransitMTL/issues/130  and https://github.com/NewWaveOwl/RNDTransitMTL/issues/126 ( SPLIT THIS PR on two Achviments UI update and global UI changes | then PR taht will clsoe this https://github.com/NewWaveOwl/RNDTransitMTL/issues/126 | in the end PRs sohuld trasner all achnges to main
+~~~~~
+
+~~~~~text
+Bring back go button to the Compass-> so whnuopen insted of Genrate compas trip it JUST GO button | aslo reveiw takes jimmes cahnges from comaps he proeposes and add them to current bracnh so there will be no conflcit | 2) added same momentum u added to the mains scrren settings to Preview info box and the Actual trip box and fiding trip box  | updaed the peorepre PR to incldue this cahnges
+~~~~~
+
+</details>
+
+### M4B-A9
+
+Artiom revised his launcher estimate after accounting for his original design. He assigns 50% of launcher effort to himself and 50% to AI. For web and app UI, he estimates 52% human and 48% AI based on his design work. He attributes backend and Supabase, main app tests, and other client logic and integration entirely to AI. The README includes backend and Supabase in its weighted subtotal and excludes the other two categories.
+
+**Final design and contribution accounting** · Artiom Sova · 13 Dec 2026 · [Codex 01a26755](codex://threads/01a26755-cee7-7bd2-b492-ad1727a56718)
+
+Artiom requested a final design document and supplied the 52% human and 48% AI effort estimate. His initial estimate assigned both launcher and cleanup work entirely to AI. He later revised the launcher estimate to include design work.
+
+**AI output summary**
+
+Codex compared the app and Figma references, produced the illustrated PDF, counted Git additions and recovered prior Codex sessions. Earlier estimates assigned unlogged work to the student. The recovered records show AI involvement in several of those tasks, so the README uses the overall student estimate.
+
+**Implementation evidence**
+
+[#151](https://github.com/NewWaveOwl/RNDTransitMTL/pull/151) · README.md and docs/MainDesignDoc.md. [Technique record](ML4B-AI-Technique-Log.md#m4b-a9)
+
+<details>
+<summary>Selected user prompts in order</summary>
+
+~~~~~text
+can you do Final updated version of design document to repsertn curretn projerxct  | i can give also figam links  https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=9-2 and https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=9-2 htt ps://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=1-19 https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=86-9
+~~~~~
+
+~~~~~text
+wher i can see the pdf file?
+~~~~~
+
+~~~~~text
+create A Pr ot main with this pdf disdin odc and md one
+~~~~~
+
+~~~~~text
+Milestone 3 - Code Contribution add tabel for milstone 4 and for me Put Artiom -> all lines i aded and acrroding to Ai ligh many i aded with AI Befereo adding tabel propose it in the caht
+~~~~~
+
+~~~~~text
+| Contribution | Lines added | Artiom | AI |
+|---|---:|---:|---:|
+| Live GPS tracking, return journeys and planner controls | 8,359 | TBD | TBD |
+| Code cleanup and architecture refactoring | 9,945 | TBD | TBD |
+| Responsive web UI and profile achievements | 4,004 | TBD | TBD |
+| Trip generation improvements and guest limits | 717 | TBD | TBD |
+| Release fixes and quality-of-life improvements | 5,378 | TBD | TBD |
+| Phone navigation and trip actions | 1,933 | TBD | TBD |
+| Achievement unlock animations | 1,169 | TBD | TBD |
+| Compact mobile layouts | 717 | TBD | TBD |
+| Achievement Tracker launcher and leaderboard | 2,738 | TBD | TBD |
+| Milestone 4a subtotal | 28,403 |  |  |
+| Milestone 4b subtotal | 6,557 |  |  |
+| Total code contributions | 34,960 |  |  |
+| Documentation, resources and other files | 3,149 |  |  |
+| Total lines added | 38,109 |  |  |  LAucnher can be 100% AI | Code cleanup and architecture refactoring Ai 100 % | Release fixes and quality-of-life improvements Human evrith that is not lgged | Live GPS tracking, return journeys and planner controls bakebdnd 100% ai the feont ed part 100 % human if not Ai logged | Release fixes and quality-of-life improvements 100% HUman if not ai logged -> apl;ly this ligic fo r the rest
+~~~~~
+
+~~~~~text
+make it 48 AI 52 Human ( and for mising find and IA loog chats in cideex or chat GPT)
+~~~~~
+
+~~~~~text
+https://github.com/NewWaveOwl/RNDTransitMTL/pull/151 ok push this to PR with AI logs and readme update /e/t/c
+~~~~~
+
+</details>
+
+**Follow-up on component estimates**
+
+~~~~~text
+make so we Have UI code | Backend lines of code | TLAuchcer App 50% as it was wrritn  by based on my design it 50% AI | WEb Desing Based on my mocups so 50/50%% ai |
+~~~~~
+
+Codex grouped the same Git additions by component and updated the README to distinguish the standalone launcher from the full integration PR.
+
+**Follow-up on tests and backend attribution**
+
+~~~~~text
+Main app tests 100 % AI exluded from funa count | Other client logic and integration 100 % ai exluded | Shared and native UI web and app  52 % human |  rpovided upadted table
+~~~~~
+
+~~~~~text
+doe it refelct the AI logs?
+~~~~~
+
+~~~~~text
+tests could 100% can be  AI writeen
+~~~~~
+
+~~~~~text
+Backend and Supabase can be 100% too
+~~~~~
+
+Artiom assigned 100% AI to all 4,024 backend and Supabase additions. The
+23,516-line subtotal includes those additions. The separate 19,492-line
+scenario shows the effect of excluding them. Neither calculation establishes
+course eligibility for an exclusion.
+
+### M4B-A10
+
+**Source organization and comments** · Artem Sova (Git author) · 13 Dec 2026 · [Codex session](codex://threads/01a271be-5d82-7420-9625-0e976bbd8ffd) (app only)
+
+The student asked for advice before authorizing edits. The session falls within
+the 1–14 December Milestone 4b sprint. No issue number or attachments were supplied.
+
+**Full prompts in order**
+
+~~~text
+do review of main  and lets do this lets insure  that our code propeole seprated  it doesn not have big blocks of code and big fucntion jsut create  aseepprate files for fro big and part s og gig funtions | is good ide reply before doing?
+~~~
+
+~~~text
+the  file bigger then 500 lines of cdoe should be pslitted it sggod ide? alos add eexplicit comemts
+~~~
+
+~~~text
+do it
+~~~
+
+~~~text
+ai logg and cr3aea ap PR to main
+~~~
+
+**AI output summary and suggestion**
+
+Codex recommended splitting files by responsibility, reviewing functions above
+60 lines and commenting on state ownership, side effects and cancellation.
+It proposed working on a separate branch and recording the guidance in `AGENTS.md`.
+
+**Student decision**
+
+The student specified the 500-line threshold and explicit comments, authorized
+implementation, then requested the AI logs and a pull request to `main`.
+
+**Implemented result**
+
+Codex performed the edits and ran checks in a separate worktree.
+[Commit acdf6f84](https://github.com/NewWaveOwl/RNDTransitMTL/commit/acdf6f84)
+split all 14 oversized files. The planner entry file went from 1,193 lines
+to 286. Separate files now handle proposal actions, location effects, UI
+state and screen selection. The branch also separates trip history, account
+setup, route validation, camera controls and test fixtures.
+
+**Verification and limits**
+
+Codex counted 570 passing shared JVM tests and 94 passing backend tests.
+Three live routing tests skipped because `RND_LIVE_OTP_URL` was unset.
+The shared Android, JavaScript and WebAssembly targets compiled. Both group
+SQL tests passed in PGlite after all migrations. Offline STM and Exo fixtures
+passed with separately downloaded Java dependencies. The final source scan
+found no file above 500 lines. Some functions remain above 60 lines.
+Student testing and personal assessment are [Not documented].
+
+[Technique record and reflection](ML4B-AI-Technique-Log.md#m4b-a10)

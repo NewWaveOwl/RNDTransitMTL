@@ -166,3 +166,49 @@ student.
 | Active time | [Student estimate needed] |
 | Outcome | [Figma concepts](https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=605-5543), [logo board](https://www.figma.com/design/EBOrT92jIVwFv0mB8jeeVY/RndTransit_main?node-id=610-1576) and [wheel implementation](../../../../launchers/artiom_achievements/shared/src/commonMain/kotlin/com/example/achievementtracker/WheelMotion.kt). See bb3982b2, e00045fe, d6d8f2ab, ff041d47, 87bc51ed and 753b1a55. |
 | Productivity and learning | [Student reflection needed] |
+
+## Artiom Sova and recovered techniques
+
+These entries describe the approach visible in the sessions. Personal learning and time per technique were not recorded here.
+
+### M4B-A8
+
+**Phone navigation and achievement integration** · Artiom Sova · 11–13 Dec 2026 · [Codex 01a2671b](codex://threads/01a2671b-91d6-7c72-bc7d-a76e521e9d0b)
+
+Compare the selected prototype with the integrated overlay and check whether panel gestures interfere with navigation.
+
+Codex worked on phone navigation, panel gestures and the achievement overlay. The session also references compact layout tests.
+
+[Decision and prompts](ML4B-AI-Decision-Log.md#m4b-a8) · [#141](https://github.com/NewWaveOwl/RNDTransitMTL/pull/141), [#142](https://github.com/NewWaveOwl/RNDTransitMTL/pull/142), [#143](https://github.com/NewWaveOwl/RNDTransitMTL/pull/143)
+
+### M4B-A9
+
+Artiom revised his launcher estimate after accounting for his original design. He assigns 50% of launcher effort to himself and 50% to AI. For web and app UI, he estimates 52% human and 48% AI based on his design work. He attributes backend and Supabase, main app tests, and other client logic and integration entirely to AI. The README includes backend and Supabase in its weighted subtotal and excludes the other two categories.
+
+**Final design and contribution accounting** · Artiom Sova · 13 Dec 2026 · [Codex 01a26755](codex://threads/01a26755-cee7-7bd2-b492-ad1727a56718)
+
+Count additions independently of effort. Match sessions to commits, flag overlaps and retain the original prompt wording. The launcher work is documented in M4B-A5 through M4B-A7.
+
+Codex compared the app and Figma references, produced the illustrated PDF, counted Git additions and recovered prior Codex sessions. Earlier estimates assigned unlogged work to the student. The recovered records show AI involvement in several of those tasks, so the README uses the overall student estimate.
+
+[Decision and prompts](ML4B-AI-Decision-Log.md#m4b-a9) · [#151](https://github.com/NewWaveOwl/RNDTransitMTL/pull/151)
+
+### M4B-A10
+
+**Source organization and comments** · Artem Sova (Git author) · 13 Dec 2026 · [Codex session](codex://threads/01a271be-5d82-7420-9625-0e976bbd8ffd) (app only)
+
+[Decision and full prompts](ML4B-AI-Decision-Log.md#m4b-a10)
+
+| Field | Student record |
+| --- | --- |
+| Challenge | Separate planner, session, routing and testing responsibilities while preserving existing behavior. |
+| AI used | Codex performed the audit, edits and checks. No subagents participated. |
+| Techniques | The first prompt asked for advice before editing. The second supplied a measurable file limit and requested comments. Deliberate technique selection is [Student reflection needed]. |
+| Iterations | Four prompts covered review, refinement, implementation and the log and PR request. |
+| Debugging and rejected approaches | Protected fixture members exposed internal Kotlin types. Codex narrowed access and kept nested helpers private. A stack trace test depended on the old test class name. Codex changed the assertion to use the current class name and kept the redaction checks. |
+| Strategy changes | Local edits on main led Codex to use an isolated worktree. Docker was unavailable, so Codex ran the SQL suites in PGlite. |
+| Verification | Codex verified the 500-line limit, 664 passing tests, three skipped live checks, shared platform compilation, SQL suites and Java fixtures. Student verification is [Not documented]. |
+| Code impact | The refactoring commit changed 49 files, including moved code and tests. Assignment percentage is [Student estimate needed]. |
+| Time | [Student estimate needed] |
+| Outcome | [acdf6f84](https://github.com/NewWaveOwl/RNDTransitMTL/commit/acdf6f84) split the 14 oversized files and added maintenance guidance. |
+| Productivity and learning | [Student reflection needed] |

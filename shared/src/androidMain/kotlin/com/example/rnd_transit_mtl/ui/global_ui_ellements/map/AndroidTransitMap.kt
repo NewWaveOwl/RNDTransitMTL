@@ -7,12 +7,10 @@
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.map
 
 import android.Manifest
+import android.net.ConnectivityManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import com.example.rnd_transit_mtl.data.location.AndroidBackgroundTracking
-import com.example.rnd_transit_mtl.data.location.LocalBackgroundTracking
-import android.net.ConnectivityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +21,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,8 +28,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.UiComposable
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -41,22 +38,22 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.rnd_transit_mtl.View.compass.LocalCompassHeadings
-import com.example.rnd_transit_mtl.state.trip.ActiveTripSessionStorage
-import com.example.rnd_transit_mtl.state.trip.LocalActiveTripSessionStorage
 import com.example.rnd_transit_mtl.View.compass.androidCompassHeadings
 import com.example.rnd_transit_mtl.ViewModels.compass.compassFreshnessTicks
 import com.example.rnd_transit_mtl.ViewModels.compass.freshDegrees
 import com.example.rnd_transit_mtl.data.assets.SampleMapBounds
+import com.example.rnd_transit_mtl.data.location.AndroidBackgroundTracking
+import com.example.rnd_transit_mtl.data.location.LocalBackgroundTracking
 import com.example.rnd_transit_mtl.data.location.LocalPlannerLocation
 import com.example.rnd_transit_mtl.model.geo.GeoPoint
 import com.example.rnd_transit_mtl.model.geo.MontrealBrowsingBounds
 import com.example.rnd_transit_mtl.model.geo.MontrealCenter
-import com.example.rnd_transit_mtl.model.ids.TripId
-import com.example.rnd_transit_mtl.model.trip.Trip
 import com.example.rnd_transit_mtl.model.trip.explorationWaypoints
 import com.example.rnd_transit_mtl.navigation.CurrentTripScreenKey
 import com.example.rnd_transit_mtl.navigation.LocalNavigator
 import com.example.rnd_transit_mtl.navigation.MainScreenKey
+import com.example.rnd_transit_mtl.state.trip.ActiveTripSessionStorage
+import com.example.rnd_transit_mtl.state.trip.LocalActiveTripSessionStorage
 import com.example.rnd_transit_mtl.ui.theme.TransitMain
 import com.example.rnd_transit_mtl.ui.theme.tripLegColor
 import kotlin.time.Duration.Companion.milliseconds
@@ -66,11 +63,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.shareIn
 import org.jetbrains.compose.resources.imageResource
-import org.maplibre.compose.camera.CameraAnimation
-import org.maplibre.compose.camera.CameraFit
-import org.maplibre.compose.camera.CameraMoveReason
 import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.interaction.ClickResult
 import org.maplibre.compose.interaction.MapInteractions
@@ -87,7 +80,6 @@ import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.sources.rememberImageSource
 import org.maplibre.compose.style.BaseStyle
-import org.maplibre.compose.util.DpPadding
 import org.maplibre.compose.util.PositionQuad
 import org.maplibre.compose.util.PreparedImage
 import org.maplibre.spatialk.geojson.BoundingBox
@@ -99,18 +91,12 @@ import rnd_transit_mtl.shared.generated.resources.map_sample
 private val RouteOutlineWidth = 13.dp
 private val RouteLegWidth = 7.dp
 private val RouteTravelledWidth = 2.dp
-private val TripFitMaxMargin = 24.dp
-private val BrowsingRegionalFitPadding = 24.dp
 private const val DefaultMontrealZoom = 12.0
 private const val BrowsingMinZoom = 7.0
-private const val BrowsingFocusMinZoom = 13.0
-private const val ActiveTripRecenterMinZoom = 16.0
 
 // Animation settings — milliseconds for offline fallback check, offline retry notice, and automatic browsing recenter.
 private const val OFFLINE_STYLE_FALLBACK_DELAY_MILLIS = 2_000L
 private const val STILL_OFFLINE_NOTICE_DURATION_MILLIS = 3_000L
-private const val AUTO_CENTER_SETTLE_DELAY_MILLIS = 1_200L
-private const val AUTO_CENTER_EASE_DURATION_MILLIS = 1_800
 
 // The shared map moves through Compose during navigation, so its native view must
 // respect Compose clipping and opacity when parked.
@@ -120,9 +106,6 @@ private val MontrealCamera = CameraPosition(
     center = Position(MontrealCenter.longitude, MontrealCenter.latitude),
     zoom = DefaultMontrealZoom,
 )
-private val OfflineBounds = with(SampleMapBounds) {
-    BoundingBox(west = west, south = south, east = east, north = north)
-}
 private val OfflineCorners = with(SampleMapBounds) {
     PositionQuad(
         topLeft = Position(west, north),
@@ -462,203 +445,6 @@ private fun AndroidTransitMap(
                 },
             )
         }
-    }
-}
-
-/** Coordinates route-bounds fitting, explicit recentering, and follow-position camera tracking for trips. */
-@Composable
-private fun AndroidTripCameraEffects(
-    map: MapState,
-    data: TransitMapData,
-    trip: Trip?,
-    bounds: BoundingBox?,
-    marker: GeoPoint?,
-) {
-    val latestData by rememberUpdatedState(data)
-    var fittedTripId by remember { mutableStateOf<TripId?>(null) }
-    LaunchedEffect(map, trip?.id, data.recenterRequest) {
-        if (trip == null) {
-            fittedTripId = null
-            return@LaunchedEffect
-        }
-        if (bounds == null || data.followPosition || (fittedTripId == trip.id && data.recenterRequest == 0)) {
-            return@LaunchedEffect
-        }
-        snapshotFlow { latestData.cameraInsetsReady }.first { it }
-        val viewport = map.awaitViewport()
-        val padding = latestData.visibleMapPadding(viewport.size.height)
-        val margin = minOf(
-            TripFitMaxMargin,
-            viewport.size.width / 4,
-            (viewport.size.height - padding.top - padding.bottom) / 4,
-        )
-        fittedTripId = trip.id
-        map.animateCameraToBounds(
-            bounds,
-            CameraFit(
-                cameraPadding = DpPadding.Zero,
-                fitPadding = DpPadding(margin, padding.top + margin, margin, padding.bottom + margin),
-            ),
-            CameraAnimation.Ease.Standard,
-        )
-    }
-
-    val onManualCameraMove by rememberUpdatedState(data.onManualCameraMove)
-    LaunchedEffect(map, data.followPosition) {
-        if (!data.followPosition) return@LaunchedEffect
-        snapshotFlow { map.isCameraMoving && map.cameraMoveReason == CameraMoveReason.Gesture }
-            .collect { moving -> if (moving) onManualCameraMove() }
-    }
-
-    var handledRecenterRequest by remember(map, trip?.id) { mutableIntStateOf(0) }
-    var recenterAnimating by remember(map, trip?.id) { mutableStateOf(false) }
-    val latestMarker by rememberUpdatedState(marker)
-    // A moving GPS marker must not cancel and restart an explicit recenter animation.
-    LaunchedEffect(map, trip?.id, data.recenterRequest, marker != null) {
-        val request = data.recenterRequest
-        if (request <= 0 || request == handledRecenterRequest || marker == null) return@LaunchedEffect
-        snapshotFlow { latestData.cameraInsetsReady }.first { it }
-        val viewport = map.awaitViewport()
-        val target = latestMarker ?: return@LaunchedEffect
-        handledRecenterRequest = request
-        recenterAnimating = true
-        try {
-            map.animateCamera(
-                CameraUpdate(
-                    center = target.position(),
-                    zoom = maxOf(ActiveTripRecenterMinZoom, map.cameraPosition.zoom),
-                    padding = latestData.visibleMapPadding(viewport.size.height),
-                ),
-                CameraAnimation.Ease.Standard,
-            )
-        } finally {
-            recenterAnimating = false
-        }
-    }
-
-    // Overlay resizing only reveals/hides the map. Keep the last camera padding
-    // until the user explicitly recenters, including on subsequent GPS updates.
-    LaunchedEffect(map, trip?.id, data.followPosition, marker, recenterAnimating, handledRecenterRequest) {
-        if (data.followPosition && marker != null && !recenterAnimating && data.recenterRequest == handledRecenterRequest) {
-            map.setCameraPosition(map.cameraPosition.copy(center = marker.position()))
-        }
-    }
-}
-
-/** Coordinates initial regional fit, saved camera persistence, and auto/manual recentering in browsing mode. */
-@Composable
-private fun AndroidBrowsingCameraEffects(
-    map: MapState,
-    data: TransitMapData,
-    session: AndroidPlannerMapSession,
-    savedCamera: CameraPosition?,
-    confirmedPin: GeoPoint?,
-    fix: com.example.rnd_transit_mtl.data.location.LocationUpdate.Fix?,
-    offline: Boolean,
-    regionalBounds: BoundingBox,
-    styleLoadState: StyleLoadState,
-) {
-    val latestData by rememberUpdatedState(data)
-    val localFix = fix?.takeIf { session.containsPoint(it.point) }
-    val latestLocalFix by rememberUpdatedState(localFix)
-    val hasLocalFix = localFix != null
-    var centeredPin by remember { mutableStateOf(confirmedPin.takeIf { savedCamera != null }) }
-    var handledPlannerRecenter by remember { mutableIntStateOf(0) }
-    var cameraReady by remember { mutableStateOf(false) }
-
-    LaunchedEffect(map) {
-        val viewport = map.awaitViewport()
-        if (savedCamera == null && confirmedPin == null && map.cameraMoveReason != CameraMoveReason.Gesture) {
-            val fit = if (offline) {
-                CameraFit(cameraPadding = latestData.visibleMapPadding(viewport.size.height))
-            } else {
-                CameraFit(
-                    fitPadding = DpPadding(
-                        BrowsingRegionalFitPadding,
-                        BrowsingRegionalFitPadding,
-                        BrowsingRegionalFitPadding,
-                        BrowsingRegionalFitPadding,
-                    ),
-                )
-            }
-            map.fitCameraToBounds(if (offline) OfflineBounds else regionalBounds, fit)
-        }
-        cameraReady = true
-        snapshotFlow { if (!map.isCameraMoving) map.cameraPosition else null }
-            .collect { position -> if (position != null) session.saveCamera(position) }
-    }
-
-    LaunchedEffect(map, cameraReady, offline, data.pickerOpen) {
-        if (!cameraReady || !offline || !data.pickerOpen) return@LaunchedEffect
-        snapshotFlow { latestData.cameraInsetsReady }.first { it }
-        val viewport = map.awaitViewport()
-        val visible = viewport.visibleBounds
-        // Preserve a usable saved view, but bring the bundled image back when it is off screen.
-        val overlapsOfflineMap = visible.west < OfflineBounds.east &&
-            visible.east > OfflineBounds.west &&
-            visible.south < OfflineBounds.north &&
-            visible.north > OfflineBounds.south
-        if (!overlapsOfflineMap) {
-            map.fitCameraToBounds(
-                OfflineBounds,
-                CameraFit(cameraPadding = latestData.visibleMapPadding(viewport.size.height)),
-            )
-        }
-    }
-
-    LaunchedEffect(map) {
-        snapshotFlow { map.cameraMoveReason }.collect { reason ->
-            if (reason == CameraMoveReason.Gesture) session.autoCenterPending = false
-        }
-    }
-
-    LaunchedEffect(map, cameraReady, styleLoadState, hasLocalFix, session.recenter, data.recenterRequest, data.pickerOpen, data.interactive, confirmedPin, data.directionLine) {
-        if (data.directionLine.isNotEmpty()) return@LaunchedEffect
-        if (data.pickerOpen) {
-            centeredPin = null
-            return@LaunchedEffect
-        }
-        if (data.recenterRequest == 0) handledPlannerRecenter = 0
-        val plannerRecenter = data.recenterRequest != 0 && data.recenterRequest != handledPlannerRecenter
-        // A GO transition must not cancel centering on its confirmed request origin.
-        if (!cameraReady || styleLoadState != StyleLoadState.Ready || (!data.interactive && !plannerRecenter)) return@LaunchedEffect
-        val request = session.recenter
-        val recenterOnFix = hasLocalFix && request != 0
-        // The planner confirms the origin and camera target together after a fresh measurement.
-        val targetPin = if (plannerRecenter) data.pin else confirmedPin?.takeIf { it != centeredPin && !recenterOnFix }
-        val centeringOnFix = recenterOnFix || (hasLocalFix && session.autoCenterPending)
-        if (targetPin == null && !centeringOnFix) return@LaunchedEffect
-
-        snapshotFlow { latestData.cameraInsetsReady }.first { it }
-        val viewport = map.awaitViewport()
-        val automatic = targetPin == null && request == 0
-        if (automatic && savedCamera != null) delay(AUTO_CENTER_SETTLE_DELAY_MILLIS)
-
-        val point = targetPin ?: latestLocalFix?.point ?: return@LaunchedEffect
-        if (automatic && (!session.autoCenterPending || map.cameraMoveReason == CameraMoveReason.Gesture)) {
-            return@LaunchedEffect
-        }
-        centeredPin = confirmedPin
-        session.autoCenterPending = false
-        val camera = map.cameraPosition
-        val center = GeoPoint(camera.center.latitude, camera.center.longitude)
-        if (automatic && savedCamera != null &&
-            center.distanceMetersTo(point) <= maxOf(50.0, latestLocalFix?.accuracyMeters ?: 0.0)
-        ) {
-            return@LaunchedEffect
-        }
-
-        map.animateCamera(
-            CameraUpdate(
-                center = point.position(),
-                zoom = if (automatic && savedCamera != null) camera.zoom else maxOf(BrowsingFocusMinZoom, camera.zoom),
-                padding = latestData.visibleMapPadding(viewport.size.height),
-            ),
-            if (automatic) CameraAnimation.Ease { duration = AUTO_CENTER_EASE_DURATION_MILLIS.milliseconds }
-            else CameraAnimation.Ease.Standard,
-        )
-        handledPlannerRecenter = data.recenterRequest
-        if (session.recenter == request) session.recenter = 0
     }
 }
 
