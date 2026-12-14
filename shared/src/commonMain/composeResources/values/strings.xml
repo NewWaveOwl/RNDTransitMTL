@@ -52,7 +52,7 @@
     <string name="nav_return_to_main">Return to Main</string>
     <string name="nav_map">Map</string>
     <string name="nav_not_available_yet">Not available yet</string>
-    <string name="nav_rnd_transit_logo">RND Tranzit MTL logo</string>
+    <string name="nav_rnd_transit_logo">RNDTransit logo</string>
     <string name="nav_menu">Menu</string>
     <string name="nav_expanded">Expanded</string>
     <string name="nav_collapsed">Collapsed</string>
@@ -906,7 +906,7 @@
     <string name="badge_ten_trips">10 trips</string>
     <string name="badge_night">Night trip</string>
     <string name="badge_wild_mode">First Wild Mode trip</string>
-    <string name="badge_earned_share">%1$s% of RND Tranzit MTL users have earned this achievement</string>
+    <string name="badge_earned_share">%1$s% of RNDTransit users have earned this achievement</string>
     <string name="badge_stats_unavailable">Achievement stats are currently unavailable</string>
     <string name="achievements_title">achievements</string>
     <string name="achievements_load_failed">Couldn’t load achievements</string>
@@ -917,7 +917,7 @@
     <string name="profile_title">Your profile</string>
     <string name="profile_edit">Edit profile</string>
     <string name="profile_trip_history">Your trip history</string>
-    <string name="profile_about">About RND Tranzit MTL</string>
+    <string name="profile_about">About RNDTransit</string>
     <string name="profile_sign_out_failed">Couldn’t sign out. Check your connection and try again.</string>
     <string name="profile_sign_out_retry">Couldn’t sign out. Try again.</string>
     <string name="profile_totals_failed">Couldn’t load trip totals. Retry</string>
