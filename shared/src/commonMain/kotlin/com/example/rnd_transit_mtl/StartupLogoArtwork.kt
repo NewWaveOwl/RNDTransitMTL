@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (93%)
+ * AI-generated: ~50% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.ui.geometry.Offset

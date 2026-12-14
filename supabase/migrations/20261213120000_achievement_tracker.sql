@@ -1,3 +1,7 @@
+-- Main author(s): Artiom (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: backend code, whole file
+
 begin;
 
 -- Only the caller gets personal totals. Never send account IDs or names to the launcher.

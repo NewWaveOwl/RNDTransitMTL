@@ -1,3 +1,7 @@
+-- Main author(s): Caio (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: test code, whole file
+
 -- Run against a disposable/local database after all migrations (#88 live groups, #90 locations).
 -- Requires the administrator role. Fixtures and writes roll back.
 -- Each failed expectation raises an exception; run with stop-on-error enabled.

@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (86%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.location
 
 import androidx.compose.runtime.getValue

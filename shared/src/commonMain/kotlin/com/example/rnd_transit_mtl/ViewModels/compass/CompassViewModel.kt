@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Jimmy (90%)
+ * AI-generated: ~90% (source: Jimmy ML4B AI usage summary; README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (compass #116), ~69% of the lines
+ */
+
 package com.example.rnd_transit_mtl.ViewModels.compass
 
 import androidx.lifecycle.ViewModel

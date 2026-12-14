@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (91%)
+ * AI-generated: [to confirm]
+ */
+
 plugins {
     // this is necessary to avoid the plugins to be loaded multiple times
     // in each subproject's classloader

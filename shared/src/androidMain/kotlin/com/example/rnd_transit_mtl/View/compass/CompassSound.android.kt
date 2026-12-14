@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (92%)
+ * AI-generated: ~50% (source: Jimmy ML4B AI usage summary)
+ */
+
 package com.example.rnd_transit_mtl.View.compass
 
 import android.media.AudioManager

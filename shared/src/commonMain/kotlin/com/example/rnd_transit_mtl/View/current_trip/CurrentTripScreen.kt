@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (76%), Caio (23%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (live group trips #122; OTP routing #75), ~13% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.current_trip
 
 import com.example.rnd_transit_mtl.data.preferences.LocalPaceSpeeds

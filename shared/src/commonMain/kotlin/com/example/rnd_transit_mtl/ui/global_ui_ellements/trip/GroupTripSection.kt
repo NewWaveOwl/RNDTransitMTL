@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (87%)
+ * AI-generated: ~95% (source: ML4B decision log M4B-A3; README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (live group trips #122), ~75% of the lines
+ */
+
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.trip
 
 import androidx.compose.foundation.Image

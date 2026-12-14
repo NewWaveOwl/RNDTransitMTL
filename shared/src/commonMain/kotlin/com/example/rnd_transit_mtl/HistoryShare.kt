@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (87%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl
 
 import androidx.compose.foundation.shape.RoundedCornerShape

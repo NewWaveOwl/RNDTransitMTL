@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (90%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.authentication
 
 import kotlinx.coroutines.flow.Flow

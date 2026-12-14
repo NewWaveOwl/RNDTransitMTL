@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (95%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.layout
 
 import androidx.compose.animation.AnimatedContent

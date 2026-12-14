@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (53%), Jimmy (34%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (compass #116) and mockup-based UI (#79), ~20% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.compass
 
 import androidx.compose.foundation.background

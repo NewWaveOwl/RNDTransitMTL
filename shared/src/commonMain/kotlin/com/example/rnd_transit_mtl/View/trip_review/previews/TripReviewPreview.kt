@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.trip_review.previews
 
 import androidx.compose.runtime.Composable

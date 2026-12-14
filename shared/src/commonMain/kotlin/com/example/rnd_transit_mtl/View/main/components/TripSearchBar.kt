@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: ~60% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (OTP routing #75), ~21% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.main.components
 
 import androidx.compose.animation.core.FastOutSlowInEasing

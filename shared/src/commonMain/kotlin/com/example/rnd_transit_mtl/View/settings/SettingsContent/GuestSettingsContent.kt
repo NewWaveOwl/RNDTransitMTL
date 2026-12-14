@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (57%), Caio (34%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (compass #118), ~8% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.settings.SettingsContent
 
 import androidx.compose.foundation.background

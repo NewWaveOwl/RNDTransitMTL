@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (83%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.current_trip
 
 import androidx.compose.runtime.Composable

@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (49%), Caio (36%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (compass #118), ~13% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.settings
 
 import androidx.compose.runtime.Composable

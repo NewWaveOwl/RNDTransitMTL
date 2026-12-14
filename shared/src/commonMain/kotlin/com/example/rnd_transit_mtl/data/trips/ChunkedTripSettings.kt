@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (100%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.trips
 
 import com.russhwolf.settings.Settings

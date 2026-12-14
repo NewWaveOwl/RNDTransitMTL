@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (95%)
+ * AI-generated: ~95% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (live group trips #122), ~95% of the lines
+ */
+
 package com.example.rnd_transit_mtl.ViewModels.current_trip
 
 import com.example.rnd_transit_mtl.ViewModels.together.GroupConnection

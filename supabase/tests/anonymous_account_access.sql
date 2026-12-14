@@ -1,3 +1,7 @@
+-- Main author(s): Artiom (100%)
+-- AI-generated: 100% (source: exempt category)
+-- Not counted as human-written code: test code, whole file
+
 -- Run after all migrations as the database administrator. Fixtures roll back.
 begin;
 

@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (92%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: mockup-based UI (#79) and AI level-up (live group trips #122), ~7% of the lines
+ */
+
 package com.example.rnd_transit_mtl.layout
 
 import androidx.compose.foundation.layout.*

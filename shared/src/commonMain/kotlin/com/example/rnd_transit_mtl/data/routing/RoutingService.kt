@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (70%), Artiom (30%)
+ * AI-generated: ~55% (source: README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.data.routing
 
 import com.example.rnd_transit_mtl.model.geo.GeoPoint

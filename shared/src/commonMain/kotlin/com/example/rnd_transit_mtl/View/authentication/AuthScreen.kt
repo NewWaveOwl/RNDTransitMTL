@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (49%), Artiom (41%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.authentication
 
 import androidx.compose.foundation.layout.Arrangement

@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (49%), Jimmy (34%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (OTP routing #75; live group trips #122; compass #118), ~19% of the lines
+ */
+
 package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.data.preferences.applyAccountPreferences

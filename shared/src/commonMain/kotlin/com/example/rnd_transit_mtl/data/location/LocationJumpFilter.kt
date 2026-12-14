@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Artiom (100%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.location
 
 /** A short sequence, rather than one provider outlier, can confirm a real relocation. */

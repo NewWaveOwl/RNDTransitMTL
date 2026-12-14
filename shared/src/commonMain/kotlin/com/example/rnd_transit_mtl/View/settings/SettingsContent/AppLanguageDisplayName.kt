@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (69%), Artiom (31%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.View.settings.SettingsContent
 
 import androidx.compose.runtime.Composable

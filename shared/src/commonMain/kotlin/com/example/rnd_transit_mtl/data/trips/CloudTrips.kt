@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (48%), Artiom (45%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.trips
 
 import androidx.compose.runtime.getValue

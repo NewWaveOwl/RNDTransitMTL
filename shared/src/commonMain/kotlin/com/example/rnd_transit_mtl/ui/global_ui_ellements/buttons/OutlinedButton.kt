@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (70%), Artiom (30%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.ui.global_ui_ellements.buttons
 
 import androidx.compose.foundation.BorderStroke

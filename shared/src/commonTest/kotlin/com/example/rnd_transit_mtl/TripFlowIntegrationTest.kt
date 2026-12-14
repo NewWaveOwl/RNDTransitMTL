@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (57%), Jimmy (36%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl
 
 import com.example.rnd_transit_mtl.data.trips.CloudTrips

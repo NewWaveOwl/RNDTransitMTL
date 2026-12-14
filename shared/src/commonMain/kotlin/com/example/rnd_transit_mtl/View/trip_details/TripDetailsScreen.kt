@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Artiom (61%), Jimmy (27%)
+ * AI-generated: [to confirm]
+ * Not counted as human-written code: AI level-up (live group trips #122), ~5% of the lines
+ */
+
 package com.example.rnd_transit_mtl.View.trip_details
 
 import androidx.compose.foundation.layout.Column

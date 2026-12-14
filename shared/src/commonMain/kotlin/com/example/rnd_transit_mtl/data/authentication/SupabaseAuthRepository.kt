@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Jimmy (83%)
+ * AI-generated: [to confirm]
+ */
+
 package com.example.rnd_transit_mtl.data.authentication
 
 import com.example.rnd_transit_mtl.data.supabase.SupabaseBackend

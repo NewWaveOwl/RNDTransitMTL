@@ -1,3 +1,8 @@
+/*
+ * Main author(s): Caio (93%)
+ * AI-generated: ~65% (source: ML4B decision log M4B-A3; README ML3 contribution table)
+ */
+
 package com.example.rnd_transit_mtl.data.preferences
 
 import androidx.compose.runtime.getValue

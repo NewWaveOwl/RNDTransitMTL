@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Jimmy (76%)
+ * AI-generated: ~55% (source: README ML3 contribution table; Jimmy ML4B AI usage summary)
+ * Not counted as human-written code: AI level-up (live group trips #122), ~14% of the lines
+ */
+
 package com.example.rnd_transit_mtl.data.trips
 
 import com.example.rnd_transit_mtl.data.remote.dto.TripDto

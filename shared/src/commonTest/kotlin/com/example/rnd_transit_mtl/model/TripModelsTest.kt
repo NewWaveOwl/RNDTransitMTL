@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (94%)
+ * AI-generated: 100% (source: exempt category)
+ * Not counted as human-written code: test code, whole file
+ */
+
 package com.example.rnd_transit_mtl.model
 
 import com.example.rnd_transit_mtl.model.geo.GeoPoint

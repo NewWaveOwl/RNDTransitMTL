@@ -1,3 +1,9 @@
+/*
+ * Main author(s): Caio (71%), Jimmy (25%)
+ * AI-generated: ~65% (source: README ML3 contribution table)
+ * Not counted as human-written code: AI level-up (compass #116), ~25% of the lines
+ */
+
 package com.example.rnd_transit_mtl.model.geo
 
 import kotlinx.serialization.Serializable
