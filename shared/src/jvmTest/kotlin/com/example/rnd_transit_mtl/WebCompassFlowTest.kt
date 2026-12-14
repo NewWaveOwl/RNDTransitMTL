@@ -425,8 +425,8 @@ class WebCompassFlowTest {
                 assertFalse(host.has("Simulate trip"))
 
                 if (width < 600) host.click("Menu")
-                host.await("RND Tranzit MTL logo")
-                repeat(3) { host.click("RND Tranzit MTL logo"); host.render(1) }
+                host.await("RNDTransit logo")
+                repeat(3) { host.click("RNDTransit logo"); host.render(1) }
                 assertTrue(host.debugMode.isModeChooserVisible)
                 host.debugMode.selectSimulation(true)
                 if (width < 600) host.click("Menu")

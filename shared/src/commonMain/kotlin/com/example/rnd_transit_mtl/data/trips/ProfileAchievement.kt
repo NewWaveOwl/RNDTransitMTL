@@ -23,7 +23,7 @@ internal data class ProfileAchievement(
 
     fun detail(): String {
         val number = earnedPercentage() ?: return Unavailable
-        return "$number% of RND Tranzit MTL users have earned this achievement"
+        return "$number% of RNDTransit users have earned this achievement"
     }
 
     companion object {

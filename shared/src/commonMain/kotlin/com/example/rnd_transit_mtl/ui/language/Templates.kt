@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource as composeString
 
-internal const val APP_DISPLAY_NAME = "RND Tranzit MTL"
+internal const val APP_DISPLAY_NAME = "RNDTransit"
 
 @Composable
 internal fun stringResource(resource: StringResource): String = composeString(resource)

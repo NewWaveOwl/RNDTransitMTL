@@ -116,11 +116,11 @@ fun App() {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 66.dp), verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { launch(TransitAction.OpenApp) }) {
                                         Image(painterResource(Res.drawable.rnd_logo_on_blue),
-                                            "Open RND Tranzit MTL", Modifier.size(46.dp))
+                                            "Open RNDTransit", Modifier.size(46.dp))
                                     }
                                     Text(if (showLeaderboard) "leaderboard" else "personal statistics", Modifier.weight(1f).padding(start = 8.dp),
                                         fontSize = if (showLeaderboard) 24.sp else 20.sp, fontWeight = bold)
-                                    IconButton(onClick = refresh, modifier = Modifier.semantics { contentDescription = "Refresh from RND Tranzit MTL" }) {
+                                    IconButton(onClick = refresh, modifier = Modifier.semantics { contentDescription = "Refresh from RNDTransit" }) {
                                         Icon(painterResource(Res.drawable.refresh), null, tint = white)
                                     }
                                 }
@@ -170,7 +170,7 @@ private fun kilometres(value: Double?) = value?.let { "${(it / 100).roundToLong(
 
 @Composable
 private fun Personal(stats: Statistics?) {
-    if (stats?.guest == true) Text("Sign in to RND Tranzit MTL and refresh to view the leaderboard.")
+    if (stats?.guest == true) Text("Sign in to RNDTransit and refresh to view the leaderboard.")
     Row(Modifier.fillMaxWidth().background(lime, RoundedCornerShape(22.dp)).padding(6.dp, 20.dp)) {
         listOf("trips" to (stats?.trips?.toString() ?: "—"), "walked" to kilometres(stats?.walked),
             "travelled" to kilometres(stats?.metres)).forEach { (label, value) ->
