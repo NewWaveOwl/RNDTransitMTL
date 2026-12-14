@@ -66,13 +66,32 @@ To enable CompassRemote links, set the `compass-remote-origin` meta tag in the s
 the deployed planner opens normally and does not initiate a compass exchange.
 Local debug builds on loopback still use port 8081 for CompassRemote.
 
-To let the Travel Journal launcher fetch the trip history, set the
-`travel-journal-origin` meta tag to Travel Journal's HTTPS origin. History is only
+To connect [Travel Journal](https://github.com/CaioNunes56/LauncherApp_A4),
+build the planner with the launcher's trusted HTTPS origin. Replace the example
+host with the site that should receive trip history.
+
+```sh
+./gradlew :webApp:jsBrowserDistribution -PtravelJournalOrigin=https://journal.example.org
+```
+
+The build sets the `travel-journal-origin` meta tag. History is only
 sent back to that origin, never to CompassRemote's. With no Travel Journal origin,
 `#/history/confirm` opens the planner normally and shares nothing. Local debug
 builds on loopback use port 8081, where Travel Journal's dev server runs. On
 Android, only the `com.example.launcherapp_a4` app, signed with the same
 certificate as RND Transit, receives the history.
+
+| Action | Android ACTION_VIEW | Web planner fragment |
+| --- | --- | --- |
+| Open the planner | `rndtransit://launch/history` | `#/history` |
+| Request history with consent | `rndtransit://launch/history/confirm` | `#/history/confirm` |
+
+On Android, launch the confirmation URI for a result and read `resultData`
+only on `RESULT_OK`. On web, read the URL-encoded result at
+`#/callback?result=…` on the journal origin. Cancelling returns to the journal
+without a payload. The reply starts with `RNDHISTORY` and appends one
+`;endedAtMillis|C or X|title|from|to|transports|rating` record per saved trip,
+newest first. C means completed and X means a retained cancellation.
 
 From the repository root, build the web distribution and serve it with Caddy 2:
 
