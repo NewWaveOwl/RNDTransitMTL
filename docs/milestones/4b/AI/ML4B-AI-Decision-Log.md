@@ -23,6 +23,7 @@ lines of code the AI typed.
 | Android launcher integration | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A5](#m4b-a5---android-launcher-integration) |
 | Leaderboard data and nicknames | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A6](#m4b-a6---leaderboard-data-and-nicknames) |
 | Icon wheel and visual design | Assignment 4 launcher | 50% Artiom / 50% AI for the launcher overall | Once under #149 | [M4B-A7](#m4b-a7---icon-wheel-and-visual-design) |
+| Source organization and comments | Project maintenance | [Student estimate needed] | [Not documented] | [M4B-A10](#m4b-a10) |
 
 ## Contributor and milestone coverage
 
@@ -33,6 +34,7 @@ lines of code the AI typed.
 | Caio | ML4B-02, issue #127 | Design discussion, implementation of the speed and unit settings, unit conversion across the app, saving preferences, tests, then resolving the merge with `main`; 65% AI usage per the student | M4B-A3 |
 | Caio | ML4B-04, issue #129 | Locating the slider, explaining where the km/mi setting applies, then branch, merge, unit-aware strings, test and PR at the student's request; 0% AI usage per the student | M4B-A4 |
 | Artem Sova (Git author) | Assignment 4 companion during the 4b sprint | Android integration, rankings, design and device tests | M4B-A5–A7 |
+| Artem Sova (Git author) | Milestone 4b maintenance (inferred from sprint dates) | Source review, refactoring and verification | M4B-A10 |
 
 ## Linked AI sessions
 
@@ -680,6 +682,7 @@ The session links open in the local Codex app. Selected prompts appear in their 
 | --- | --- | --- | --- |
 | [M4B-A8](#m4b-a8) | 11–13 Dec | [Codex 01a2671b](codex://threads/01a2671b-91d6-7c72-bc7d-a76e521e9d0b) | Phone navigation and achievement integration |
 | [M4B-A9](#m4b-a9) | 13 Dec | [Codex 01a26755](codex://threads/01a26755-cee7-7bd2-b492-ad1727a56718) | Final design and contribution accounting |
+| [M4B-A10](#m4b-a10) | 13 Dec | [Codex session](codex://threads/01a271be-5d82-7420-9625-0e976bbd8ffd) | Split oversized source files and document responsibilities |
 
 Artiom subsequently specified separate component estimates for both phases in [M4B-A9](#m4b-a9). The earlier launcher records M4B-A5 through M4B-A7 refer to the same launcher contribution counted once in the [README](../../../README.md#milestone-4---code-contribution).
 
@@ -949,3 +952,60 @@ Artiom assigned 100% AI to all 4,024 backend and Supabase additions. The
 23,516-line subtotal includes those additions. The separate 19,492-line
 scenario shows the effect of excluding them. Neither calculation establishes
 course eligibility for an exclusion.
+
+### M4B-A10
+
+**Source organization and comments** · Artem Sova (Git author) · 13 Dec 2026 · [Codex session](codex://threads/01a271be-5d82-7420-9625-0e976bbd8ffd) (app only)
+
+The student asked for advice before authorizing edits. The session falls within
+the 1–14 December Milestone 4b sprint. No issue number or attachments were supplied.
+
+**Full prompts in order**
+
+~~~text
+do review of main  and lets do this lets insure  that our code propeole seprated  it doesn not have big blocks of code and big fucntion jsut create  aseepprate files for fro big and part s og gig funtions | is good ide reply before doing?
+~~~
+
+~~~text
+the  file bigger then 500 lines of cdoe should be pslitted it sggod ide? alos add eexplicit comemts
+~~~
+
+~~~text
+do it
+~~~
+
+~~~text
+ai logg and cr3aea ap PR to main
+~~~
+
+**AI output summary and suggestion**
+
+Codex recommended splitting files by responsibility, reviewing functions above
+60 lines and commenting on state ownership, side effects and cancellation.
+It proposed working on a separate branch and recording the guidance in `AGENTS.md`.
+
+**Student decision**
+
+The student specified the 500-line threshold and explicit comments, authorized
+implementation, then requested the AI logs and a pull request to `main`.
+
+**Implemented result**
+
+Codex performed the edits and ran checks in a separate worktree.
+[Commit acdf6f84](https://github.com/NewWaveOwl/RNDTransitMTL/commit/acdf6f84)
+split all 14 oversized files. The planner entry file went from 1,193 lines
+to 286. Separate files now handle proposal actions, location effects, UI
+state and screen selection. The branch also separates trip history, account
+setup, route validation, camera controls and test fixtures.
+
+**Verification and limits**
+
+Codex counted 570 passing shared JVM tests and 94 passing backend tests.
+Three live routing tests skipped because `RND_LIVE_OTP_URL` was unset.
+The shared Android, JavaScript and WebAssembly targets compiled. Both group
+SQL tests passed in PGlite after all migrations. Offline STM and Exo fixtures
+passed with separately downloaded Java dependencies. The final source scan
+found no file above 500 lines. Some functions remain above 60 lines.
+Student testing and personal assessment are [Not documented].
+
+[Technique record and reflection](ML4B-AI-Technique-Log.md#m4b-a10)

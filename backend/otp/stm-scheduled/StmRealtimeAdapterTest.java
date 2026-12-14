@@ -86,12 +86,12 @@ public class StmRealtimeAdapterTest {
               ]}}
             }]}}]}}}
             """);
-        StmRealtimeAdapter.mapJourneyAlerts(journey, true);
+        JourneyRealtime.mapJourneyAlerts(journey, true);
         var journeyLeg = journey.path("data").path("planConnection").path("edges").get(0)
             .path("node").path("legs").get(0);
         check(journeyLeg.path("alerts").size() == 2, "Merge exact pattern alerts, deduplicate, exclude future/expired/malformed periods");
         check(journeyLeg.path("alerts").get(1).path("alertHash").asInt() == 2, "Applicable directional alert included");
-        StmRealtimeAdapter.mapJourneyAlerts(journey, false);
+        JourneyRealtime.mapJourneyAlerts(journey, false);
         check(journeyLeg.path("alerts").isEmpty() && journeyLeg.path("trip").path("pattern").path("alerts").isEmpty(),
             "Stale alerts withheld at both levels");
         ObjectNode query = mapper.createObjectNode().put("query",
