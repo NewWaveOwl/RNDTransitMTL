@@ -14,6 +14,7 @@
 
     <queries>
         <package android:name="com.example.achievementtracker" />
+        <package android:name="com.example.launcherapp_a4" />
     </queries>
 
     <application
