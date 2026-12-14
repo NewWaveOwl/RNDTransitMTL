@@ -165,3 +165,59 @@ confirmed. Git records **Artem Sova** as author of commits `2aac1bb` and
 | Time | About 174 active minutes per the prompt-hook timeline (breaks over 10 min excluded); [Student estimate needed]. |
 | Outcome | #88 fixed and finished, #89 and #90 implemented and committed locally; three migrations applied; PRs not opened yet. |
 | Productivity / learning reflection | [Student reflection needed] |
+
+## Artiom Sova and recovered techniques
+
+These entries describe the approach visible in the sessions. Personal learning and time per technique were not recorded here.
+
+### M4-A7
+
+**GPS continuity and jump filtering** · Artiom Sova · 22–25 Nov 2026 · [Codex 01a204ab](codex://threads/01a204ab-7b3a-7030-acac-ca68ce7fda6a)
+
+Trace a fix from the planner to active guidance. Test lost fixes and large jumps separately.
+
+Codex worked on location recovery, jump filtering, guidance and tests.
+
+[Decision and prompts](ML4-AI-Decision-Log.md#m4-a7) · [#111](https://github.com/NewWaveOwl/RNDTransitMTL/pull/111)
+
+### M4-A8
+
+**Guest limits and generation requests** · Artiom Sova · 27 Nov 2026 · [Codex 01a21efe](codex://threads/01a21efe-ae76-7c52-b060-63c2d66259d2)
+
+Use the issue as the acceptance criteria and test the server ledger separately from guest session handling.
+
+Codex edited the generation ledger, client and guest session tests.
+
+[Decision and prompts](ML4-AI-Decision-Log.md#m4-a8) · [#114](https://github.com/NewWaveOwl/RNDTransitMTL/pull/114)
+
+### M4-A9
+
+Artiom supplied the web mockups that guided the responsive layouts. His revised estimate for web and app UI is 52% human and 48% AI. See M4B-A9 for the component breakdown.
+
+**Responsive web planning** · Artiom Sova · 28 Nov 2026 · [Codex 01a222f3](codex://threads/01a222f3-e832-7410-ad58-e76873356660)
+
+Compare the same journey on Android and web. Check the transition from the planner map to the proposal.
+
+Codex worked on the landing page, planner, proposal view and shared controls.
+
+[Decision and prompts](ML4-AI-Decision-Log.md#m4-a9) · [#117](https://github.com/NewWaveOwl/RNDTransitMTL/pull/117)
+
+### M4-A10
+
+**Achievement receipts during signup** · Artiom Sova · 28 Nov 2026 · [Codex 01a2256f](codex://threads/01a2256f-bdec-7333-965e-37099abb8dc3)
+
+Reproduce the mixed history case and compare it with the empty transfer path.
+
+Codex edited guest transfers, achievement progress and the repository tests.
+
+[Decision and prompts](ML4-AI-Decision-Log.md#m4-a10) · [#117](https://github.com/NewWaveOwl/RNDTransitMTL/pull/117)
+
+### M4-A11
+
+**Release fixes and web behavior** · Artiom Sova · 29–30 Nov 2026 · [Codex 01a22865](codex://threads/01a22865-8192-7cd2-bb54-9c26d6d02c4e)
+
+Use separate checks for an unlinked origin, a guest session and a narrow browser. A successful desktop route covers only one of these conditions.
+
+Codex worked on routing, Wild Mode, trip sheets and the browser proposal.
+
+[Decision and prompts](ML4-AI-Decision-Log.md#m4-a11) · [#120](https://github.com/NewWaveOwl/RNDTransitMTL/pull/120), [#121](https://github.com/NewWaveOwl/RNDTransitMTL/pull/121)
